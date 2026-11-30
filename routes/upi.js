@@ -39,7 +39,7 @@ module.exports = (app) => {
   app.get('/api/public/upi', (req, res) => {
     const t = firm(req); if (!t) return res.status(404).json({ error: 'Firm not found.' });
     const c = cfg(t.id), amt = Math.round(Number(req.query.amt) * 100) || 0, note = L.str(req.query.note, 60);
-    res.json({ firm: t.name, enabled: !!c.vpa, vpa: c.vpa, name: c.name || t.name, note: c.note, link: link(t.id, amt, note) });
+    const G = require('./gateway').methods(t.id); res.json({ online: G.online, bank: G.bank, firm: t.name, enabled: !!c.vpa, vpa: c.vpa, name: c.name || t.name, note: c.note, link: link(t.id, amt, note) });
   });
   app.get('/api/public/upi-qr', async (req, res) => {
     const t = firm(req); const amt = Math.round(Number(req.query.amt) * 100) || 0;

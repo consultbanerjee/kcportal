@@ -220,7 +220,7 @@ module.exports = (app, limiter) => {
       JOIN consult_types ct ON ct.id=a.consult_type_id JOIN users u ON u.id=a.advocate_id WHERE a.pay_ref=?`).get(L.str(req.params.ref, 30));
     if (!a) return res.status(404).json({ error: 'Booking not found.' });
     if (a.status !== 'confirmed') delete a.meet_link;
-    const U = require('./upi'); a.upi_link = U.link(a.tenant_id, a.fee_paise, a.pay_ref); a.upi_id = U.cfg(a.tenant_id).vpa; a.claimed = !!a.pay_claim; delete a.pay_claim; delete a.tenant_id;
+    const U = require('./upi'); a.upi_link = U.link(a.tenant_id, a.fee_paise, a.pay_ref); a.upi_id = U.cfg(a.tenant_id).vpa; { const G = require('./gateway'), m = G.methods(a.tenant_id); a.online = m.online; a.bank = m.bank; } a.claimed = !!a.pay_claim; delete a.pay_claim; delete a.tenant_id;
     if (a.upi_link && a.status === 'awaiting_payment') a.upi_qr = 'data:image/svg+xml;utf8,' + encodeURIComponent(await require('qrcode').toString(a.upi_link, { type: 'svg', margin: 1, width: 220 }));
     res.json(a);
   });
@@ -252,6 +252,12 @@ module.exports = (app, limiter) => {
     });
   }
 
+  // Razorpay: the signature is checked against the firm's own webhook secret; only then is a booking confirmed or a receipt posted.
+  app.post('/api/payments/razorpay-webhook', (req, res) => {
+    if (!req.rawBody) return res.status(400).json({ error: 'Bad request.' });
+    const out = require('./gateway').handleWebhook(req, { confirmAppointment, recordPayment });
+    res.status(out.status).json(out.body);
+  });
   // Gateway webhook placeholder: replace the shared-secret check with Razorpay signature verification when the gateway is live.
   app.post('/api/payments/webhook', (req, res) => {
     const secret = process.env.WEBHOOK_SECRET;

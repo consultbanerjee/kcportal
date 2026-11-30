@@ -24,7 +24,7 @@ const advOffList = (t) => offList(t, 'advocate');
 const GATES = [['ecourts', /^\/api\/ecourts\/(search|causelist|structure|legal-check|import)/], ['draft', /^\/api\/ai\/(draft|drafts|formats|kinds|client-docs)/], ['calendar', /^\/api\/(calendar|dates)(\/|$)/],
   ['tasks', /^\/api\/tasks(\/|$)/], ['letters', /^\/api\/letters(\/|$)/], ['register', /^\/api\/(register|dak)(\/|$)/], ['messages', /^\/api\/messages(\/|$)/], ['mail', /^\/api\/mail(\/|$)/], ['chats', /^\/api\/chats(\/|$)/],
   ['crm', /^\/api\/(appointments|leads|tickets|tickets-count|followups|consents|contacts|consult-types|consult-fees|availability)(\/|$)/], ['consents', /^\/api\/consents(\/|$)/],
-  ['accounts', /^\/api\/(books|bank|invoices|payments|payee-payments|payees|payee-sources|pay-schedules|recurring|expenses|ledger|cash|reports|upi|reminders)(\/|$)/], ['judgments', /^\/api\/judgments(\/|$)/], ['time', /^\/api\/time(\/|$)/], ['research', /^\/api\/research(\/|$)/], ['land', /^\/api\/land(\/|$)/], ['repository', /^\/api\/repository(\/|$)/]];
+  ['accounts', /^\/api\/(books|bank|invoices|payments|payee-payments|payees|payee-sources|pay-gateway|pay-methods|pay-schedules|recurring|expenses|ledger|cash|reports|upi|reminders)(\/|$)/], ['judgments', /^\/api\/judgments(\/|$)/], ['time', /^\/api\/time(\/|$)/], ['research', /^\/api\/research(\/|$)/], ['land', /^\/api\/land(\/|$)/], ['repository', /^\/api\/repository(\/|$)/]];
 function gate(req, res, next) {
   const u = req.user; if (!u || !(SETKEY[u.role] || FIXED[u.role]) || !req.path.startsWith('/api/')) return next();
   const t = u.tenant_id, role = u.role; let key = null;
