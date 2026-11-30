@@ -14,7 +14,7 @@ app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], frameAncestors: ["'none'"], formAction: ["'self'"] } },
 }));
-app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/whatsapp/webhook/') || req.url === '/api/payments/razorpay-webhook') req.rawBody = buf; } }));
+app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/whatsapp/webhook/') || req.url === '/api/payments/razorpay-webhook' || req.url === '/api/payments/cashfree-webhook') req.rawBody = buf; } }));
 app.use(cookieParser());
 app.use(L.loadUser);
 app.use(L.csrfGuard);
@@ -116,6 +116,7 @@ require('./routes/meet')(app);
 require('./routes/whatsapp')(app);
 require('./routes/upi')(app);
 require('./routes/gateway')(app, limiter);
+require('./routes/utrclaims')(app);
 require('./routes/payees')(app);
 require('./routes/bankstmt')(app);
 require('./routes/reminders')(app);

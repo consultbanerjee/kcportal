@@ -67,7 +67,7 @@ const office = (req, res, next) => {
 
 // Block cross-site form posts: every state-changing API call must carry this header (browsers will not add it cross-site without CORS).
 function csrfGuard(req, res, next) {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.path.startsWith('/api/') && req.path !== '/api/payments/webhook' && req.path !== '/api/payments/razorpay-webhook' && !req.path.startsWith('/api/whatsapp/webhook/')) {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.path.startsWith('/api/') && req.path !== '/api/payments/webhook' && req.path !== '/api/payments/razorpay-webhook' && req.path !== '/api/payments/cashfree-webhook' && !req.path.startsWith('/api/whatsapp/webhook/')) {
     if (req.headers['x-requested-with'] !== 'kcportal') return res.status(403).json({ error: 'Blocked request.' });
   }
   next();

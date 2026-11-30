@@ -36,3 +36,9 @@
 - Clients see "Pay ₹… online" on each unpaid invoice. The standing pay page takes any amount.
 - UPI and QR payment stay as they were (free). Razorpay charges about 2% per online payment; UPI and bank transfer cost nothing.
 - Setup in Razorpay: complete KYC, create live API keys, add the webhook URL shown in Settings with the event payment_link.paid and a secret of your choice.
+
+## Free payments (30 November 2026, 23:34 IST)
+- UTR claims (routes/utrclaims.js): after paying by UPI or bank transfer the payer gives the UTR, for a booking or an invoice. A UTR can be used once. It settles by itself when an imported bank statement carries a credit with that UTR for at least the amount; otherwise staff press "Money received" (Accounts → Invoices → Payments to confirm). Nothing is confirmed on the payer's word alone.
+- Cashfree as an optional second gateway beside Razorpay (signed webhook, re-checked with Cashfree before posting). Settings → Online payments.
+- Case law placeholder example now "KCL 1950 SC 1".
+- Tests: test/utr.js (24 checks).
