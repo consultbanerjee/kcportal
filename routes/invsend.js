@@ -49,22 +49,26 @@ async function sendInvoice(t, invId, opts, userId, auto) {
   const link = viewLink(inv.id), pay = payLink(t, inv, out), res = { sent: [], failed: [] };
   if (inv.status === 'draft') db.prepare("UPDATE invoices SET status='sent' WHERE id=?").run(inv.id);   // sending issues it
   if (opts.email) {
-    const M = require('./aimail'), to = String(opts.to || cl.email || '').trim();
+    const M = require('./aimail'), list = String(opts.to || cl.email || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, 5), to = list.join(', ');
+    const own = !!cl.email && list.length === 1 && list[0].toLowerCase() === String(cl.email).trim().toLowerCase(), who = own ? cl.name : 'Sir/Madam';
     try {
-      if (!to) throw new Error('This client has no e-mail address.');
+      if (!to) throw new Error('This client has no e-mail address. Type an address to send to.');
+      if (list.some((x) => !/^[^\s@<>",;]+@[^\s@<>",;]+\.[A-Za-z]{2,}$/.test(x))) throw new Error('Check the e-mail address. It does not look right.');
       if (!M.mailReady(t)) throw new Error('E-mail sending is not set up for your firm.');
       const note = L.str(opts.message, 1000);
       await M.sendMail(t, { to, subject: `Invoice ${inv.inv_no} from ${firm} — ${inrStr(inv.total_paise)}`,
-        text: `Dear ${cl.name},\n\n${note ? note + '\n\n' : ''}Please find your invoice ${inv.inv_no} dated ${inv.inv_date}${inv.subject ? ' (' + inv.subject + ')' : ''}.\n\nAmount: ${inrStr(inv.total_paise)}${out !== inv.total_paise ? '\nBalance due: ' + inrStr(out) : ''}${inv.due_date ? '\nDue date: ' + inv.due_date : ''}\n\nView / download / print your invoice:\n${link}\n${pay ? '\nPay by Google Pay or any UPI app:\n' + pay + '\n' : ''}\nRegards,\n${firm}` });
+        text: `Dear ${who},\n\n${note ? note + '\n\n' : ''}Please find your invoice ${inv.inv_no} dated ${inv.inv_date}${inv.subject ? ' (' + inv.subject + ')' : ''}.\n\nAmount: ${inrStr(inv.total_paise)}${out !== inv.total_paise ? '\nBalance due: ' + inrStr(out) : ''}${inv.due_date ? '\nDue date: ' + inv.due_date : ''}\n\nView / download / print your invoice:\n${link}\n${pay ? '\nPay by Google Pay or any UPI app:\n' + pay + '\n' : ''}\nRegards,\n${firm}` });
       log(t, inv.id, 'email', 'sent', null, auto); res.sent.push('email');
     } catch (e) { log(t, inv.id, 'email', 'failed', e.message, auto); res.failed.push('email: ' + e.message); }
   }
   if (opts.whatsapp) {
     try {
-      const r = await WA.sendToClient(t, cl.id, { template: 'kc_payment_link', vars: [cl.name, inv.inv_no, inrStr(out), link, firm] }, userId || null);
+      const other = String(opts.wa_to || '').trim() ? WA.normPhone(opts.wa_to) : null; if (String(opts.wa_to || '').trim() && !other) throw new Error('Check the WhatsApp number. It does not look right.');
+      const nm = other && other !== WA.normPhone(cl.phone) ? 'Sir/Madam' : cl.name;
+      const r = await WA.sendToClient(t, cl.id, { template: 'kc_payment_link', vars: [nm, inv.inv_no, inrStr(out), link, firm], to_phone: other || undefined }, userId || null);
       if (r.link) { // WhatsApp API not set up: give the person a ready-made WhatsApp chat link to press Send in
-        const to = WA.normPhone(cl.phone);
-        const text = `Dear ${cl.name}, your invoice ${inv.inv_no} for ${inrStr(inv.total_paise)} is ready. View / download it here: ${link}${pay ? '\nPay by UPI: ' + pay : ''}\n- ${firm}`;
+        const to = r.to || WA.normPhone(cl.phone);
+        const text = `Dear ${nm}, your invoice ${inv.inv_no} for ${inrStr(inv.total_paise)} is ready. View / download it here: ${link}${pay ? '\nPay by UPI: ' + pay : ''}\n- ${firm}`;
         res.wa_link = `https://wa.me/${to}?text=${encodeURIComponent(text)}`; log(t, inv.id, 'whatsapp', 'opened', null, auto);
       } else { log(t, inv.id, 'whatsapp', 'sent', null, auto); res.sent.push('whatsapp'); }
     } catch (e) { log(t, inv.id, 'whatsapp', 'failed', e.message, auto); res.failed.push('whatsapp: ' + e.message); }
@@ -115,7 +119,7 @@ module.exports = (app) => {
     const t = T(req), inv = db.prepare('SELECT client_id,sent_at FROM invoices WHERE id=? AND tenant_id=?').get(req.params.id, t);
     if (!inv) return res.status(404).json({ error: 'Not found.' });
     const cl = db.prepare('SELECT name,email,phone FROM clients WHERE id=?').get(inv.client_id);
-    res.json({ email: cl.email || '', phone: cl.phone || '', email_ready: require('./aimail').mailReady(t), wa_api: WA.configured(t), sent_at: inv.sent_at,
+    res.json({ name: cl.name, email: cl.email || '', phone: cl.phone || '', email_ready: require('./aimail').mailReady(t), wa_api: WA.configured(t), sent_at: inv.sent_at,
       log: db.prepare('SELECT channel,status,error,auto,created_at FROM invoice_send_log WHERE invoice_id=? ORDER BY id DESC LIMIT 10').all(req.params.id) });
   });
   // public view of a sent invoice (private link, no sign-in)

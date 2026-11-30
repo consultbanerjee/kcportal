@@ -50,8 +50,8 @@ const windowOpen = (t, clientId) => !!db.prepare("SELECT 1 FROM wa_messages WHER
 async function sendToClient(t, clientId, opts, userId) {
   const cl = db.prepare('SELECT id,name,phone,wa_optout FROM clients WHERE id=? AND tenant_id=?').get(clientId, t);
   if (!cl) throw Object.assign(new Error('Client not found.'), { status: 404 });
-  const to = normPhone(cl.phone); if (!to) throw Object.assign(new Error('This client has no valid mobile number. Add one on the client page.'), { status: 400 });
-  if (cl.wa_optout) throw Object.assign(new Error('This client has asked not to receive WhatsApp messages.'), { status: 409 });
+  const to = opts.to_phone ? normPhone(opts.to_phone) : normPhone(cl.phone); if (!to) throw Object.assign(new Error(opts.to_phone ? 'That mobile number does not look right.' : 'This client has no valid mobile number. Add one on the client page.'), { status: 400 });
+  if (cl.wa_optout && (!opts.to_phone || to === normPhone(cl.phone))) throw Object.assign(new Error('This client has asked not to receive WhatsApp messages.'), { status: 409 });
   let body, row = { template: null, kind: 'text' };
   if (opts.template) {
     const tpl = templates(t).find((x) => x.name === opts.template); if (!tpl) throw Object.assign(new Error('Unknown template.'), { status: 400 });
@@ -60,7 +60,7 @@ async function sendToClient(t, clientId, opts, userId) {
   } else { body = L.str(opts.text, 1500); if (!body) throw Object.assign(new Error('Write a message.'), { status: 400 }); }
   if (!configured(t)) {
     const r = db.prepare("INSERT INTO wa_messages(tenant_id,client_id,phone,direction,kind,template,body,status,created_by) VALUES (?,?,?,'out',?,?,?,'opened',?)").run(t, clientId, to, row.kind, row.template, body, userId || null);
-    return { id: r.lastInsertRowid, status: 'opened', link: `https://wa.me/${to}?text=${encodeURIComponent(body)}` };
+    return { id: r.lastInsertRowid, status: 'opened', to, link: `https://wa.me/${to}?text=${encodeURIComponent(body)}` };
   }
   if (!opts.template && !windowOpen(t, clientId)) throw Object.assign(new Error('WhatsApp allows free-text only within 24 hours of the client\'s last message. Use a template instead.'), { status: 409 });
   const payload = opts.template
