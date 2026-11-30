@@ -334,7 +334,7 @@ route(/^\/settings$/, async () => {
   const [types, av, fees] = await Promise.all([GET('/api/consult-types'), GET('/api/availability'), GET('/api/consult-fees')]);
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const advs = (await team()).filter((u) => ['admin', 'advocate'].includes(u.role));
-  const pa = await GET('/api/portal-access'), up = await GET('/api/upi'), acc = await GET('/api/access');
+  const pa = await GET('/api/portal-access'), up = await GET('/api/upi'), acc = await GET('/api/access'), pg = await GET('/api/pay-gateway');
   view(`<h1>Settings</h1>
     <div class="card"><h2>Client portal</h2><div class="row sp"><span><b>${pa.client_portal ? 'Open' : 'CLOSED'}</b><div class="mute">${pa.client_portal ? 'Clients can sign in to see their cases, fees, letters and shared documents.' : 'No client can sign in or see anything. The office is not affected.'}</div></span>
       <button class="btn ${pa.client_portal ? 'ghost' : 'gold'}" id="cp">${pa.client_portal ? 'Close the client portal for everyone' : 'Open the client portal'}</button></div>
@@ -346,6 +346,20 @@ route(/^\/settings$/, async () => {
         <p><button class="btn">Save</button></p></form>
       <p>Your shareable payment link (for invoices, WhatsApp, e-mail): <code>${esc(up.pay_url)}</code> <button class="btn sm ghost" id="upc" type="button">Copy</button></p>
       <p class="mute">Add <code>&amp;amt=5000&amp;note=INV/000101</code> to the end for a fixed amount. Booking payments use this UPI ID automatically, with the exact fee, a Google Pay button and a QR; the client then enters the UTR and you press “Confirm payment” in Appointments after seeing the credit in Google Pay.</p></div>
+    <div class="card"><h2>Online payments (Razorpay) and bank account</h2>
+      <p class="mute">Clients can pay a consultation fee or an invoice by card, UPI or net-banking. The money goes from Razorpay straight to your bank account below. A booking is confirmed, or a receipt posted, only after Razorpay confirms the payment. Create a free Razorpay account (Razorpay charges about 2% per payment, nothing to open), complete its KYC with your bank account, then paste the keys here.</p>
+      <form id="pgf"><label><input type="checkbox" name="on" ${pg.on ? 'checked' : ''}> Switch on online payment ${pg.active ? pill('working', 'ok') : pill('not ready', 'bad')}</label>
+        <label>Razorpay Key ID</label><input name="key_id" value="${esc(pg.key_id)}" placeholder="rzp_live_xxxxxxxxxxxx" autocomplete="off">
+        <label>Razorpay Key Secret ${pg.has_secret ? '(saved: leave blank to keep)' : ''}</label><input name="key_secret" type="password" autocomplete="new-password">
+        <label>Webhook secret ${pg.has_webhook_secret ? '(saved: leave blank to keep)' : ''}</label><input name="webhook_secret" type="password" autocomplete="new-password">
+        <p class="mute">In Razorpay → Settings → Webhooks, add this URL, tick <b>payment_link.paid</b>, and type any long secret there; enter the same secret above:<br><code>${esc(pg.webhook_url)}</code></p>
+        <h3 style="margin:.8rem 0 .2rem">Bank account for transfers (shown to payers)</h3>
+        <label>Beneficiary name</label><input name="name" value="${esc(pg.bank.name)}" autocomplete="off">
+        <label>Account number</label><input name="account" value="${esc(pg.bank.account)}" inputmode="numeric" autocomplete="off">
+        <label>IFSC</label><input name="ifsc" value="${esc(pg.bank.ifsc)}" autocomplete="off" style="text-transform:uppercase">
+        <label>Bank</label><input name="bank" value="${esc(pg.bank.bank)}"><label>Branch</label><input name="branch" value="${esc(pg.bank.branch)}">
+        <p><button class="btn">Save</button></p></form>
+      ${pg.recent.length ? `<h3 style="margin:.8rem 0 .2rem">Recent online payments</h3><ul class="list">${pg.recent.map((x) => `<li><span>${esc(x.created_at)} · ${esc(x.kind === 'appt' ? 'Booking ' + x.ref : x.kind === 'inv' ? 'Invoice #' + x.ref : 'Standing page')}</span><span>${inr(x.amount_paise)} ${esc(x.outcome || '')}</span></li>`).join('')}</ul><p class="mute">“unmatched” means it was a free-amount payment or the booking / invoice could not be matched: post the receipt yourself from the Razorpay report.</p>` : ''}</div>
     <div class="card"><h2>Who can use what</h2><p class="mute">Choose which members of your firm may use each service your plan includes. You, as administrator, can always use them. A service that is not active for your firm is switched off by the portal provider.</p>
       <div class="tw"><table><tr><th>Service</th>${acc.roles.map((r) => `<th>${esc(r[1])}</th>`).join('')}</tr>${acc.services.map((s) => `<tr><td>${esc(s.label)}${s.active ? '' : ' <span class="mute">(not active)</span>'}</td>${acc.roles.map((r) => `<td><input type="checkbox" data-acl="${s.id}" value="${r[0]}" ${s.roles.includes(r[0]) ? 'checked' : ''} ${s.active ? '' : 'disabled'}></td>`).join('')}</tr>`).join('')}</table></div>
       ${acc.other.length ? `<p class="mute">Also part of your plan: ${acc.other.map((o) => esc(o.label) + (o.active ? '' : ' (off)')).join(', ')}.</p>` : ''}
@@ -360,6 +374,7 @@ route(/^\/settings$/, async () => {
     ${advs.map((a) => { const mine = av.filter((x) => x.user_id === a.id).map((x) => `${days[x.weekday]} ${x.start_time}-${x.end_time}`).join('\n'); return `<label>${esc(a.name)}</label><textarea data-av="${a.id}">${esc(mine)}</textarea>`; }).join('')}
     <p><button class="btn" id="sv">Save availability</button></p></div>`);
   $('#upf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await PUT('/api/upi', { upi_id: f.upi_id.value, upi_name: f.upi_name.value, upi_note: f.upi_note.value }); toast('Saved.'); go(); } catch (x) { toast(x.message, true); } };
+  $('#pgf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await PUT('/api/pay-gateway', { on: f.on.checked, key_id: f.key_id.value, key_secret: f.key_secret.value, webhook_secret: f.webhook_secret.value, name: f.name.value, account: f.account.value, ifsc: f.ifsc.value, bank: f.bank.value, branch: f.branch.value }); toast('Saved.'); go(); } catch (x) { toast(x.message, true); } };
   $('#upc').onclick = () => { navigator.clipboard.writeText($('#upc').previousElementSibling.textContent).then(() => toast('Link copied.')); };
   $('#aclsv').onclick = async () => { const acl = {}; acc.services.forEach((x) => (acl[x.id] = [])); $$('[data-acl]').forEach((c) => { if (c.checked) acl[c.dataset.acl].push(c.value); }); try { await PUT('/api/access', { acl }); toast('Access saved.'); } catch (x) { toast(x.message, true); } };
   $('#cp').onclick = async () => { if (pa.client_portal && !sure('Close the client portal for ALL clients? They will be shut out immediately. Your own work is not affected.')) return; await PUT('/api/portal-access', { client_portal: !pa.client_portal }); go(); };

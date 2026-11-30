@@ -1,9 +1,10 @@
 route(/^\/invoices$/, async () => {
-  const [inv, pay] = await Promise.all([GET('/api/invoices'), GET('/api/my/payments')]);
+  const [inv, pay, pm] = await Promise.all([GET('/api/invoices'), GET('/api/my/payments'), GET('/api/pay-methods').catch(() => ({}))]);
   const due = inv.reduce((s, i) => s + i.total_paise - i.paid_paise, 0);
   view(`<h1>Fees</h1><div class="card"><div class="mute">Outstanding</div><b style="font:700 14px Georgia">${inr(Math.max(0, due))}</b></div>
-    <div class="card"><h2>Invoices</h2>${inv.length ? `<ul class="list">${inv.map((i) => `<li><span><a href="#/invoice/${i.id}">${esc(i.inv_no)}</a><div class="mute">${dt(i.inv_date)}</div></span><span>${inr(i.total_paise)} ${sp(i.status)}</span></li>`).join('')}</ul>` : '<p class="mute">No invoices.</p>'}</div>
+    <div class="card"><h2>Invoices</h2>${inv.length ? `<ul class="list">${inv.map((i) => `<li><span><a href="#/invoice/${i.id}">${esc(i.inv_no)}</a><div class="mute">${dt(i.inv_date)}</div></span><span>${inr(i.total_paise)} ${sp(i.status)}${pm.online && ['sent', 'part_paid'].includes(i.status) && i.total_paise > i.paid_paise ? ` <button class="btn sm gold" data-payinv="${i.id}">Pay ${inr(i.total_paise - i.paid_paise)} online</button>` : ''}</span></li>`).join('')}</ul>` : '<p class="mute">No invoices.</p>'}${pm.bank ? `<p class="mute" style="margin-top:.6rem">Bank transfer: ${esc(pm.bank.name)}, A/c ${esc(pm.bank.account)}, IFSC ${esc(pm.bank.ifsc)}${pm.bank.bank ? ', ' + esc(pm.bank.bank) : ''}. Put the invoice number in the remark.</p>` : ''}</div>
     <div class="card"><h2>Receipts</h2>${pay.length ? `<ul class="list">${pay.map((p) => `<li><a href="#/receipt/${p.id}">${esc(p.rec_no)}</a><span>${inr(p.amount_paise)} · ${dt(p.pay_date)}</span></li>`).join('')}</ul>` : '<p class="mute">No receipts.</p>'}</div>`);
+  document.querySelectorAll('[data-payinv]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { const r = await POST(`/api/invoices/${b.dataset.payinv}/pay-link`, {}); location.href = r.url; } catch (x) { b.disabled = false; toast(x.message, true); } }; });
 }, { client: true });
 
 
