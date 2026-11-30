@@ -346,13 +346,18 @@ route(/^\/settings$/, async () => {
         <p><button class="btn">Save</button></p></form>
       <p>Your shareable payment link (for invoices, WhatsApp, e-mail): <code>${esc(up.pay_url)}</code> <button class="btn sm ghost" id="upc" type="button">Copy</button></p>
       <p class="mute">Add <code>&amp;amt=5000&amp;note=INV/000101</code> to the end for a fixed amount. Booking payments use this UPI ID automatically, with the exact fee, a Google Pay button and a QR; the client then enters the UTR and you press “Confirm payment” in Appointments after seeing the credit in Google Pay.</p></div>
-    <div class="card"><h2>Online payments (Razorpay) and bank account</h2>
-      <p class="mute">Clients can pay a consultation fee or an invoice by card, UPI or net-banking. The money goes from Razorpay straight to your bank account below. A booking is confirmed, or a receipt posted, only after Razorpay confirms the payment. Create a free Razorpay account (Razorpay charges about 2% per payment, nothing to open), complete its KYC with your bank account, then paste the keys here.</p>
+    <div class="card"><h2>Online payments (Cashfree or Razorpay) and bank account</h2>
+      <p class="mute">Clients can pay a consultation fee or an invoice by card, UPI or net-banking. The money goes from Razorpay straight to your bank account below. A booking is confirmed, or a receipt posted, only after Razorpay confirms the payment. Free option first: UPI to your own account (above) costs nothing. For card and net-banking you may use Cashfree (new merchants are on an introductory fee waiver; check its terms) or Razorpay (about 2% per payment). Complete the gateway KYC with your bank account, then paste its keys here. Only one needs to be on.</p>
       <form id="pgf"><label><input type="checkbox" name="on" ${pg.on ? 'checked' : ''}> Switch on online payment ${pg.active ? pill('working', 'ok') : pill('not ready', 'bad')}</label>
         <label>Razorpay Key ID</label><input name="key_id" value="${esc(pg.key_id)}" placeholder="rzp_live_xxxxxxxxxxxx" autocomplete="off">
         <label>Razorpay Key Secret ${pg.has_secret ? '(saved: leave blank to keep)' : ''}</label><input name="key_secret" type="password" autocomplete="new-password">
         <label>Webhook secret ${pg.has_webhook_secret ? '(saved: leave blank to keep)' : ''}</label><input name="webhook_secret" type="password" autocomplete="new-password">
         <p class="mute">In Razorpay → Settings → Webhooks, add this URL, tick <b>payment_link.paid</b>, and type any long secret there; enter the same secret above:<br><code>${esc(pg.webhook_url)}</code></p>
+        <h3 style="margin:.8rem 0 .2rem">Cashfree</h3>
+        <label><input type="checkbox" name="cfon" ${pg.cf && pg.cf.on ? 'checked' : ''}> Switch on Cashfree ${pg.cf && pg.cf.active ? pill('working', 'ok') : pill('not ready', 'bad')}</label>
+        <label>Cashfree App ID (Client ID)</label><input name="cfid" value="${esc(pg.cf ? pg.cf.client_id : '')}" autocomplete="off">
+        <label>Cashfree Secret Key ${pg.cf && pg.cf.has_secret ? '(saved: leave blank to keep)' : ''}</label><input name="cfsecret" type="password" autocomplete="new-password">
+        <p class="mute">In Cashfree → Developers → Webhooks, add this URL (it also signs with the Secret Key above):<br><code>${esc(pg.cf ? pg.cf.webhook_url : '')}</code></p>
         <h3 style="margin:.8rem 0 .2rem">Bank account for transfers (shown to payers)</h3>
         <label>Beneficiary name</label><input name="name" value="${esc(pg.bank.name)}" autocomplete="off">
         <label>Account number</label><input name="account" value="${esc(pg.bank.account)}" inputmode="numeric" autocomplete="off">
@@ -374,7 +379,7 @@ route(/^\/settings$/, async () => {
     ${advs.map((a) => { const mine = av.filter((x) => x.user_id === a.id).map((x) => `${days[x.weekday]} ${x.start_time}-${x.end_time}`).join('\n'); return `<label>${esc(a.name)}</label><textarea data-av="${a.id}">${esc(mine)}</textarea>`; }).join('')}
     <p><button class="btn" id="sv">Save availability</button></p></div>`);
   $('#upf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await PUT('/api/upi', { upi_id: f.upi_id.value, upi_name: f.upi_name.value, upi_note: f.upi_note.value }); toast('Saved.'); go(); } catch (x) { toast(x.message, true); } };
-  $('#pgf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await PUT('/api/pay-gateway', { on: f.on.checked, key_id: f.key_id.value, key_secret: f.key_secret.value, webhook_secret: f.webhook_secret.value, name: f.name.value, account: f.account.value, ifsc: f.ifsc.value, bank: f.bank.value, branch: f.branch.value }); toast('Saved.'); go(); } catch (x) { toast(x.message, true); } };
+  $('#pgf').onsubmit = async (e) => { e.preventDefault(); const f = e.target; try { await PUT('/api/pay-gateway', { on: f.on.checked, key_id: f.key_id.value, key_secret: f.key_secret.value, webhook_secret: f.webhook_secret.value, cf: { on: f.cfon.checked, client_id: f.cfid.value, secret: f.cfsecret.value }, name: f.name.value, account: f.account.value, ifsc: f.ifsc.value, bank: f.bank.value, branch: f.branch.value }); toast('Saved.'); go(); } catch (x) { toast(x.message, true); } };
   $('#upc').onclick = () => { navigator.clipboard.writeText($('#upc').previousElementSibling.textContent).then(() => toast('Link copied.')); };
   $('#aclsv').onclick = async () => { const acl = {}; acc.services.forEach((x) => (acl[x.id] = [])); $$('[data-acl]').forEach((c) => { if (c.checked) acl[c.dataset.acl].push(c.value); }); try { await PUT('/api/access', { acl }); toast('Access saved.'); } catch (x) { toast(x.message, true); } };
   $('#cp').onclick = async () => { if (pa.client_portal && !sure('Close the client portal for ALL clients? They will be shut out immediately. Your own work is not affected.')) return; await PUT('/api/portal-access', { client_portal: !pa.client_portal }); go(); };

@@ -161,7 +161,7 @@ async function caselawView(head, q0) {
   const MODES = [['text', 'Free text', ''], ['title', 'Case title / party', 'title:'], ['judge', 'Judge', 'judge:'], ['citation', 'Citation / case no.', 'citation:']]; let mode = 'text';
   const big = [...st.courts].sort((x, y) => (y.docs || 0) - (x.docs || 0));
   view(`${head}<div class="card"><form id="cf"><div class="tabs" id="cm2" style="margin-bottom:.5rem">${MODES.map(([k, l]) => `<a role="button" data-m="${k}" class="${k === mode ? 'on' : ''}">${l}</a>`).join('')}</div>
-    <div class="row" style="flex-wrap:nowrap"><input id="cq" placeholder="Words, “exact phrase”, AND / OR / NOT, w/5 for nearness, or a KCL number such as KCL 1950 SC 0001" maxlength="300"><button class="btn">Search</button></div></form></div>
+    <div class="row" style="flex-wrap:nowrap"><input id="cq" placeholder="Words, “exact phrase”, AND / OR / NOT, w/5 for nearness, or a KCL number such as KCL 1950 SC 1" maxlength="300"><button class="btn">Search</button></div></form></div>
   <div style="display:grid;gap:1rem;align-items:start" class="clgrid" id="clg"><aside class="card" style="position:sticky;top:.5rem"><h3 style="margin:0 0 .5rem">Narrow by</h3>
     <label>Decided between</label><div class="row" style="gap:.4rem;flex-wrap:nowrap"><input id="cy1" type="number" placeholder="From" style="width:50%"><input id="cy2" type="number" placeholder="To" style="width:50%"></div>
     <label style="margin-top:.5rem">Sort</label><select id="cs"><option value="rank">Best match</option><option value="date">Newest first</option></select>
