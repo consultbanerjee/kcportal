@@ -52,10 +52,11 @@ module.exports = (app) => {
     const a = db.prepare("SELECT * FROM appointments WHERE pay_ref=? AND tenant_id=?").get(L.str(req.params.ref, 30), t.id);
     if (!a) return res.status(404).json({ error: 'Booking not found.' });
     if (!L.must(res, a.status === 'awaiting_payment', 'This booking is not waiting for payment.')) return;
-    const utr = L.str(req.body.utr, 40).replace(/[^A-Za-z0-9]/g, '');
-    if (!L.must(res, utr.length >= 8, 'Enter the 12-digit UPI reference (UTR) shown in Google Pay.')) return;
+    const r = require('./utrclaims').add(t.id, 'appt', a.pay_ref, req.body.utr, a.fee_paise);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    const utr = String(req.body.utr || '').replace(/[^A-Za-z0-9]/g, '');
     db.prepare("UPDATE appointments SET pay_claim=?, hold_until=? WHERE id=?").run(utr, new Date(Date.now() + 120 * 60000).toISOString(), a.id);
-    audit(t.id, null, 'payment_claimed', 'appointment', a.id, utr, L.ip(req)); res.json({ ok: true });
+    audit(t.id, null, 'payment_claimed', 'appointment', a.id, utr, L.ip(req)); res.json({ ok: true, settled: !!r.settled });
   });
 };
 Object.assign(module.exports, { link, linkTo, cfg });

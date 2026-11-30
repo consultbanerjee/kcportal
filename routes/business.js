@@ -258,6 +258,11 @@ module.exports = (app, limiter) => {
     const out = require('./gateway').handleWebhook(req, { confirmAppointment, recordPayment });
     res.status(out.status).json(out.body);
   });
+  app.post('/api/payments/cashfree-webhook', async (req, res) => {
+    if (!req.rawBody) return res.status(400).json({ error: 'Bad request.' });
+    const out = await require('./gateway').handleCashfreeWebhook(req, { confirmAppointment, recordPayment });
+    res.status(out.status).json(out.body);
+  });
   // Gateway webhook placeholder: replace the shared-secret check with Razorpay signature verification when the gateway is live.
   app.post('/api/payments/webhook', (req, res) => {
     const secret = process.env.WEBHOOK_SECRET;
@@ -417,6 +422,7 @@ module.exports = (app, limiter) => {
 
   // =============== Billing: payments & receipts ===============
   app.locals.recordPayment = (req, d) => recordPayment(req, d);
+  app.locals.confirmAppointment = (a, m, r, u) => confirmAppointment(a, m, r, u);
   function recordPayment(req, d) {
     const { n, year } = nextNumber(T(req), 'rct');
     const rec = `${prefix(T(req))}/RCT/${pad(n)}/${year}`;

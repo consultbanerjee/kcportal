@@ -75,7 +75,9 @@ const addTxn = (tid, importId, source, t) => {
   const dup = db.prepare("SELECT 1 FROM bank_txns WHERE tenant_id=? AND txn_date=? AND COALESCE(narration,'')=? AND COALESCE(ref,'')=? AND debit_paise=? AND credit_paise=?").get(tid, t.date, t.narration, t.ref || '', t.dr, t.cr);
   if (dup) return 0;
   const x = db.prepare('INSERT INTO bank_txns(tenant_id,txn_date,narration,ref,debit_paise,credit_paise,balance_paise,import_id,source) VALUES (?,?,?,?,?,?,?,?,?)').run(tid, t.date, t.narration, t.ref || '', t.dr, t.cr, t.bal == null ? null : t.bal, importId, source);
-  localMatch(tid, { id: x.lastInsertRowid, narration: t.narration }); return 1;
+  localMatch(tid, { id: x.lastInsertRowid, narration: t.narration });
+  if (t.cr > 0) { try { require('./utrclaims').sweep(tid); } catch (e) { console.error('utr sweep:', e.message); } }
+  return 1;
 };
 const logErr = (tid, importId, raw, reason) => db.prepare('INSERT INTO bank_import_errors(tenant_id,import_id,raw,reason) VALUES (?,?,?,?)').run(tid, importId, String(raw || '').slice(0, 400), String(reason || '').slice(0, 200));
 
