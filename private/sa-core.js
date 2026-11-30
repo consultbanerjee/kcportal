@@ -141,7 +141,21 @@ async function saCaselaw(head) {
     $('#cs').onclick = async () => { try { await POST('/api/platform/caselaw/engine/settings', { auto: $('#cau').checked, hour: $('#chr').value, concurrency: $('#ccn').value, min_free_gb: $('#cgb').value }); toast('Saved'); refresh(); } catch (e) { toast(e.message, true); } };
   };
   const refresh = async () => { try { S = await GET('/api/platform/caselaw/engine'); if ($('#cle') && !$('#cle').contains(document.activeElement)) draw(S); } catch (e) {} };
-  view(`${head}<div id="cle"></div>`); draw(S);
+
+  const num = (n) => (n || 0).toLocaleString('en-IN'), mb = (b) => (b / 1073741824).toFixed(1) + ' GB';
+  const drawStats = (X) => {
+    const T = X.total, row = (c) => { if (c.error) return `<tr><td>${esc(c.court)}</td><td colspan="8" class="mute">${esc(c.error)}</td></tr>`; const k = (n) => (c.treat.find((t) => t.kind === n) ? c.treat.filter((t) => t.kind === n).reduce((a, t) => a + t.n, 0) : 0), lk = c.treat.reduce((a, t) => a + (t.linked || 0), 0);
+      return `<tr><td><b>${esc(c.court)}</b></td><td>${num(c.rows)}</td><td>${num(c.text)} <span class="mute">(${c.rows ? Math.round(100 * c.text / c.rows) : 0}%)</span></td><td>${num(c.meta_only)}</td><td>${esc(c.first || '-')}<br>${esc(c.last || '-')}</td><td>${num(k('overruled'))} / ${num(k('per_incuriam'))} / ${num(k('wrongly_decided'))}</td><td>${num(c.flagged)}</td><td>${num(c.treat.reduce((a, t) => a + t.n, 0) - lk)}</td><td>${mb(c.bytes)}</td></tr>`; };
+    $('#cst').innerHTML = `<div class="card"><div class="row sp"><h2>Judgment database: what we hold</h2><span class="mute">As on ${esc(new Date(X.at).toLocaleString('en-IN'))} <button class="btn sm ghost" id="cstr">Refresh now</button></span></div>
+      <div class="row" style="gap:1.2rem;flex-wrap:wrap"><div><b style="font-size:1.5rem">${num(T.text)}</b><br><span class="mute">judgments with full text and KCL number</span></div><div><b style="font-size:1.5rem">${num(T.meta_only)}</b><br><span class="mute">records with search data only</span></div><div><b style="font-size:1.5rem">${num(T.rows)}</b><br><span class="mute">records in all</span></div><div><b style="font-size:1.5rem;color:#b00020">${num(T.flagged)}</b><br><span class="mute">judgments marked in red (overruled, confirmed)</span></div><div><b style="font-size:1.5rem">${num(T.verify)}</b><br><span class="mute">citations to verify (target not in database yet)</span></div></div>
+      <p class="mute">Citations found in judgments: ${num(T.overruled)} overruled, ${num(T.per_incuriam)} per incuriam, ${num(T.wrongly_decided)} wrongly decided. Database size on server ${mb(T.bytes)} · free disk ${X.free_gb === null ? '-' : X.free_gb + ' GB'}.</p>
+      <div class="tw"><table><tr><th>Court</th><th>Records</th><th>With text</th><th>Search data only</th><th>KCL numbers (first / last)</th><th>Overruled / per incuriam / wrongly decided</th><th>Marked red</th><th>To verify</th><th>Size</th></tr>${X.courts.map(row).join('')}</table></div>
+      ${X.history.length > 1 ? `<h3>Growth, last ${X.history.length} updates</h3><div class="tw"><table><tr><th>Date</th><th>Records</th><th>With text</th><th>Marked red</th><th>Size</th></tr>${X.history.slice().reverse().map((h) => `<tr><td>${esc(h.day)}</td><td>${num(h.rows)}</td><td>${num(h.text)}</td><td>${num(h.flagged)}</td><td>${h.gb} GB</td></tr>`).join('')}</table></div>` : ''}
+      <p class="mute">These figures update by themselves every hour and whenever this page is opened, so they follow the database as courts are added or updated.</p></div>`;
+    $('#cstr').onclick = async () => { try { drawStats(await GET('/api/platform/caselaw/stats?fresh=1')); toast('Updated'); } catch (e) { toast(e.message, true); } };
+  };
+  GET('/api/platform/caselaw/stats').then(drawStats).catch((e) => { if ($('#cst')) $('#cst').innerHTML = `<div class="card"><h2>Judgment database: what we hold</h2><p>${pill('not available', 'bad')} ${esc(e.message)}</p></div>`; });
+  view(`${head}<div id="cst"></div><div id="cle"></div>`); draw(S);
   const t = setInterval(() => { if (!$('#cle')) return clearInterval(t); refresh(); }, 8000);
 }
 

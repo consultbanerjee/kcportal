@@ -35,17 +35,43 @@ async function recurringForm(p, onDone) {
 // Send by e-mail / WhatsApp
 async function sendInvoiceModal(i) {
   const info = await GET(`/api/invoices/${i.id}/send-info`);
+  /* each channel: send to what is on the client page, or to anyone else whose address / number you type */
+  const emOpts = [...(info.email ? [['client', (info.name || 'Client') + ' — ' + info.email]] : []), ['other', 'Someone else — type an address']];
+  const waOpts = [...(info.phone ? [['client', (info.name || 'Client') + ' — ' + info.phone]] : []), ['other', 'Someone else — type a mobile number']];
   ask('Send invoice ' + i.inv_no, [
-    { name: 'email', label: 'E-mail' + (info.email ? ' to the client' : ' (no e-mail address on the client page)') + (info.email_ready ? '' : ' — mailbox not set up yet'), type: 'checkbox', value: !!(info.email && info.email_ready) },
-    { name: 'to', label: 'E-mail address', value: info.email || '', hint: 'Change this to send to a different address.' },
-    { name: 'whatsapp', label: 'WhatsApp' + (info.phone ? ' to ' + info.phone : ' (no mobile number on the client page)') + (info.wa_api ? '' : ' — opens WhatsApp for you to press Send'), type: 'checkbox', value: !!info.phone },
-    { name: 'message', label: 'Short message to add (optional)', type: 'textarea' }], 'Send', async (v) => {
+    { name: 'email', label: 'Send by e-mail' + (info.email_ready ? '' : ' — mailbox not set up yet'), type: 'checkbox', value: !!(info.email && info.email_ready) },
+    { name: 'em_pick', label: 'E-mail to', type: 'select', options: emOpts, value: emOpts[0][0] },
+    { name: 'to', label: 'E-mail address', ph: 'name@example.com — separate several with commas', hint: 'Up to five addresses. The invoice is addressed to "Sir/Madam" when it goes to someone other than the client.' },
+    { name: 'whatsapp', label: 'Send by WhatsApp' + (info.wa_api ? '' : ' — opens WhatsApp for you to press Send'), type: 'checkbox', value: !!info.phone },
+    { name: 'wa_pick', label: 'WhatsApp to', type: 'select', options: waOpts, value: waOpts[0][0] },
+    { name: 'wa_to', label: 'Mobile number', type: 'tel', ph: '98xxxxxxxx or +91 98xxxxxxxx' },
+    { name: 'message', label: 'Short message to add (optional)', type: 'textarea' },
+    { name: 'when', label: 'When to send', type: 'select', options: [['now', 'Send now'], ['later', 'Schedule for a date and time']], value: 'now' },
+    { name: 'sdate', label: 'Date', type: 'date' }, { name: 'stime', label: 'Time (India time)', type: 'time', value: '10:00', hint: 'The portal sends it by itself at this time. WhatsApp sends by itself only when the WhatsApp Business API is connected; otherwise it waits in Scheduled Messages with an Open WhatsApp button.' }], 'Send', async (v) => {
     if (!v.email && !v.whatsapp) throw new Error('Choose e-mail or WhatsApp.');
-    const r = await POST(`/api/invoices/${i.id}/send`, v);
+    if (v.when === 'later') {
+      if (!v.sdate || !v.stime) throw new Error('Choose the date and the time.');
+      const b2 = { kind: 'invoice', invoice_id: i.id, email: v.email, whatsapp: v.whatsapp, message: v.message, date: v.sdate, time: v.stime, to: v.em_pick === 'client' ? '' : String(v.to || '').trim(), wa_to: v.wa_pick === 'client' ? '' : String(v.wa_to || '').trim() };
+      if (v.email && v.em_pick !== 'client' && !b2.to) throw new Error('Type the e-mail address to send to.');
+      if (v.whatsapp && v.wa_pick !== 'client' && !b2.wa_to) throw new Error('Type the mobile number to send to.');
+      await POST('/api/scheduled', b2); toast('Scheduled for ' + v.sdate.split('-').reverse().join('-') + ' at ' + v.stime + '. See Scheduled Messages.'); return;
+    }
+    const body = { email: v.email, whatsapp: v.whatsapp, message: v.message, to: v.em_pick === 'client' ? '' : String(v.to || '').trim(), wa_to: v.wa_pick === 'client' ? '' : String(v.wa_to || '').trim() };
+    if (v.email && v.em_pick !== 'client' && !body.to) throw new Error('Type the e-mail address to send to.');
+    if (v.whatsapp && v.wa_pick !== 'client' && !body.wa_to) throw new Error('Type the mobile number to send to.');
+    const r = await POST(`/api/invoices/${i.id}/send`, body);
     if (r.failed && r.failed.length) toast(r.failed.join(' · '), true);
     if (r.sent && r.sent.length) toast('Sent by ' + r.sent.join(' and ') + '.');
     if (r.wa_link) show('WhatsApp is ready', `<p>Press the button, check the message in WhatsApp and tap Send.</p><p><a class="btn gold" target="_blank" rel="noopener" href="${esc(r.wa_link)}" style="display:block;text-align:center">Open WhatsApp</a></p>`);
     else go(); }, true);
+  setTimeout(() => {
+    const f = document.querySelector('.overlay form'); if (!f || !f.elements.em_pick) return;
+    const pair = (pick, inp) => { const sel = f.elements[pick], el = f.elements[inp], lab = f.querySelector('label[for="f_' + inp + '"]'), hint = el && el.nextElementSibling && el.nextElementSibling.classList.contains('mute') ? el.nextElementSibling : null;
+      const sync = () => { const show = sel.value === 'other'; [el, lab, hint].forEach((x) => x && (x.style.display = show ? '' : 'none')); }; sel.addEventListener('change', () => { sync(); if (sel.value === 'other') el.focus(); }); sync(); };
+    pair('em_pick', 'to'); pair('wa_pick', 'wa_to');
+    const w = f.elements.when, sw = () => ['sdate', 'stime'].forEach((n) => { const el = f.elements[n], lab = f.querySelector('label[for="f_' + n + '"]'), hint = el && el.nextElementSibling && el.nextElementSibling.classList.contains('mute') ? el.nextElementSibling : null; [el, lab, hint].forEach((x) => x && (x.style.display = w.value === 'later' ? '' : 'none')); });
+    w.addEventListener('change', sw); sw();
+  }, 0);
 }
 
 // up to four titled payment items (Bank Details, PAN, UPI ...). Old firms that only filled bank details / PAN still print them.

@@ -49,7 +49,9 @@ async function judgmentPanel(host, folder, id, opt = {}) {
   try { [r, marks] = await Promise.all([GET(`/api/research/caselaw/doc/${folder}/${id}`), GET(`/api/research/caselaw/marks/${folder}/${id}`).then((x) => x.marks).catch(() => [])]); }
   catch (e) { host.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; return; }
   const d = r.doc, base = `/api/research/caselaw/doc/${folder}/${id}`, key = folder + '/' + id, body = String(d.body || ''), Q = (x) => $(x, host);
-  const meta = [d.court, d.case_no, d.citation, d.decision_date, d.judge].filter(Boolean).join(' · ');
+  const meta = [d.kcl, d.court, d.case_no, d.citation, d.decision_date, d.judge].filter(Boolean).join(' · ');
+  const KIND = { overruled: 'Overruled', per_incuriam: 'Per incuriam', wrongly_decided: 'Wrongly decided' };
+  const redTr = (Array.isArray(d.treats) ? d.treats : []).map((t) => `<div style="border-left:4px solid #b00020;background:#fdecea;color:#b00020;padding:.4rem .6rem;margin:.4rem 0"><b>${esc(KIND[t.kind] || String(t.kind || 'Marked').replace(/_/g, ' '))}</b>${t.src_title ? ' by ' + esc(t.src_title) : ''}${t.src_kcl ? ' (' + esc(t.src_kcl) + ')' : ''}${t.snippet ? `<div style="color:#333;font-size:.9em">${esc(String(t.snippet).slice(0, 300))}</div>` : ''}</div>`).join('');
   const sw = (list, k) => list.map(([n, c]) => `<button type="button" class="jsw" data-k="${k}" data-c="${c}" data-n="${esc(n)}" title="${k === 'u' ? 'Pen' : 'Highlighter'}: ${esc(n)}" aria-label="${k === 'u' ? 'Pen' : 'Highlighter'} ${esc(n)}" style="background:${c}"></button>`).join('');
   host.innerHTML = `<style>
     .jp .jtabs{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0;padding-bottom:.5rem;border-bottom:1px solid var(--line)}
@@ -62,7 +64,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
     .jp .jtext.t-u,.jp .jtext.t-h{cursor:text}.jp .jtext.t-e{cursor:crosshair}
     .jp .jnote{margin-top:.6rem;padding-top:.6rem;border-top:1px solid var(--line)}.jp .jnote textarea{width:100%;min-height:90px;resize:vertical}
   </style><div class="card jp">
-    <div class="row sp" style="align-items:flex-start;gap:.5rem"><div><b>${esc(d.title || 'Judgment')}</b><div class="mute">${esc(meta)}</div></div>${opt.onClose ? '<button class="btn sm ghost" id="jx">Close</button>' : ''}</div>
+    <div class="row sp" style="align-items:flex-start;gap:.5rem"><div><b>${esc(d.title || 'Judgment')}</b>${d.kcl ? ` <span class="pill" style="background:#14213d;color:#fff;padding:.1rem .5rem;border-radius:999px;font-size:.8em">${esc(d.kcl)}</span>` : ''}${d.treat || redTr ? ' <span style="color:#b00020;font-weight:700">● Marked</span>' : ''}<div class="mute">${esc(meta)}</div>${redTr}</div>${opt.onClose ? '<button class="btn sm ghost" id="jx">Close</button>' : ''}</div>
     <div class="jtabs">
       <a class="btn sm" href="${base}/docx">Download Word</a><a class="btn sm" href="${base}/pdf">Download PDF</a>
       <button class="btn sm" id="jaw" hidden>Marked Word</button><button class="btn sm" id="jap" hidden>Marked PDF</button>
@@ -159,7 +161,7 @@ async function caselawView(head, q0) {
   const MODES = [['text', 'Free text', ''], ['title', 'Case title / party', 'title:'], ['judge', 'Judge', 'judge:'], ['citation', 'Citation / case no.', 'citation:']]; let mode = 'text';
   const big = [...st.courts].sort((x, y) => (y.docs || 0) - (x.docs || 0));
   view(`${head}<div class="card"><form id="cf"><div class="tabs" id="cm2" style="margin-bottom:.5rem">${MODES.map(([k, l]) => `<a role="button" data-m="${k}" class="${k === mode ? 'on' : ''}">${l}</a>`).join('')}</div>
-    <div class="row" style="flex-wrap:nowrap"><input id="cq" placeholder="Words, “exact phrase”, AND / OR / NOT, w/5 for nearness" maxlength="300"><button class="btn">Search</button></div></form></div>
+    <div class="row" style="flex-wrap:nowrap"><input id="cq" placeholder="Words, “exact phrase”, AND / OR / NOT, w/5 for nearness, or a KCL number such as KCL 1950 SC 0001" maxlength="300"><button class="btn">Search</button></div></form></div>
   <div style="display:grid;gap:1rem;align-items:start" class="clgrid" id="clg"><aside class="card" style="position:sticky;top:.5rem"><h3 style="margin:0 0 .5rem">Narrow by</h3>
     <label>Decided between</label><div class="row" style="gap:.4rem;flex-wrap:nowrap"><input id="cy1" type="number" placeholder="From" style="width:50%"><input id="cy2" type="number" placeholder="To" style="width:50%"></div>
     <label style="margin-top:.5rem">Sort</label><select id="cs"><option value="rank">Best match</option><option value="date">Newest first</option></select>
@@ -177,7 +179,7 @@ async function caselawView(head, q0) {
   $('#cclr').onclick = () => { picked.clear(); $$('#cc input').forEach((c) => (c.checked = false)); cnt(); };
   $('#cf2').oninput = (e) => { const v = e.target.value.toLowerCase(); $$('#cc label').forEach((l) => (l.style.display = l.dataset.n.includes(v) ? 'flex' : 'none')); };
   $$('#cm2 a').forEach((a) => (a.onclick = () => { mode = a.dataset.m; $$('#cm2 a').forEach((x) => x.classList.toggle('on', x === a)); t.focus(); }));
-  const card = (x) => `<li style="align-items:flex-start"><span style="flex:1"><b>${esc(x.title || 'Untitled')}</b><div class="mute">${esc([x.folder, x.case_no, x.decision_date || x.year, x.judge].filter(Boolean).join(' · '))}</div>${x.snip ? `<div style="margin-top:.25rem">${x.snip}</div>` : ''}</span><button class="btn sm ghost" data-o="${esc(x.folder)}/${x.id}">Open</button></li>`;
+  const card = (x) => `<li style="align-items:flex-start"><span style="flex:1"><b>${x.treat ? '<span style="color:#b00020" title="Marked: overruled / per incuriam / wrongly decided">● </span>' : ''}${esc(x.title || 'Untitled')}</b>${x.kcl ? ` <span style="background:#14213d;color:#fff;padding:.05rem .45rem;border-radius:999px;font-size:.78em">${esc(x.kcl)}</span>` : ''}<div class="mute">${esc([x.folder, x.case_no, x.decision_date || x.year, x.judge].filter(Boolean).join(' · '))}</div>${x.snip ? `<div style="margin-top:.25rem">${x.snip}</div>` : ''}</span><button class="btn sm ghost" data-o="${esc(x.folder)}/${x.id}">Open</button></li>`;
   const wire = () => $$('[data-o]').forEach((b) => (b.onclick = () => {
     const [f, i] = b.dataset.o.split('/'), pn = $('#jpanel'); $('#clg').classList.add('pv'); pn.hidden = false;
     $$('#cl li').forEach((li) => li.classList.toggle('cur', li.contains(b)));
