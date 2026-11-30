@@ -139,7 +139,7 @@ const view = (html) => { const v = $('#view'); if (v) { v.innerHTML = html; wind
 function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.target.closest(sel); if (t && root.contains(t)) fn(e, t); }); }
 
 // Each item is [href, label, group]. Items with a group are shown under that group's heading in the left panel.
-function navItems() {
+function allNavItems() {
   if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/journal', 'Build Journal'], ['#/account', 'Account']];
   if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Messages'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
   const r = ME.role, LG = 'Litigation', n = [['#/', 'Home']], pro = ['admin', 'advocate', 'staff'].includes(r), mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k);
@@ -147,6 +147,9 @@ function navItems() {
   if (pro && mod('efiling')) n.push(['#/forums', 'Filing forums', LG]);
   if (mod('clients')) n.push(['#/clients', 'Clients', LG]);
   if (pro && mod('research')) n.push(['#/research', 'Research Desk', LG]);
+  if (pro && mod('land')) n.push(['#/land', 'Land Records', LG]);
+  if (pro) n.push(['#/scheduled', 'Scheduled Messages', LG]);
+  if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]);
   if (pro) n.push(['#/matters', 'Cases', LG]);
   if (pro && FEAT.courtdata && mod('ecourts')) n.push(['#/ecourts', 'Court search', LG], ['#/causelist', 'Cause list', LG]);
   if (mod('tasks')) n.push(['#/tasks', 'Tasks', LG]);
@@ -173,6 +176,35 @@ function navItems() {
   if (mod('repository')) REPO_CATS.forEach(([sl, nm]) => n.push(['#/repository/' + sl, nm, 'Repository']));
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
+}
+/* Left panel for office staff: Home, Clients, Accounts, Citations, Drafting, Folders, Email, CRM, Repository, Settings. Every other screen is a shortcut on the Home dashboard (homeBoxes). */
+function navItems() {
+  const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
+  const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']], one = (h, l) => { const x = has(h); if (x) out.push([h, l || x[1]]); }, grp = (g, list) => list.forEach(([h, l]) => { const x = has(h); if (x) out.push([h, l || x[1], g]); });
+  one('#/clients', 'Clients'); one('#/accounts', 'Accounts');
+  grp('Citations', [['#/judgments', 'Judgments'], ['#/research', 'Research Desk']]);
+  grp('Drafting', [['#/draft', 'AI Drafting'], ['#/letters', 'Letters']]);
+  one('#/files', 'Folders'); one('#/mail', 'Email');
+  all.filter((x) => x[2] === 'CRM' && x[0] !== '#/mail').forEach((x) => out.push(x));
+  all.filter((x) => x[2] === 'Repository' || x[2] === 'Settings').forEach((x) => out.push(x));
+  return out;
+}
+/* The six boxes on the Home dashboard. Each lists shortcuts to screens this person may use; empty boxes are not shown. */
+const HOME_BOXES = [
+  ['Cases and court', ['#/matters', '#/ecourts', '#/causelist', '#/calendar', '#/tasks', '#/moves', '#/limitation', '#/forums']],
+  ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
+  ['Research and judgments', ['#/research', '#/judgments', '#/land', '#/find', '#/conflicts']],
+  ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
+  ['Messages and mail', ['#/messages', '#/mail', '#/chats', '#/scheduled', '#/voicenotes']],
+  ['Accounts and time', ['#/accounts', '#/time']],
+];
+function homeBoxes(counts) {
+  const all = allNavItems(), lab = { '#/matters': 'Cases', '#/mail': 'Email', '#/files': 'Folders', '#/find': 'Search everything' };
+  return HOME_BOXES.map(([title, hs]) => {
+    const links = hs.map((h) => all.find((x) => x[0] === h)).filter(Boolean);
+    if (!links.length) return '';
+    return `<div class="card hbox"><h2>${esc(title)}</h2><div class="hlinks">${links.map(([h, l]) => { const c = counts && counts[h]; return `<a class="hl${c && c.alert ? ' alert' : ''}" href="${h}">${esc(lab[h] || l)}${c && c.n ? ` <b>${c.n}</b>` : ''}</a>`; }).join('')}</div></div>`;
+  }).join('');
 }
 const REPO_CATS = [['all', 'All sections'], ['guidelines', 'Guide lines'], ['courts', 'Courts'], ['high-courts', 'All High Courts'], ['tribunals', 'Tribunals'], ['forums', 'Forums'], ['authorities', 'Authorities'], ['legislatures', 'Parliament and Assemblies'], ['intl-india', 'International courts (India)'], ['intl-other', 'International courts (other)'], ['elibrary', 'eLibrary & Research'], ['govt-repos', 'Government repositories'], ['news-world', 'Newspapers: world'], ['news-india', 'Newspapers: India'], ['news-legal', 'Legal news'], ['central-services', 'Central Govt Services'], ['wb-services', 'West Bengal Govt Services'], ['bodies', 'Professional bodies']];
 const REPO_MAP = { courts: 'Courts', 'high-courts': 'All High Courts', tribunals: 'Tribunals', forums: 'Forums (consumer, ADR and grievance)', authorities: 'Authorities and commissions', legislatures: 'Parliament and Legislatures', 'intl-india': 'International courts with a link to India', 'intl-other': 'International courts and bodies (no jurisdiction over India)', elibrary: 'eLibrary & Research', 'govt-repos': 'Government repositories (public)', 'news-world': 'Newspapers — world (free to read)', 'news-india': 'Newspapers — India', 'news-legal': 'News and legal updates', 'central-services': 'Central Government Services', 'wb-services': 'West Bengal Government Services', bodies: 'Professional bodies' };
@@ -208,6 +240,7 @@ function layout() {
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}
     if (!seen) { show('Notice: your access will end', `<p>None of your cases with ${esc(FIRM)} is open at present.</p><p><b>Your access to this portal will end on ${esc(ME.access_notice.date)}.</b> Please download any papers you need before that date.</p><p class="mute">If you have a new matter, please contact the office.</p>`); try { sessionStorage.setItem('kc-acc-notice', ME.access_notice.until); } catch (e) {} } }
   if (ME.role === 'admin') GET('/api/alerts/count').then((c) => { const a = $('.side a[href="#/alerts"]'); if (a && c.open && !$('.abadge', a)) a.insertAdjacentHTML('beforeend', ` <span class="abadge${c.high ? ' hi' : ''}">${c.open}</span>`); }).catch(() => {});
+  if (typeof voiceInit === 'function') { try { voiceInit(); } catch (e) {} }
   // firm logo in the side brand (loaded once; harmless if the firm has none)
   getTpl().then((t) => { const b = $('.side .brand'); if (t && t.has_logo && b && !$('.blogo', b)) b.insertAdjacentHTML('afterbegin', `<img class="blogo" src="/api/template/logo?v=${t.lv}" alt="">`); }).catch(() => {});
 }
