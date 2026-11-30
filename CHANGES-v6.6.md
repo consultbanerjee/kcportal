@@ -28,3 +28,11 @@
 
 ## Super Admin: Build Journal notes (added 30 November 2026)
 - Three standing owner's notes are added once to the Build Journal: the domain is registered with Globehost (cancel hosting only); Titan Email is bought through Globehost (keep it active); DNS is managed at Cloudflare, not Globehost. The Domain and Titan lines of the running-cost register carry the same reminders.
+
+## Online payments and bank details (added 30 November 2026)
+- New: each firm can collect fees by card, UPI or net-banking through Razorpay, settled to the firm's own bank account. Settings → "Online payments (Razorpay) and bank account": Key ID, Key Secret, webhook secret, switch on/off. Nothing is built in for any one firm.
+- Bank-transfer details (beneficiary, account, IFSC, bank, branch) are entered once in the same card and shown on the booking page, the standing pay page and the client's Fees page.
+- A consultation booking is confirmed, and an invoice receipt posted, only when Razorpay's signed webhook says the payment was received (or when the office confirms it). A short payment does not confirm. A repeated webhook is not posted twice.
+- Clients see "Pay ₹… online" on each unpaid invoice. The standing pay page takes any amount.
+- UPI and QR payment stay as they were (free). Razorpay charges about 2% per online payment; UPI and bank transfer cost nothing.
+- Setup in Razorpay: complete KYC, create live API keys, add the webhook URL shown in Settings with the event payment_link.paid and a secret of your choice.
