@@ -133,6 +133,9 @@ require('./routes/caseargs')(app);
 require('./routes/casehistory')(app);
 require('./routes/labels')(app);
 require('./routes/caselaw')(app);
+require('./routes/land')(app);
+require('./routes/schedsend')(app);
+require('./routes/voicenotes')(app);
 require('./routes/causelist')(app);
 require('./routes/serverinfo')(app);
 require('./routes/guidelines')(app);
@@ -167,6 +170,7 @@ if (require.main === module) {
   require('./routes/clientnotice').startWorker();
   require('./routes/diary').startWorker();
   require('./routes/invsend').startWorker();
+  require('./routes/schedsend').startWorker();
   require('./routes/calendar').startWorker();
   require('./routes/contacts').startWorker();
   require('./routes/news').startWorker();
