@@ -32,6 +32,13 @@ function client() { let cookie = ''; return async (method, url, body) => { const
   r = await admin('POST', `/api/invoices/${inv}/send`, { whatsapp: true }); ok(r.s === 200 && /^https:\/\/wa\.me\/919830012345\?text=/.test(r.j.wa_link) && decodeURIComponent(r.j.wa_link).includes('/#/inv/' + link), 'whatsapp link (no API)');
   await admin('PUT', '/api/whatsapp', { phone_id: '1', waba: '2', token: 'EAAtok', app_secret: 's', lang: 'en' });
   r = await admin('POST', `/api/invoices/${inv}/send`, { whatsapp: true }); ok(r.j.sent[0] === 'whatsapp' && was.length === 1 && was[0].template.components[0].parameters[3].text.includes('/#/inv/' + link), 'whatsapp API template');
+  // v6.6: send to anyone, not only the client page details
+  r = await admin('POST', `/api/invoices/${inv}/send`, { email: true, to: 'accounts@acme.example, ceo@acme.example' }); ok(r.j.sent[0] === 'email' && mails[mails.length - 1].to === 'accounts@acme.example, ceo@acme.example' && /^Dear Sir\/Madam,/.test(mails[mails.length - 1].text), 'other e-mail addresses, addressed to Sir/Madam');
+  r = await admin('POST', `/api/invoices/${inv}/send`, { email: true, to: 'sita@example.com' }); ok(/^Dear Sita Devi,/.test(mails[mails.length - 1].text), 'client own address keeps the client name');
+  const nm0 = mails.length; r = await admin('POST', `/api/invoices/${inv}/send`, { email: true, to: 'not-an-email' }); ok(r.j.failed.length === 1 && /does not look right/.test(r.j.failed[0]) && mails.length === nm0, 'bad e-mail refused, nothing sent');
+  const nw0 = was.length; r = await admin('POST', `/api/invoices/${inv}/send`, { whatsapp: true, wa_to: '+91 98300 99999' }); ok(r.j.sent[0] === 'whatsapp' && was.length === nw0 + 1 && was[nw0].to === '919830099999' && was[nw0].template.components[0].parameters[0].text === 'Sir/Madam', 'WhatsApp to another number');
+  r = await admin('POST', `/api/invoices/${inv}/send`, { whatsapp: true, wa_to: '123' }); ok(r.j.failed.length === 1 && /does not look right/.test(r.j.failed[0]) && was.length === nw0 + 1, 'bad WhatsApp number refused');
+  r = await admin('POST', `/api/invoices/${inv}/send`, { whatsapp: true, wa_to: '9830012345' }); ok(r.j.sent[0] === 'whatsapp' && was[was.length - 1].template.components[0].parameters[0].text === 'Sita Devi', 'client own number keeps the client name');
   r = await admin('GET', `/api/invoices/${inv}/send-info`); ok(r.j.email === 'sita@example.com' && r.j.log.length >= 3, 'send info + log');
   // cancelled cannot be sent and public link stops
   const i2 = (await admin('POST', '/api/invoices', { client_id: cid, items: [{ description: 'x', qty: 1, rate: 100 }] })).j.id;
