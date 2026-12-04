@@ -310,6 +310,7 @@ module.exports = (app) => {
     const aiDraft = ai ? db.prepare("SELECT id, subject, body, status FROM mail_replies WHERE mail_id=? AND status IN ('draft','scheduled') ORDER BY id DESC LIMIT 1").get(ai.id) : null;
     const hv = (h) => { const v = p.headers.get(h); return v ? (v.text || v.value || String(v)) : ''; };
     res.json({
+      saved: db.prepare('SELECT s.client_id, s.files, s.created_at, c.name client_name FROM wm_saved s LEFT JOIN clients c ON c.id=s.client_id WHERE s.tenant_id=? AND s.message_id=? ORDER BY s.id DESC').all(tid, mid || (folder + '|' + uid)),
       folder, uid, subject: p.subject || '(no subject)', date: p.date || null, message_id: mid, references: [].concat(p.references || []).join(' '),
       from: addrs(p.from && p.from.value), to: addrs(p.to && p.to.value), cc: addrs(p.cc && p.cc.value), bcc: addrs(p.bcc && p.bcc.value), reply_to: addrs(p.replyTo && p.replyTo.value),
       text: String(textOf(p) || '').slice(0, 300000), hasHtml: !!p.html, remote: /<img[^>]+src=["']https?:/i.test(String(p.html || '')),
@@ -345,6 +346,51 @@ module.exports = (app) => {
     const view = req.query.view === '1';
     res.set({ 'Content-Type': view ? 'text/plain; charset=utf-8' : 'message/rfc822', 'Content-Disposition': view ? 'inline' : `attachment; filename="${(p.subject || 'message').replace(/[^\w\- .]+/g, '_').slice(0, 80)}.eml"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" });
     res.send(p._raw);
+  }));
+
+  /* save a message (readable PDF + original .eml) and its attachments into a client's "Uploaded" folder, so the AI drafting desk can use them */
+  db.exec('CREATE TABLE IF NOT EXISTS wm_saved (id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, message_id TEXT NOT NULL, client_id INTEGER NOT NULL, files INTEGER NOT NULL DEFAULT 0, created_by INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+  app.post('/api/wm/save-to-client', gate, W(async (req, res) => {
+    const tid = T(req), folder = L.str(req.body.folder, 300), uid = L.int(req.body.uid), cid = L.int(req.body.client_id);
+    if (!L.must(res, folder && uid, 'Message not found.')) return;
+    const cli = cid && db.prepare('SELECT id,name FROM clients WHERE id=? AND tenant_id=?').get(cid, tid);
+    if (!cli) return res.status(400).json({ error: 'Choose a client.' });
+    const lv = app.locals.clientLevel ? app.locals.clientLevel(req, cid) : 'edit';
+    if (!lv || lv === 'view') return res.status(403).json({ error: 'You are not on a case for this client with rights to add files.' });
+    const H = app.locals.fsHelpers; if (!H) return res.status(503).json({ error: 'The file manager is not ready yet. Please try again.' });
+    const p = await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
+    const key = p.messageId || (folder + '|' + uid);
+    const prev = db.prepare('SELECT created_at FROM wm_saved WHERE tenant_id=? AND message_id=? AND client_id=?').get(tid, key, cid);
+    if (prev && !req.body.again) return res.status(409).json({ error: 'This email was already saved to this client on ' + String(prev.created_at).slice(0, 10) + '.', already: true });
+    const bad = /[\\/:*?"<>|\u0000-\u001f]/g, clean = (x, n) => String(x || '').replace(bad, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const when = p.date ? new Date(p.date) : new Date(), ymd = isNaN(when) ? new Date().toISOString().slice(0, 10) : when.toISOString().slice(0, 10);
+    const stem = clean(ymd + ' ' + (p.subject || 'Email'), 60).replace(/[. ]+$/, '') || ymd + ' Email';
+    const fmtA = (a) => (a && a.value ? a.value.map((x) => (x.name ? x.name + ' ' : '') + '<' + x.address + '>').join(', ') : '');
+    const withAtt = req.body.attachments !== false && req.body.attachments !== '0' && req.body.attachments !== 0;
+    const atts = withAtt ? (p.attachments || []).filter((a) => a.content && !(a.related && a.size < 30000)) : [];
+    const MIMEX = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'text/plain': '.txt' };
+    const files = [], skipped = [];
+    atts.forEach((a, i) => {
+      const nm = clean(a.filename, 110) || 'attachment-' + (i + 1) + (MIMEX[a.contentType] || '');
+      if (!L.ALLOWED_EXT.has((nm.match(/\.[A-Za-z0-9]+$/) || [''])[0].toLowerCase())) return skipped.push(nm + ' (type not allowed)');
+      if (a.content.length > 25 * 1024 * 1024) return skipped.push(nm + ' (over 25 MB)');
+      files.push({ name: stem + ' - ' + nm, buffer: a.content, mime: a.contentType });
+    });
+    const kv = [['From', fmtA(p.from)], ['To', fmtA(p.to)], ['Cc', fmtA(p.cc)], ['Date', isNaN(when) ? '' : when.toUTCString()], ['Subject', p.subject || ''], ['Attachments', files.map((f) => f.name.slice(stem.length + 3)).join('; ')]];
+    let pdf = await require('../exportdoc').toPdf({ firm: AI.firmInfo(tid).name, title: 'Email: ' + clean(p.subject, 90), subtitle: 'Saved from the firm mailbox for client ' + cli.name, sections: [{ heading: 'Header', kv }, { heading: 'Message', text: String(textOf(p) || '').slice(0, 60000) || '(no text)' }] });
+    try { // no author / producer / dates inside the file
+      const { PDFDocument, PDFName } = require('pdf-lib'), d = await PDFDocument.load(pdf, { updateMetadata: false }), info = d.context.lookup(d.context.trailerInfo.Info);
+      if (info && info.delete) ['Producer', 'Creator', 'CreationDate', 'ModDate', 'Title', 'Author', 'Subject', 'Keywords'].forEach((k) => info.delete(PDFName.of(k)));
+      pdf = Buffer.from(await d.save({ updateMetadata: false }));
+    } catch (e) { /* keep as built */ }
+    files.unshift({ name: stem + ' - Email.pdf', buffer: pdf, mime: 'application/pdf' });
+    if (p._raw) files.splice(1, 0, { name: stem + ' - Email.eml', buffer: Buffer.from(p._raw), mime: 'message/rfc822' });
+    H.seed(tid, cid, req.user.id);
+    const parent = H.ensureInbox(tid, cid), saved = [];
+    for (const f of files) { const r = await H.putFile(tid, { clientId: cid, parent, name: f.name, buffer: f.buffer, mime: f.mime, uid: req.user.id, visible: false }); saved.push(r.name); }
+    db.prepare('INSERT INTO wm_saved(tenant_id,message_id,client_id,files,created_by) VALUES (?,?,?,?,?)').run(tid, key, cid, saved.length, req.user.id);
+    audit(tid, req.user.id, 'mail_saved_to_client', 'mail', null, cli.name + ' (' + saved.length + ' files)', L.ip(req));
+    res.json({ ok: true, client: cli.name, saved, skipped, attachments: atts.length });
   }));
 
   /* actions on messages */
