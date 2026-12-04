@@ -40,7 +40,7 @@ function withImap(tid, fn) {
     if (!e.cl || e.cl.usable === false) e.cl = await connectImap(conf(tid));
     try { return await fn(e.cl); }
     catch (err) { if (!e.cl || e.cl.usable === false || /connection|socket|closed|timeout/i.test(String(err && err.message))) { try { e.cl && e.cl.close && e.cl.close(); } catch (x) {} e.cl = null; } throw err; }
-    finally { e.t = setTimeout(() => { const c = e.cl; e.cl = null; if (c) Promise.resolve(c.logout && c.logout()).catch(() => {}); }, 120000); if (e.t.unref) e.t.unref(); }
+    finally { e.t = setTimeout(() => { const c = e.cl; e.cl = null; if (c) Promise.resolve(c.logout && c.logout()).catch(() => {}); }, 600000); if (e.t.unref) e.t.unref(); }
   });
   e.q = run.catch(() => {});
   return run;
@@ -49,8 +49,8 @@ async function inBox(cl, path, fn) { const lock = await cl.getMailboxLock(path);
 
 /* ---------- folders ---------- */
 const SPECIAL = { '\\Inbox': 'inbox', '\\Sent': 'sent', '\\Drafts': 'drafts', '\\Trash': 'trash', '\\Junk': 'spam', '\\Archive': 'archive', '\\Flagged': 'flagged', '\\All': 'all' };
-const NAME_GUESS = [['sent', /^(sent|sent items|sent mail|sent messages)$/i], ['drafts', /^drafts?$/i], ['trash', /^(trash|deleted|deleted items|bin)$/i], ['spam', /^(spam|junk|junk e-?mail)$/i], ['archive', /^archives?$/i]];
-const ORDER = ['inbox', 'drafts', 'sent', 'archive', 'spam', 'trash'];
+const NAME_GUESS = [['sent', /^(sent|sent items|sent mail|sent messages)$/i], ['drafts', /^drafts?$/i], ['trash', /^(trash|deleted|deleted items|bin)$/i], ['spam', /^(spam|junk|junk e-?mail)$/i], ['archive', /^archives?$/i], ['scheduled', /^(scheduled|outbox)$/i]];
+const ORDER = ['inbox', 'drafts', 'sent', 'scheduled', 'archive', 'spam', 'trash'];
 async function folders(cl, withStatus) {
   const list = await cl.list(withStatus ? { statusQuery: { messages: true, unseen: true } } : {});
   const out = list.filter((m) => !(m.flags && (m.flags.has ? m.flags.has('\\Noselect') : (m.flags || []).includes('\\Noselect')))).map((m) => {
@@ -102,7 +102,7 @@ const rowOf = async (tid, m, labs) => ({
   date: (m.envelope && m.envelope.date) || m.internalDate || null, size: m.size || 0, attach: hasAttach(m.bodyStructure), message_id: (m.envelope && m.envelope.messageId) || '',
   snippet: await snippetOf(m.source), labels: (labs && labs[(m.envelope && m.envelope.messageId) || '']) || [],
 });
-const FETCH_Q = { uid: true, flags: true, envelope: true, bodyStructure: true, internalDate: true, size: true, source: { start: 0, maxLength: 4096 } };
+const FETCH_Q = { uid: true, flags: true, envelope: true, bodyStructure: true, internalDate: true, size: true, source: { start: 0, maxLength: 2500 } };
 
 // parsed full messages are kept for a short time so the body, pictures and attachments do not re-download
 const cache = new Map();
