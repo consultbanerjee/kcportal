@@ -170,6 +170,7 @@ function allNavItems() {
     if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/tickets', 'Tickets', 'CRM'], ['#/leads', 'Leads', 'CRM']);
     if (r !== 'accounts') n.push(['#/appointments', 'Calls', 'CRM']);
   }
+  if (pro) n.push(['#/addressbook', 'Contacts', 'CRM']);
   if (pro && mod('consents')) n.push(['#/consents', 'Consents', 'CRM']);
   if (mod('accounts') && ['admin', 'advocate', 'staff', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
