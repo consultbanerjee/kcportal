@@ -136,6 +136,18 @@ async function recordPaymentModal(clientId, invoiceId, amountPaise) {
   ask('Record payment', f, 'Save & issue receipt', async (v) => { const r = await POST('/api/payments', { ...v, client_id: clientId || v.client_id, invoice_id: invoiceId || null }); toast('Receipt ' + r.rec_no); go(); });
 }
 
+/* Bank mailbox: the firm's bank e-mails (ICICI statements / alerts) are read automatically */
+async function bankMailCard(canEdit) {
+const m = await GET('/api/bank/mailbox').catch(() => null); if (!m) return;
+const host = document.querySelector('.tabs'); if (!host || !host.parentNode) return;
+const box = document.createElement('div'); box.className = 'card noprint';
+box.innerHTML = '<b>Bank mailbox — fetch bank entries automatically</b><p class="mute">The bank sends statements and debit / credit alerts to one e-mail address. Give that mailbox here; the portal logs in, reads the bank e-mails and adds the entries below. For Gmail use an <b>App Password</b> (Google account → Security → 2-Step Verification → App passwords), not the normal password.</p><p id="bmst" class="mute"></p><button class="btn sm" id="bmset" type="button">' + (m.email ? 'Change settings' : 'Set up') + '</button> ' + (m.email && m.has_password ? '<button class="btn sm gold" id="bmnow" type="button">Check mail now</button> <button class="btn sm ghost" id="bmtest" type="button">Test login</button>' : '');
+host.parentNode.insertBefore(box, host);
+box.querySelector('#bmst').textContent = m.email ? (m.enabled ? 'Automatic checking is ON for ' : 'Automatic checking is OFF for ') + m.email + (m.last_run ? ' · last checked ' + new Date(m.last_run).toLocaleString('en-IN') + (m.last_msg ? ' — ' + m.last_msg : '') : '') : 'Not set up yet.';
+box.querySelector('#bmset').onclick = () => ask('Bank mailbox', [{ name: 'email', label: 'Mailbox e-mail address (where the bank sends its e-mails)', value: m.email, required: true }, { name: 'password', label: 'Password / App Password' + (m.has_password ? ' (leave blank to keep the saved one)' : ''), type: 'password' }, { name: 'from', label: 'Only read e-mails from senders containing (comma separated)', value: m.from || 'icicibank' }, { name: 'pdf_password', label: 'Statement PDF password, if the bank locks the PDF' + (m.has_pdf_password ? ' (leave blank to keep)' : ''), type: 'password', hint: 'ICICI usually uses a password made from your details; type exactly what the bank told you.' }, { name: 'days', label: 'Look back (days) on each check', type: 'number', value: m.days || 30 }, { name: 'enabled', label: 'Check automatically every 30 minutes', type: 'checkbox', value: m.enabled }], 'Save', async (v) => { await POST('/api/bank/mailbox', v); toast('Saved.'); go(); }, true);
+const t = box.querySelector('#bmtest'); if (t) t.onclick = async () => { try { await POST('/api/bank/mailbox/test', {}); toast('Login works.'); } catch (x) { toast(x.message, true); } };
+const n = box.querySelector('#bmnow'); if (n) n.onclick = async () => { n.disabled = true; toast('Checking the mailbox…'); try { const r = await POST('/api/bank/mailbox/fetch', {}); if (r.busy) toast('Already checking — try again in a minute.'); else if (r.errors && r.errors.length) toast(r.errors[0], true); else toast(r.mails + ' new bank mail(s): ' + r.statements + ' statement(s) being read, ' + r.alerts + ' alert(s) added.'); setTimeout(go, 1500); } catch (x) { n.disabled = false; toast(x.message, true); } };
+}
 /* ===== billing hub (office) ===== */
 const BTABS = [['invoices', 'Invoices'], ['recurring', 'Recurring'], ['payments', 'Receipts'], ['payouts', 'Payments'], ['sched', 'Scheduled payments'], ['payees', 'Payees'], ['ledgers', 'Ledgers'], ['cash', 'Cash book'], ['bank', 'Bank reconciliation'], ['rc', 'Reports centre'], ['reports', 'Reports'], ['audit', 'Audit pack'], ['heads', 'Heads']];
 route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'invoices'], p) => {
@@ -194,6 +206,7 @@ route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'invoices'], p) => {
       <td>${b.party_name ? `<b>${esc(b.party_name)}</b> <span class="mute">${esc(b.party_kind || '')}${b.by_ai ? ' · AI' : ''}</span>` : '<span class="mute">—</span>'}${b.head ? `<div class="mute">${esc(b.head)}</div>` : ''}</td>
       <td>${sp(b.status)}${canEdit && !['matched', 'tagged'].includes(b.status) ? ` <button class="btn sm ghost" data-ed1="${b.id}" title="Edit">✎</button>` : ''}${canEdit && b.credit_paise && !['matched', 'ignored', 'tagged'].includes(b.status) ? ` <button class="btn sm gold" data-m="${b.id}">Match to invoice</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="mute">No entries.</td></tr>`}</table></div></div>`);
     if (busy) setTimeout(() => { if (location.hash.includes('/accounts/bank')) go(); }, 3000);
+if (canEdit) bankMailCard(canEdit);
     $$('[data-ig]').forEach((b) => (b.onclick = async () => { await POST(`/api/bank/${b.dataset.ig}/ignore`); go(); }));
     if (canEdit) {
       const up = async (f) => { const fd = new FormData(); fd.append('file', f); const r = await fetch('/api/bank/import-pdf', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'kcportal' } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Upload failed.'); return j; };
