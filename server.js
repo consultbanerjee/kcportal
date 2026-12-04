@@ -120,6 +120,7 @@ require('./routes/gateway')(app, limiter);
 require('./routes/utrclaims')(app);
 require('./routes/payees')(app);
 require('./routes/bankstmt')(app);
+require('./routes/bankmail')(app);
 require('./routes/reminders')(app);
 require('./routes/invsend')(app);
 require('./routes/calendar')(app);
@@ -168,6 +169,7 @@ if (require.main === module) {
   require('./routes/guidelines').startWorker();
   require('./routes/meet').startWorker();
   require('./routes/payees').startWorker();
+  require('./routes/bankmail').startWorker();
   require('./routes/reminders').startWorker();
   require('./routes/moves').startWorker();
   require('./routes/clientnotice').startWorker();

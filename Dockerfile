@@ -13,7 +13,7 @@ RUN npm prune --omit=dev
 FROM node:22-bookworm-slim
 WORKDIR /app
 # Ghostscript lets "Prepare for filing" shrink scanned PDFs to a forum's size limit (optional: without it, sets are split instead)
-RUN apt-get update && apt-get install -y --no-install-recommends ghostscript && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ghostscript qpdf && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package*.json ./
