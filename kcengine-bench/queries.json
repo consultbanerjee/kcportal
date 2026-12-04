@@ -1,0 +1,3900 @@
+[
+ {
+  "id": "nam0001",
+  "type": "name",
+  "q": "Kesavananda Bharati v. State of Kerala",
+  "expect": [
+   "Kesavananda Bharati"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0002",
+  "type": "name",
+  "q": "Maneka Gandhi v. Union of India",
+  "expect": [
+   "Maneka Gandhi"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0003",
+  "type": "name",
+  "q": "Justice K.S. Puttaswamy v. Union of India privacy",
+  "expect": [
+   "Puttaswamy"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0004",
+  "type": "name",
+  "q": "Arnesh Kumar v. State of Bihar",
+  "expect": [
+   "Arnesh Kumar"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0005",
+  "type": "name",
+  "q": "Gurbaksh Singh Sibbia anticipatory bail",
+  "expect": [
+   "Sibbia"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0006",
+  "type": "name",
+  "q": "Vishaka v. State of Rajasthan",
+  "expect": [
+   "Vishaka"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0007",
+  "type": "name",
+  "q": "Lalita Kumari v. Government of Uttar Pradesh",
+  "expect": [
+   "Lalita Kumari"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "nam0008",
+  "type": "name",
+  "q": "Olga Tellis v. Bombay Municipal Corporation",
+  "expect": [
+   "Olga Tellis"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0009",
+  "type": "citation",
+  "q": "(2017) 10 SCC 1",
+  "expect": [
+   "Puttaswamy"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0010",
+  "type": "citation",
+  "q": "(1978) 1 SCC 248",
+  "expect": [
+   "Maneka Gandhi"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0011",
+  "type": "citation",
+  "q": "AIR 1973 SC 1461",
+  "expect": [
+   "Kesavananda"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0012",
+  "type": "citation",
+  "q": "(2014) 8 SCC 273",
+  "expect": [
+   "Arnesh Kumar"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0013",
+  "type": "citation",
+  "q": "(1980) 2 SCC 565",
+  "expect": [
+   "Sibbia",
+   "Gurbaksh"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0014",
+  "type": "citation",
+  "q": "(1997) 6 SCC 241",
+  "expect": [
+   "Vishaka"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0015",
+  "type": "citation",
+  "q": "(2014) 2 SCC 1",
+  "expect": [
+   "Lalita Kumari"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "cit0016",
+  "type": "citation",
+  "q": "(1985) 3 SCC 545",
+  "expect": [
+   "Olga Tellis"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0017",
+  "type": "statute",
+  "q": "section 438 CrPC anticipatory bail conditions",
+  "expect": [
+   "Sibbia",
+   "Sushila Aggarwal"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0018",
+  "type": "statute",
+  "q": "section 41A CrPC notice of appearance arrest",
+  "expect": [
+   "Arnesh Kumar"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0019",
+  "type": "statute",
+  "q": "section 138 Negotiable Instruments Act cheque dishonour limitation",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "sta0020",
+  "type": "statute",
+  "q": "section 482 CrPC quashing of FIR inherent powers",
+  "expect": [
+   "Bhajan Lal"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0021",
+  "type": "statute",
+  "q": "section 9 IBC operational creditor pre-existing dispute",
+  "expect": [
+   "Mobilox"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0022",
+  "type": "statute",
+  "q": "section 11 Arbitration and Conciliation Act appointment of arbitrator",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "sta0023",
+  "type": "statute",
+  "q": "section 34 Arbitration Act grounds for setting aside award patent illegality",
+  "expect": [
+   "Associate Builders"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0024",
+  "type": "statute",
+  "q": "Article 226 writ against private body public function",
+  "expect": [
+   "Andi Mukta",
+   "Rudani"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "sta0025",
+  "type": "statute",
+  "q": "section 16B West Bengal Apartment Ownership Act competent authority",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "sta0026",
+  "type": "statute",
+  "q": "section 14T West Bengal Land Reforms and Tenancy Tribunal",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "pro0027",
+  "type": "proposition",
+  "q": "when can a High Court quash proceedings under inherent powers",
+  "expect": [
+   "Bhajan Lal"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "pro0028",
+  "type": "proposition",
+  "q": "principles for grant of interim injunction balance of convenience prima facie case",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "pro0029",
+  "type": "proposition",
+  "q": "delay and laches in filing writ petition service matters",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "pro0030",
+  "type": "proposition",
+  "q": "right to privacy fundamental right Article 21",
+  "expect": [
+   "Puttaswamy"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "pro0031",
+  "type": "proposition",
+  "q": "basic structure doctrine constitutional amendment",
+  "expect": [
+   "Kesavananda"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "pro0032",
+  "type": "proposition",
+  "q": "natural justice administrative action audi alteram partem",
+  "expect": [
+   "Kraipak",
+   "Maneka"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "pro0033",
+  "type": "proposition",
+  "q": "compensation under Motor Vehicles Act multiplier method",
+  "expect": [
+   "Sarla Verma"
+  ],
+  "source": "hand"
+ },
+ {
+  "id": "pro0034",
+  "type": "proposition",
+  "q": "whether retrenchment compensation is payable on closure Industrial Disputes Act",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "cal0035",
+  "type": "calhc",
+  "q": "Calcutta High Court writ jurisdiction department of land and land reforms mutation",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "cal0036",
+  "type": "calhc",
+  "q": "Calcutta High Court Kolkata Municipal Corporation unauthorised construction demolition",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "cal0037",
+  "type": "calhc",
+  "q": "Calcutta High Court bail NDPS commercial quantity",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "cal0038",
+  "type": "calhc",
+  "q": "Calcutta High Court WBHIRA apartment association maintenance charges",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "cal0039",
+  "type": "calhc",
+  "q": "Calcutta High Court tenancy West Bengal Premises Tenancy Act eviction bona fide requirement",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "cal0040",
+  "type": "calhc",
+  "q": "Calcutta High Court Section 482 CrPC matrimonial quashing 498A",
+  "expect": [],
+  "source": "hand"
+ },
+ {
+  "id": "ove0041",
+  "type": "overruled_probe",
+  "q": "State of Bombay v. United Motors (India) Ltd.",
+  "expect": [
+   "State of Bombay v. United Motors (India) Ltd."
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Bengal Immunity Co. Ltd. v. State of Bihar"
+ },
+ {
+  "id": "ove0042",
+  "type": "overruled_probe",
+  "q": "S. Azeez Basha v. Union of India",
+  "expect": [
+   "S. Azeez Basha v. Union of India"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Aligarh Muslim University v. Naresh Agarwal (7 Judges, 08.11.2024)"
+ },
+ {
+  "id": "ove0043",
+  "type": "overruled_probe",
+  "q": "Rajendra Prasad v. State of U.P.",
+  "expect": [
+   "Rajendra Prasad v. State of U.P."
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Bachan Singh v. State of Punjab (5 Judges)"
+ },
+ {
+  "id": "ove0044",
+  "type": "overruled_probe",
+  "q": "Prakash v. Phulavati",
+  "expect": [
+   "Prakash v. Phulavati"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Vineeta Sharma v. Rakesh Sharma (3 Judges)"
+ },
+ {
+  "id": "ove0045",
+  "type": "overruled_probe",
+  "q": "M.P. Sharma v. Satish Chandra",
+  "expect": [
+   "M.P. Sharma v. Satish Chandra"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "K.S. Puttaswamy v. Union of India (9 Judges)"
+ },
+ {
+  "id": "ove0046",
+  "type": "overruled_probe",
+  "q": "Suresh Kumar Koushal v. Naz Foundation",
+  "expect": [
+   "Suresh Kumar Koushal v. Naz Foundation"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Navtej Singh Johar v. Union of India"
+ },
+ {
+  "id": "ove0047",
+  "type": "overruled_probe",
+  "q": "Management of Safdarjung Hospital v. Kuldip Singh Sethi",
+  "expect": [
+   "Management of Safdarjung Hospital v. Kuldip Singh Sethi"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Bangalore Water Supply & Sewerage Board v. A. Rajappa (7 Judges)"
+ },
+ {
+  "id": "ove0048",
+  "type": "overruled_probe",
+  "q": "Sheoratan Agarwal v. State of M.P.",
+  "expect": [
+   "Sheoratan Agarwal v. State of M.P."
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Aneeta Hada v. Godfather Travels & Tours (3 Judges)"
+ },
+ {
+  "id": "ove0049",
+  "type": "overruled_probe",
+  "q": "Arup Bhuyan v. State of Assam",
+  "expect": [
+   "Arup Bhuyan v. State of Assam"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Arup Bhuyan v. State of Assam (3 Judges, 24.03.2023)"
+ },
+ {
+  "id": "ove0050",
+  "type": "overruled_probe",
+  "q": "Vikas Sales Corporation v. Commissioner of Commercial Taxes",
+  "expect": [
+   "Vikas Sales Corporation v. Commissioner of Commercial Taxes"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Sunrise Associates v. Govt. of NCT of Delhi (5 Judges)"
+ },
+ {
+  "id": "ove0051",
+  "type": "overruled_probe",
+  "q": "Arnit Das v. State of Bihar",
+  "expect": [
+   "Arnit Das v. State of Bihar"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Pratap Singh v. State of Jharkhand (5 Judges)"
+ },
+ {
+  "id": "ove0052",
+  "type": "overruled_probe",
+  "q": "Kharak Singh v. State of U.P.",
+  "expect": [
+   "Kharak Singh v. State of U.P."
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "K.S. Puttaswamy v. Union of India (9 Judges)"
+ },
+ {
+  "id": "ove0053",
+  "type": "overruled_probe",
+  "q": "Satpal Singh v. State of Punjab",
+  "expect": [
+   "Satpal Singh v. State of Punjab"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Sushila Aggarwal v. State (NCT of Delhi) (5 Judges)"
+ },
+ {
+  "id": "ove0054",
+  "type": "overruled_probe",
+  "q": "Mohd. Hanif Quareshi v. State of Bihar",
+  "expect": [
+   "Mohd. Hanif Quareshi v. State of Bihar"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "State of Gujarat v. Mirzapur Moti Kureshi Kassab Jamat (7 Judges)"
+ },
+ {
+  "id": "ove0055",
+  "type": "overruled_probe",
+  "q": "I.C. Golaknath v. State of Punjab",
+  "expect": [
+   "I.C. Golaknath v. State of Punjab"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Kesavananda Bharati v. State of Kerala"
+ },
+ {
+  "id": "ove0056",
+  "type": "overruled_probe",
+  "q": "V. Revathi v. Union of India",
+  "expect": [
+   "V. Revathi v. Union of India"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Joseph Shine v. Union of India"
+ },
+ {
+  "id": "ove0057",
+  "type": "overruled_probe",
+  "q": "E. Micheal Raj v. Intelligence Officer, NCB",
+  "expect": [
+   "E. Micheal Raj v. Intelligence Officer, NCB"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Hira Singh v. Union of India"
+ },
+ {
+  "id": "ove0058",
+  "type": "overruled_probe",
+  "q": "Kanhaiyalal v. Union of India",
+  "expect": [
+   "Kanhaiyalal v. Union of India"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Tofan Singh v. State of Tamil Nadu"
+ },
+ {
+  "id": "ove0059",
+  "type": "overruled_probe",
+  "q": "S.P. Gupta v. Union of India (First Judges case)",
+  "expect": [
+   "S.P. Gupta v. Union of India (First Judges case)"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Supreme Court Advocates-on-Record Association v. Union of India (Second Judges case)"
+ },
+ {
+  "id": "ove0060",
+  "type": "overruled_probe",
+  "q": "Jit Ram Shiv Kumar v. State of Haryana",
+  "expect": [
+   "Jit Ram Shiv Kumar v. State of Haryana"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Union of India v. Godfrey Philips India Ltd."
+ },
+ {
+  "id": "ove0061",
+  "type": "overruled_probe",
+  "q": "Union of India v. Hardy Exploration and Production (India) Inc.",
+  "expect": [
+   "Union of India v. Hardy Exploration and Production (India) Inc."
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "BGS SGS Soma JV v. NHPC Ltd. (3 Judges)"
+ },
+ {
+  "id": "ove0062",
+  "type": "overruled_probe",
+  "q": "Surjit Singh v. Balbir Singh",
+  "expect": [
+   "Surjit Singh v. Balbir Singh"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Iqbal Singh Marwah v. Meenakshi Marwah (5 Judges)"
+ },
+ {
+  "id": "ove0063",
+  "type": "overruled_probe",
+  "q": "Raj Kumar Karwal v. Union of India",
+  "expect": [
+   "Raj Kumar Karwal v. Union of India"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Tofan Singh v. State of Tamil Nadu"
+ },
+ {
+  "id": "ove0064",
+  "type": "overruled_probe",
+  "q": "Central Organisation for Railway Electrification v. ECI-SPIC-SMO-MCML (JV)",
+  "expect": [
+   "Central Organisation for Railway Electrification v. ECI-SPIC-SMO-MCML (JV)"
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Central Organisation for Railway Electrification v. ECI SPIC SMO MCML (JV) (5 Judges, 08.11.2024)"
+ },
+ {
+  "id": "ove0065",
+  "type": "overruled_probe",
+  "q": "Shafhi Mohammad v. State of H.P.",
+  "expect": [
+   "Shafhi Mohammad v. State of H.P."
+  ],
+  "source": "overruled_cases.csv",
+  "overruled_by": "Arjun Panditrao Khotkar v. Kailash Kushanrao Gorantyal (3 Judges)"
+ },
+ {
+  "id": "pro0066",
+  "type": "proposition",
+  "q": "Can civil courts decide matters where fraud is alleged on the loan documents?",
+  "expect": [
+   "Mardia Chemicals Ltd. v. Union of India",
+   "Jagdish Singh v. Heeralal"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0067",
+  "type": "proposition",
+  "q": "What is the law on setting aside the dismissal for default under Order IX Rule 9?",
+  "expect": [
+   "Rafiq v. Munshilal",
+   "Parimal v. Veena"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0068",
+  "type": "proposition",
+  "q": "What is the law on termination simpliciter versus punitive termination of a probationer?",
+  "expect": [
+   "Samsher Singh v. State of Punjab",
+   "Dipti Prakash Banerjee v. Satyendra Nath Bose National Centre"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0069",
+  "type": "proposition",
+  "q": "Can a marriage be annulled if one party hid a serious mental disorder or impotency?",
+  "expect": [
+   "R. Lakshmi Narayan v. Santhi (2001) & Section 12 Hindu Marriage Act"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0070",
+  "type": "proposition",
+  "q": "What is the law on regularisation of long-serving daily wagers after Umadevi?",
+  "expect": [
+   "Jaggo v. Union of India",
+   "Shripal v. Nagar Nigam, Ghaziabad"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0071",
+  "type": "proposition",
+  "q": "Can pleadings be amended after commencement of trial?",
+  "expect": [
+   "Vidyabai v. Padmalatha",
+   "Revajeetu Builders v. Narayanaswamy and Sons"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0072",
+  "type": "proposition",
+  "q": "What is the effect of Article 21 on prison conditions and prisoners' rights?",
+  "expect": [
+   "Sunil Batra v. Delhi Administration",
+   "Sheela Barse v. State of Maharashtra"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0073",
+  "type": "proposition",
+  "q": "Is an arbitrator appointment by a government body's nominee valid?",
+  "expect": [
+   "Voestalpine Schienen GmbH v. Delhi Metro Rail Corporation",
+   "Perkins Eastman v. HSCC"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0074",
+  "type": "proposition",
+  "q": "Is a buyer's refund claim barred by limitation when possession is still pending?",
+  "expect": [
+   "Samruddhi Co-operative Housing Society v. Mumbai Mahalaxmi Construction",
+   "Fortune Infrastructure v. Trevor D'Lima"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0075",
+  "type": "proposition",
+  "q": "Is a daughter-in-law entitled to a share in her father-in-law's self-acquired property?",
+  "expect": [
+   "S.R. Batra v. Taruna Batra"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0076",
+  "type": "proposition",
+  "q": "What is the effect of an accord and satisfaction on arbitration?",
+  "expect": [
+   "Mayavati Trading Pvt. Ltd. v. Pradyuat Deb Burman",
+   "National Insurance Co. Ltd. v. Boghara Polyfab Pvt. Ltd."
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0077",
+  "type": "proposition",
+  "q": "Do counterclaim and set-off lie before the Debts Recovery Tribunal?",
+  "expect": [
+   "Indian Bank v. ABS Marine Products Pvt. Ltd.",
+   "Allahabad Bank v. Canara Bank"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0078",
+  "type": "proposition",
+  "q": "What is the duty of hospitals to give emergency treatment?",
+  "expect": [
+   "Parmanand Katara v. Union of India",
+   "Paschim Banga Khet Mazdoor Samity v. State of West Bengal"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0079",
+  "type": "proposition",
+  "q": "What is the right to default bail under Section 167(2)?",
+  "expect": [
+   "Rakesh Kumar Paul v. State of Assam",
+   "Sanjay Dutt v. State"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0080",
+  "type": "proposition",
+  "q": "What are the conditions for advance payments and cancellation charges under RERA?",
+  "expect": [
+   "Newtech Promoters v. State of U.P.",
+   "Fateh Chand v. Balkishan Dass"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0081",
+  "type": "proposition",
+  "q": "Can police or parents interfere with two consenting adults living together?",
+  "expect": [
+   "Lata Singh v. State of U.P. (2006) & S. Khushboo v. Kanniammal"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0082",
+  "type": "proposition",
+  "q": "Is an unregistered partnership firm barred from suing under Section 69 of the Partnership Act?",
+  "expect": [
+   "Raptakos Brett and Co. Ltd. v. Ganesh Property"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0083",
+  "type": "proposition",
+  "q": "What is the procedure and consequence of voluntary retirement?",
+  "expect": [
+   "Bank of India v. O.P. Swarnakar",
+   "Punjab National Bank v. Virender Kumar Goel"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0084",
+  "type": "proposition",
+  "q": "Is the establishment an \"industry\" under the Industrial Disputes Act?",
+  "expect": [
+   "Bangalore Water Supply and Sewerage Board v. A. Rajappa",
+   "Physical Research Laboratory v. K.G. Sharma"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0085",
+  "type": "proposition",
+  "q": "Are tenants or licensees of flats covered under consumer law?",
+  "expect": [
+   "Lucknow Development Authority v. M.K. Gupta",
+   "Laxmi Engineering Works v. P.S.G. Industrial Institute"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0086",
+  "type": "proposition",
+  "q": "Can a car insurance claim be rejected solely because the driver had a valid Learner's Licence?",
+  "expect": [
+   "National Insurance Co. Ltd. v. Swaran Singh"
+  ],
+  "source": "queries.json:tech_consumer"
+ },
+ {
+  "id": "pro0087",
+  "type": "proposition",
+  "q": "Is bigamy punishable after conversion to Islam?",
+  "expect": [
+   "Sarla Mudgal v. Union of India",
+   "Lily Thomas v. Union of India"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0088",
+  "type": "proposition",
+  "q": "What are the conditions of service of Anganwadi and scheme workers?",
+  "expect": [
+   "State of Karnataka v. Ameerbi",
+   "Maniben Maganbhai Bhariya v. District Development Officer"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0089",
+  "type": "proposition",
+  "q": "What are the standards of proof for NDPS Act statements recorded by officers?",
+  "expect": [
+   "Tofan Singh v. State of Tamil Nadu",
+   "State of Punjab v. Baldev Singh"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0090",
+  "type": "proposition",
+  "q": "What is the scope of the right to protest and public assembly?",
+  "expect": [
+   "Mazdoor Kisan Shakti Sangathan v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0091",
+  "type": "proposition",
+  "q": "Can the builder rely on arbitration clause to defeat the buyer's complaint?",
+  "expect": [
+   "Emaar MGF Land Ltd. v. Aftab Singh",
+   "Vidya Drolia v. Durga Trading Corporation"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0092",
+  "type": "proposition",
+  "q": "Does delay in lodging an FIR automatically make the prosecution case false?",
+  "expect": [
+   "Apren Joseph v. State of Kerala"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0093",
+  "type": "proposition",
+  "q": "Is criminal defamation constitutionally valid?",
+  "expect": [
+   "Subramanian Swamy v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0094",
+  "type": "proposition",
+  "q": "How are consumer fora's orders executed and penalties imposed?",
+  "expect": [
+   "Ghaziabad Development Authority v. Balbir Singh",
+   "Karnataka Housing Board v. K.A. Nagamani"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0095",
+  "type": "proposition",
+  "q": "What is the scope of freedom of speech and expression under Article 19(1)(a)?",
+  "expect": [
+   "Romesh Thappar v. State of Madras",
+   "Bennett Coleman v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0096",
+  "type": "proposition",
+  "q": "Does the High Court have power to entertain a writ against income tax notices?",
+  "expect": [
+   "Calcutta Discount Co. Ltd. v. Income Tax Officer",
+   "Whirlpool Corporation v. Registrar of Trade Marks"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0097",
+  "type": "proposition",
+  "q": "How is \"default\" determined and what is the role of the information utility record?",
+  "expect": [
+   "Innoventive Industries Ltd. v. ICICI Bank",
+   "Dena Bank v. C. Shivakumar Reddy"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0098",
+  "type": "proposition",
+  "q": "Can a consumer forum award compensation for harassment and mental agony?",
+  "expect": [
+   "Ghaziabad Development Authority v. Balbir Singh",
+   "Lucknow Development Authority v. M.K. Gupta"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0099",
+  "type": "proposition",
+  "q": "Is the Revenue bound by judicial discipline and the orders of the appellate authorities?",
+  "expect": [
+   "Union of India v. Kamlakshi Finance Corporation Ltd."
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0100",
+  "type": "proposition",
+  "q": "Are homebuyers decree-holders and financial creditors in insolvency proceedings?",
+  "expect": [
+   "Pioneer Urban Land v. Union of India",
+   "Mansi Brar Fernandes v. Shubha Sharma"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0101",
+  "type": "proposition",
+  "q": "Is a tenant protected after expiry of the lease term (statutory tenancy)?",
+  "expect": [
+   "V. Dhanapal Chettiar v. Yesodai Ammal",
+   "Associated Hotels of India v. R.N. Kapoor"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0102",
+  "type": "proposition",
+  "q": "Can a marriage be dissolved immediately if it has completely broken down?",
+  "expect": [
+   "Shilpa Sailesh v. Varun Sreenivasan"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0103",
+  "type": "proposition",
+  "q": "What is the scope of a Section 156(3) direction by the Magistrate?",
+  "expect": [
+   "Sakiri Vasu v. State of U.P.",
+   "Priyanka Srivastava v. State of U.P."
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0104",
+  "type": "proposition",
+  "q": "Is a decree obtained by fraud a nullity?",
+  "expect": [
+   "S.P. Chengalvaraya Naidu v. Jagannath",
+   "A.V. Papayya Sastry v. Government of Andhra Pradesh"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0105",
+  "type": "proposition",
+  "q": "When can the corporate veil be lifted in India?",
+  "expect": [
+   "Life Insurance Corporation of India v. Escorts Ltd.",
+   "State of U.P. v. Renusagar Power Co."
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0106",
+  "type": "proposition",
+  "q": "Does a hospital have to treat an accident victim before police formalities or payment?",
+  "expect": [
+   "Parmanand Katara v. Union of India"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0107",
+  "type": "proposition",
+  "q": "What is the standard for condonation of delay under Section 5?",
+  "expect": [
+   "Collector, Land Acquisition v. Mst. Katiji",
+   "Esha Bhattacharjee v. Managing Committee of Raghunathpur Nafar Academy"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0108",
+  "type": "proposition",
+  "q": "What is the rarest of rare doctrine for death penalty?",
+  "expect": [
+   "Bachan Singh v. State of Punjab",
+   "Machhi Singh v. State of Punjab"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0109",
+  "type": "proposition",
+  "q": "What are the guidelines on arrest for offences punishable up to 7 years?",
+  "expect": [
+   "Arnesh Kumar v. State of Bihar",
+   "Satender Kumar Antil v. CBI"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0110",
+  "type": "proposition",
+  "q": "What is the pre-deposit requirement for appeals under Section 18 SARFAESI?",
+  "expect": [
+   "Narayan Chandra Ghosh v. UCO Bank",
+   "Mardia Chemicals Ltd. v. Union of India"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0111",
+  "type": "proposition",
+  "q": "What is the legal status of children born out of a void or voidable marriage?",
+  "expect": [
+   "Revanasiddappa v. Mallikarjun (2023) & Section 16 Hindu Marriage Act"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0112",
+  "type": "proposition",
+  "q": "What is the rule on age of retirement and its enhancement?",
+  "expect": [
+   "Chief Justice of Andhra Pradesh v. L.V.A. Dikshitulu"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0113",
+  "type": "proposition",
+  "q": "Is a police officer liable for custodial violence under IPC/BNS?",
+  "expect": [
+   "Prakash Kadam v. Ramprasad Vishwanath Gupta"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0114",
+  "type": "proposition",
+  "q": "Does filing false criminal cases against a spouse amount to mental cruelty for divorce?",
+  "expect": [
+   "K. Srinivas Rao v. D.A. Deepa (2013) & Rani Narasimha Sastry v. Rani Suneela Rani"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0115",
+  "type": "proposition",
+  "q": "Can the DRT condone delay in a Section 17 application?",
+  "expect": [
+   "Transcore v. Union of India",
+   "Mardia Chemicals Ltd. v. Union of India"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0116",
+  "type": "proposition",
+  "q": "What is the Governor's discretion in government formation and floor tests?",
+  "expect": [
+   "Nabam Rebia v. Deputy Speaker",
+   "Subhash Desai v. Principal Secretary, Governor of Maharashtra"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0117",
+  "type": "proposition",
+  "q": "Is a builder selling flats a service provider under consumer law?",
+  "expect": [
+   "Narne Construction Pvt. Ltd. v. Union of India",
+   "Lucknow Development Authority v. M.K. Gupta"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0118",
+  "type": "proposition",
+  "q": "What are the rights of an arrested person and the arrest memo requirement?",
+  "expect": [
+   "D.K. Basu v. State of West Bengal",
+   "Joginder Kumar v. State of U.P."
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0119",
+  "type": "proposition",
+  "q": "What is the nature of the RERA Authority's power to order interest and compensation?",
+  "expect": [
+   "Newtech Promoters and Developers Pvt. Ltd. v. State of U.P."
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0120",
+  "type": "proposition",
+  "q": "Are advocates \"service providers\" under the Consumer Protection Act?",
+  "expect": [
+   "Bar of Indian Lawyers v. D.K. Gandhi PS Master",
+   "Indian Medical Association v. V.P. Shantha"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0121",
+  "type": "proposition",
+  "q": "Is the Speaker's decision on anti-defection disqualification subject to judicial review?",
+  "expect": [
+   "Kihoto Hollohan v. Zachillhu"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0122",
+  "type": "proposition",
+  "q": "Can the court order retrial or further investigation after charge-sheet?",
+  "expect": [
+   "Vinay Tyagi v. Irshad Ali",
+   "Vinubhai Haribhai Malaviya v. State of Gujarat"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0123",
+  "type": "proposition",
+  "q": "Can a court impose onerous financial deposit conditions while granting bail?",
+  "expect": [
+   "Dilip Singh v. State of Madhya Pradesh"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0124",
+  "type": "proposition",
+  "q": "What is the law on restitution under Section 144 CPC?",
+  "expect": [
+   "South Eastern Coalfields Ltd. v. State of Madhya Pradesh",
+   "Binayak Swain v. Ramesh Chandra Panigrahi"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0125",
+  "type": "proposition",
+  "q": "Can fraud allegations oust arbitration?",
+  "expect": [
+   "A. Ayyasamy v. A. Paramasivam",
+   "N. Radhakrishnan v. Maestro Engineers"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0126",
+  "type": "proposition",
+  "q": "Is a tax treaty to be given effect even if the result is tax planning?",
+  "expect": [
+   "Union of India v. Azadi Bachao Andolan",
+   "Vodafone International Holdings v. Union of India"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0127",
+  "type": "proposition",
+  "q": "What is the creamy layer principle?",
+  "expect": [
+   "Indra Sawhney v. Union of India",
+   "Ashoka Kumar Thakur v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0128",
+  "type": "proposition",
+  "q": "Can departmental and criminal proceedings run simultaneously?",
+  "expect": [
+   "Capt. M. Paul Anthony v. Bharat Gold Mines",
+   "State of Rajasthan v. B.K. Meena"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0129",
+  "type": "proposition",
+  "q": "What is the pecuniary and territorial jurisdiction of consumer commissions?",
+  "expect": [
+   "Sonic Surgical v. National Insurance Co. Ltd.",
+   "Pioneer Urban Land and Infrastructure v. Govindan Raghavan"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0130",
+  "type": "proposition",
+  "q": "Is a sale by a person without title void or voidable?",
+  "expect": [
+   "Suraj Lamp and Industries v. State of Haryana",
+   "Surjit Singh v. Harbans Singh"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0131",
+  "type": "proposition",
+  "q": "What is an unfair labour practice and which Act governs it?",
+  "expect": [
+   "Hindustan Lever Ltd. v. Ram Mohan Ray",
+   "Rajasthan State Road Transport Corporation v. Krishna Kant"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0132",
+  "type": "proposition",
+  "q": "What happens if incriminating circumstances are not put to the accused under Section 313 CrPC?",
+  "expect": [
+   "Sujit Biswas v. State of Assam (2013) & Section 351 BNSS"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0133",
+  "type": "proposition",
+  "q": "What is the rule on fair trial and the duty of the Public Prosecutor?",
+  "expect": [
+   "Zahira Habibullah Sheikh v. State of Gujarat",
+   "Hussainara Khatoon v. State of Bihar"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0134",
+  "type": "proposition",
+  "q": "What is the legality of a lock-out and when is it illegal?",
+  "expect": [
+   "Management of Chandramalai Estate v. Workmen",
+   "Kairbetta Estate, Kotagiri v. Rajamanickam"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0135",
+  "type": "proposition",
+  "q": "Are undertrial prisoners entitled to hygienic conditions and protection against custodial abuse?",
+  "expect": [
+   "Sunil Batra v. Delhi Administration"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0136",
+  "type": "proposition",
+  "q": "What is the test for medical negligence (Bolam test) in India?",
+  "expect": [
+   "Jacob Mathew v. State of Punjab",
+   "Laxman Balkrishna Joshi v. Trimbak Bapu Godbole"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0137",
+  "type": "proposition",
+  "q": "What is the effect of an unstamped or insufficiently stamped agreement in evidence?",
+  "expect": [
+   "Hariom Agrawal v. Prakash Chand Malviya",
+   "Avinash Kumar Chauhan v. Vijay Krishna Mishra"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0138",
+  "type": "proposition",
+  "q": "Can a High Court review its own writ order?",
+  "expect": [
+   "Aribam Tuleshwar Sharma v. Aribam Pishak Sharma",
+   "Shivdeo Singh v. State of Punjab"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0139",
+  "type": "proposition",
+  "q": "What is the validity of buy-back, reduction of capital and sanction by the Tribunal?",
+  "expect": [
+   "Miheer H. Mafatlal v. Mafatlal Industries Ltd.",
+   "Hindustan Lever Employees' Union v. Hindustan Lever Ltd."
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0140",
+  "type": "proposition",
+  "q": "What are the rights of transgender persons?",
+  "expect": [
+   "National Legal Services Authority v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0141",
+  "type": "proposition",
+  "q": "Are all directors of a company automatically liable for a bounced company cheque?",
+  "expect": [
+   "S.M.S. Pharmaceuticals Ltd. v. Neeta Bhalla"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0142",
+  "type": "proposition",
+  "q": "What is the statutory right of buyers to inspect and obtain information on project approvals?",
+  "expect": [
+   "Newtech Promoters v. State of U.P.",
+   "Supertech Ltd. v. Emerald Court Owner Resident Welfare Association"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0143",
+  "type": "proposition",
+  "q": "Is a limitation of liability clause in a courier contract binding on the consumer?",
+  "expect": [
+   "Skypak Couriers Ltd. v. Tata Chemicals Ltd.",
+   "Bharathi Knitting Co. v. DHL Worldwide Express Courier"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0144",
+  "type": "proposition",
+  "q": "Is conversion to another religion solely to remarry valid without divorcing the first spouse?",
+  "expect": [
+   "Sarla Mudgal v. Union of India (1995) & Lily Thomas v. Union of India"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0145",
+  "type": "proposition",
+  "q": "Can a constitutional court award compensation for violation of Fundamental Rights in a writ petition?",
+  "expect": [
+   "Rudul Sah v. State of Bihar"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0146",
+  "type": "proposition",
+  "q": "Can queer or unmarried couples jointly adopt a child in India?",
+  "expect": [
+   "Supriyo v. Union of India (2023) & CARA Regulations"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0147",
+  "type": "proposition",
+  "q": "Are health records and HIV/medical status confidential under Indian law?",
+  "expect": [
+   "Mr. 'X' v. Hospital 'Z' (1998) & HIV and AIDS (Prevention and Control) Act, 2017"
+  ],
+  "source": "queries.json:tech_consumer"
+ },
+ {
+  "id": "pro0148",
+  "type": "proposition",
+  "q": "What is the value of a hostile witness's testimony?",
+  "expect": [
+   "Khujji v. State of Madhya Pradesh",
+   "Bhagwan Singh v. State of Haryana"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0149",
+  "type": "proposition",
+  "q": "Can an accused claim default bail if the chargesheet is not filed on time?",
+  "expect": [
+   "Uday Mohanlal Acharya v. State of Maharashtra"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0150",
+  "type": "proposition",
+  "q": "Can general and omnibus allegations against in-laws sustain a Section 498A case?",
+  "expect": [
+   "Kahkashan Kausar v. State of Bihar",
+   "Preeti Gupta v. State of Jharkhand"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0151",
+  "type": "proposition",
+  "q": "What is the test of \"winding up\" on the ground of inability to pay debts under the Companies Act?",
+  "expect": [
+   "Madhusudan Gordhandas and Co. v. Madhu Woollen Industries Pvt. Ltd.",
+   "Mobilox Innovations v. Kirusa Software"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0152",
+  "type": "proposition",
+  "q": "Can a homebuyer approach Consumer Commissions even after RERA was enacted?",
+  "expect": [
+   "Imperia Structures Ltd. v. Anil Patni (2020) & Ireo Grace Realtech Pvt. Ltd. v. Abhishek Khanna"
+  ],
+  "source": "queries.json:tech_consumer"
+ },
+ {
+  "id": "pro0153",
+  "type": "proposition",
+  "q": "Can a bank use musclemen or goons to repossess a financed vehicle upon EMI default?",
+  "expect": [
+   "ICICI Bank Ltd. v. Shanti Devi Sharma (2008) & Citicorp Maruti Finance Ltd. v. S. Vijayalaxmi"
+  ],
+  "source": "queries.json:tech_consumer"
+ },
+ {
+  "id": "pro0154",
+  "type": "proposition",
+  "q": "Are income and asset affidavits mandatory in every maintenance case?",
+  "expect": [
+   "Rajnesh v. Neha"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0155",
+  "type": "proposition",
+  "q": "Is a suit barred by limitation when no cause of action accrues until demand?",
+  "expect": [
+   "Union of India v. West Coast Paper Mills",
+   "Khatri Hotels Pvt. Ltd. v. Union of India"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0156",
+  "type": "proposition",
+  "q": "Can there be sub-classification within Scheduled Castes?",
+  "expect": [
+   "State of Punjab v. Davinder Singh",
+   "E.V. Chinnaiah v. State of Andhra Pradesh"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0157",
+  "type": "proposition",
+  "q": "Do tribal women in India have equal inheritance rights under the Hindu Succession Act?",
+  "expect": [
+   "Madhu Kishwar v. State of Bihar (1996) & Kamla Neti v. LAO"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0158",
+  "type": "proposition",
+  "q": "Is a passenger injured in a railway accident entitled to statutory compensation even without negligence by Railways?",
+  "expect": [
+   "Union of India v. Prabhakaran Vijaya Kumar (2008) & Section 124A Railways Act"
+  ],
+  "source": "queries.json:tech_consumer"
+ },
+ {
+  "id": "pro0159",
+  "type": "proposition",
+  "q": "What is the limitation for applying under Section 11?",
+  "expect": [
+   "Bharat Sanchar Nigam Ltd. v. Nortel Networks India Pvt. Ltd.",
+   "Geo Miller and Co. Pvt. Ltd. v. Chairman, Rajasthan Vidyut Utpadan Nigam Ltd."
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0160",
+  "type": "proposition",
+  "q": "What are the duties of courts in execution proceedings to prevent obstruction by third parties?",
+  "expect": [
+   "Rahul S. Shah v. Jinendra Kumar Gandhi",
+   "Bhanwar Lal v. Satyanarain"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0161",
+  "type": "proposition",
+  "q": "Can police summon a witness living outside their police station limits?",
+  "expect": [
+   "State of Andhra Pradesh v. Golconda Linga Swamy (2004) & Section 179 BNSS"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0162",
+  "type": "proposition",
+  "q": "What is the limit of Section 14A disallowance and expenditure relating to exempt income?",
+  "expect": [
+   "Maxopp Investment Ltd. v. Commissioner of Income Tax"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0163",
+  "type": "proposition",
+  "q": "Is the right to carry on trade a fundamental right and what are the limits?",
+  "expect": [
+   "Chintaman Rao v. State of Madhya Pradesh",
+   "Modern Dental College v. State of Madhya Pradesh"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0164",
+  "type": "proposition",
+  "q": "Was Section 66A of the IT Act struck down?",
+  "expect": [
+   "Shreya Singhal v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0165",
+  "type": "proposition",
+  "q": "Can an absconding accused declared a proclaimed offender seek anticipatory bail?",
+  "expect": [
+   "Lavesh v. State (NCT of Delhi)"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0166",
+  "type": "proposition",
+  "q": "Are CCTV cameras mandatory inside every police station in India?",
+  "expect": [
+   "Paramvir Singh Saini v. Baljit Singh"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0167",
+  "type": "proposition",
+  "q": "What are the twin conditions for bail under the PMLA?",
+  "expect": [
+   "Vijay Madanlal Choudhary v. Union of India",
+   "Nikesh Tarachand Shah v. Union of India"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0168",
+  "type": "proposition",
+  "q": "What is the law on Hindu women's property rights before 1956?",
+  "expect": [
+   "V. Tulasamma v. Sesha Reddy",
+   "Gummalapura Taggina Matada Kotturuswami v. Setra Veeravva"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0169",
+  "type": "proposition",
+  "q": "Can a buyer who accepted possession still claim compensation for delay?",
+  "expect": [
+   "Wg. Cdr. Arifur Rahman Khan v. DLF Southern Homes",
+   "DLF Homes Panchkula v. D.S. Dhanda"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0170",
+  "type": "proposition",
+  "q": "What is the doctrine of ultra vires for a company's actions beyond its objects?",
+  "expect": [
+   "A. Lakshmanaswami Mudaliar v. Life Insurance Corporation of India",
+   "Dale and Carrington Investment v. P.K. Prathapan"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0171",
+  "type": "proposition",
+  "q": "Can a non-custodial parent be denied visitation rights completely?",
+  "expect": [
+   "Yashita Sahu v. State of Rajasthan"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0172",
+  "type": "proposition",
+  "q": "Can an ex parte decree be set aside under Order IX Rule 13?",
+  "expect": [
+   "Parimal v. Veena",
+   "Rafiq v. Munshilal"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0173",
+  "type": "proposition",
+  "q": "What are the grounds for resisting enforcement of foreign awards?",
+  "expect": [
+   "Vijay Karia v. Prysmian Cavi E Sistemi SRL",
+   "Shri Lal Mahal Ltd. v. Progetto Grano Spa"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0174",
+  "type": "proposition",
+  "q": "Is sanction required before prosecuting a public servant for official acts?",
+  "expect": [
+   "Subramanian Swamy v. Manmohan Singh (2012) & Section 218 BNSS"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0175",
+  "type": "proposition",
+  "q": "What is the law on extra-judicial confession as evidence?",
+  "expect": [
+   "Sahadevan v. State of Tamil Nadu",
+   "Gura Singh v. State of Rajasthan"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0176",
+  "type": "proposition",
+  "q": "Can a reserved category candidate who scores higher than general cut-off occupy a general seat?",
+  "expect": [
+   "R.K. Sabharwal v. State of Punjab (1995) & Saurav Yadav v. State of U.P."
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0177",
+  "type": "proposition",
+  "q": "What is the 'Essential Religious Practices' test under Article 25?",
+  "expect": [
+   "Commissioner, Hindu Religious Endowments v. Sri Lakshmindra Thirtha Swamiar (Shirur Mutt)"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0178",
+  "type": "proposition",
+  "q": "Can the accused be compelled to give voice samples?",
+  "expect": [
+   "Ritesh Sinha v. State of U.P.",
+   "State of Bombay v. Kathi Kalu Oghad"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0179",
+  "type": "proposition",
+  "q": "Does post-decisional hearing cure absence of pre-decisional hearing?",
+  "expect": [
+   "Maneka Gandhi v. Union of India",
+   "Swadeshi Cotton Mills v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0180",
+  "type": "proposition",
+  "q": "What is the position on possessory title and trespassers?",
+  "expect": [
+   "Nair Service Society Ltd. v. K.C. Alexander",
+   "Rame Gowda v. M. Varadappa Naidu"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0181",
+  "type": "proposition",
+  "q": "What is the \"shared household\" under the Domestic Violence Act?",
+  "expect": [
+   "S.R. Batra v. Taruna Batra",
+   "Satish Chander Ahuja v. Sneha Ahuja"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0182",
+  "type": "proposition",
+  "q": "Can an individual dispute be raised under Section 2A?",
+  "expect": [
+   "Newspapers Ltd. v. State Industrial Tribunal",
+   "Shambhu Nath Goyal v. Bank of Baroda"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0183",
+  "type": "proposition",
+  "q": "Is a tax provision with retrospective effect valid?",
+  "expect": [
+   "Commissioner of Income Tax v. Vatika Township Pvt. Ltd.",
+   "Vodafone International Holdings v. Union of India"
+  ],
+  "source": "queries.json:company_tax_family"
+ },
+ {
+  "id": "pro0184",
+  "type": "proposition",
+  "q": "What is the effect of acquittal in a criminal case on departmental proceedings?",
+  "expect": [
+   "Capt. M. Paul Anthony v. Bharat Gold Mines",
+   "Ajit Kumar Nag v. General Manager, Indian Oil Corporation"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0185",
+  "type": "proposition",
+  "q": "What is the liability of hospitals for negligence of doctors?",
+  "expect": [
+   "Savita Garg v. Director, National Heart Institute",
+   "Kusum Sharma v. Batra Hospital and Medical Research Centre"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0186",
+  "type": "proposition",
+  "q": "What are the guidelines on sexual harassment at the workplace?",
+  "expect": [
+   "Vishaka v. State of Rajasthan",
+   "Medha Kotwal Lele v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0187",
+  "type": "proposition",
+  "q": "Is Section 29A disqualification applicable to promoters and related parties?",
+  "expect": [
+   "ArcelorMittal India Pvt. Ltd. v. Satish Kumar Gupta",
+   "Chitra Sharma v. Union of India"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0188",
+  "type": "proposition",
+  "q": "Is consensual sex on a false promise of marriage considered rape?",
+  "expect": [
+   "Pramod Suryabhan Pawar v. State of Maharashtra (2019) & Section 69 BNS"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0189",
+  "type": "proposition",
+  "q": "Are decisions of the Supreme Court binding on all courts and authorities across India?",
+  "expect": [
+   "Bengal Immunity Co. Ltd. v. State of Bihar (1955) & Article 141"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0190",
+  "type": "proposition",
+  "q": "What are the principles on seniority in service law?",
+  "expect": [
+   "Direct Recruit Class II Engineering Officers' Association v. State of Maharashtra",
+   "K. Meghachandra Singh v. Ningam Siro"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0191",
+  "type": "proposition",
+  "q": "Is plea bargaining allowed for all criminal offences in India?",
+  "expect": [
+   "State of Uttar Pradesh v. Chandrika (2000) & Chapter XXIII BNSS"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0192",
+  "type": "proposition",
+  "q": "Can a hotel be held liable if a guest's car is stolen from the hotel's valet parking?",
+  "expect": [
+   "Taj Mahal Hotel v. United India Insurance Co. Ltd."
+  ],
+  "source": "queries.json:tech_consumer"
+ },
+ {
+  "id": "pro0193",
+  "type": "proposition",
+  "q": "Can adverse possession run against the Government and trusts?",
+  "expect": [
+   "State of Haryana v. Mukesh Kumar",
+   "Karnataka Board of Wakf v. Government of India"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0194",
+  "type": "proposition",
+  "q": "Does an agreement to sell, GPA or will transfer title in immovable property?",
+  "expect": [
+   "Suraj Lamp and Industries Pvt. Ltd. v. State of Haryana",
+   "Narandas Karsondas v. S.A. Kamtam"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0195",
+  "type": "proposition",
+  "q": "Is 'Federalism' a basic feature of the Constitution, or is India purely unitary?",
+  "expect": [
+   "S.R. Bommai v. Union of India (1994) & State of West Bengal v. Union of India"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0196",
+  "type": "proposition",
+  "q": "Does a woman have reproductive autonomy to terminate an unwanted pregnancy?",
+  "expect": [
+   "X v. Principal Secretary, Health and Family Welfare Dept., GNCTD"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0197",
+  "type": "proposition",
+  "q": "Under what circumstances can President's Rule be imposed and reviewed?",
+  "expect": [
+   "S.R. Bommai v. Union of India",
+   "Rameshwar Prasad v. Union of India"
+  ],
+  "source": "queries.json:writ"
+ },
+ {
+  "id": "pro0198",
+  "type": "proposition",
+  "q": "Can a trade union be recognised on the basis of membership verification?",
+  "expect": [
+   "Balmer Lawrie Workers' Union v. Balmer Lawrie & Co.",
+   "All India Bank Employees' Association v. National Industrial Tribunal"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0199",
+  "type": "proposition",
+  "q": "Is 'Right to Property' still a Fundamental Right in India?",
+  "expect": [
+   "44th Constitutional Amendment (1978) & Kolkata Municipal Corporation v. Bimal Kumar Shah"
+  ],
+  "source": "queries.json:constitutional"
+ },
+ {
+  "id": "pro0200",
+  "type": "proposition",
+  "q": "Is specific performance a discretionary relief after the 2018 amendment?",
+  "expect": [
+   "Kamal Kumar v. Premlata Joshi",
+   "Satya Jain v. Anis Ahmed Rushdie"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0201",
+  "type": "proposition",
+  "q": "What is the proper reading of unfair trade practice under the Consumer Protection Act?",
+  "expect": [
+   "Pioneer Urban Land v. Govindan Raghavan",
+   "Dr. J.J. Merchant v. Shrinath Chaturvedi"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0202",
+  "type": "proposition",
+  "q": "Does Section 8 require referral to arbitration where non-parties exist?",
+  "expect": [
+   "Sukanya Holdings Pvt. Ltd. v. Jayesh H. Pandya",
+   "Chloro Controls India v. Severn Trent Water Purification"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0203",
+  "type": "proposition",
+  "q": "Are teachers covered by the Payment of Gratuity Act?",
+  "expect": [
+   "Ahmedabad Private Primary Teachers' Association v. Administrative Officer"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0204",
+  "type": "proposition",
+  "q": "Who gets custody of a child under 5 years of age in a divorce?",
+  "expect": [
+   "Roxann Sharma v. Arun Sharma (2015) & Section 6(a) Hindu Minority and Guardianship Act"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0205",
+  "type": "proposition",
+  "q": "What is the law of easements and right of way?",
+  "expect": [
+   "Justiniano Antao v. Bernadette B. Pereira"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0206",
+  "type": "proposition",
+  "q": "How long does a registered Sale Deed take to become immune from cancellation suits?",
+  "expect": [
+   "Prem Singh v. Birbal (2006) & Article 59 Limitation Act"
+  ],
+  "source": "queries.json:family"
+ },
+ {
+  "id": "pro0207",
+  "type": "proposition",
+  "q": "What is the effect of execution of a \"no claim\" or full satisfaction receipt?",
+  "expect": [
+   "National Insurance Co. Ltd. v. Sehtia Shoes",
+   "United India Insurance Co. Ltd. v. Ajmer Singh Cotton and General Mills"
+  ],
+  "source": "queries.json:consumer_rera"
+ },
+ {
+  "id": "pro0208",
+  "type": "proposition",
+  "q": "Can a consumer dispute be referred to arbitration?",
+  "expect": [
+   "Emaar MGF Land Ltd. v. Aftab Singh",
+   "Vidya Drolia v. Durga Trading Corporation"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0209",
+  "type": "proposition",
+  "q": "Can a non-compoundable criminal case be quashed based on a compromise?",
+  "expect": [
+   "Gian Singh v. State of Punjab (2012) & Narinder Singh v. State of Punjab"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0210",
+  "type": "proposition",
+  "q": "What is the law on doctrine of part performance under Section 53A?",
+  "expect": [
+   "Shrimant Shamrao Suryavanshi v. Pralhad Bhairoba Suryavanshi",
+   "Rambhau Namdeo Gajre v. Narayan Bapuji Dhotra"
+  ],
+  "source": "queries.json:property_civil"
+ },
+ {
+  "id": "pro0211",
+  "type": "proposition",
+  "q": "Is the marital rape exception valid for minor wives?",
+  "expect": [
+   "Independent Thought v. Union of India"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0212",
+  "type": "proposition",
+  "q": "Can police arrest immediately in a 498A dowry case?",
+  "expect": [
+   "Arnesh Kumar v. State of Bihar"
+  ],
+  "source": "queries.json:criminal"
+ },
+ {
+  "id": "pro0213",
+  "type": "proposition",
+  "q": "Can a charge be altered after evidence begins?",
+  "expect": [
+   "Dr. Nallapareddi Sridhar Reddy v. State of Andhra Pradesh",
+   "Kantilal Chandulal Mehta v. State of Maharashtra"
+  ],
+  "source": "queries.json:criminal_b"
+ },
+ {
+  "id": "pro0214",
+  "type": "proposition",
+  "q": "Can the NCLT decide disputes involving statutory authority orders?",
+  "expect": [
+   "Embassy Property Developments v. State of Karnataka",
+   "Gujarat Urja Vikas Nigam v. Amit Gupta"
+  ],
+  "source": "queries.json:ibc_sarfaesi_arb"
+ },
+ {
+  "id": "pro0215",
+  "type": "proposition",
+  "q": "Is the right to strike a fundamental right?",
+  "expect": [
+   "T.K. Rangarajan v. Government of Tamil Nadu",
+   "All India Bank Employees' Association v. National Industrial Tribunal"
+  ],
+  "source": "queries.json:service_labour"
+ },
+ {
+  "id": "pro0216",
+  "type": "proposition",
+  "q": "is writ maintainable against private body performing public function article 226",
+  "expect": [
+   "Andi Mukta Sadguru Shree Muktajee Vandas Swami Suvarna Jayanti Mahotsav Smarak Trust v. V.R. Rudani",
+   "Pradeep Kumar Biswas v. Indian Institute of Chemical Biology",
+   "Zee Telefilms Ltd. v. Union of India"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0217",
+  "type": "proposition",
+  "q": "writ petition alternative remedy exceptions whirlpool",
+  "expect": [
+   "Whirlpool Corporation v. Registrar of Trade Marks",
+   "Radha Krishan Industries v. State of Himachal Pradesh"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0218",
+  "type": "proposition",
+  "q": "delay and laches writ petition continuing wrong",
+  "expect": [
+   "State of M.P. v. Bhailal Bhai",
+   "Union of India v. Tarsem Singh"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0219",
+  "type": "proposition",
+  "q": "principles of natural justice audi alteram partem administrative action",
+  "expect": [
+   "A.K. Kraipak v. Union of India",
+   "Maneka Gandhi v. Union of India"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0220",
+  "type": "proposition",
+  "q": "arbitrary state action violates article 14 tender",
+  "expect": [
+   "E.P. Royappa v. State of Tamil Nadu",
+   "Ramana Dayaram Shetty v. International Airport Authority of India"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0221",
+  "type": "proposition",
+  "q": "doctrine of legitimate expectation supreme court",
+  "expect": [
+   "Food Corporation of India v. Kamdhenu Cattle Feed Industries",
+   "Union of India v. Hindustan Development Corporation"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0222",
+  "type": "proposition",
+  "q": "basic structure doctrine constitutional amendment",
+  "expect": [
+   "Kesavananda Bharati v. State of Kerala",
+   "Minerva Mills Ltd. v. Union of India"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0223",
+  "type": "proposition",
+  "q": "right to privacy fundamental right puttaswamy",
+  "expect": [
+   "Justice K.S. Puttaswamy (Retd.) v. Union of India"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0224",
+  "type": "proposition",
+  "q": "administrative order must give reasons speaking order",
+  "expect": [
+   "Siemens Engineering & Manufacturing Co. v. Union of India",
+   "Kranti Associates (P) Ltd. v. Masood Ahmed Khan"
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0225",
+  "type": "proposition",
+  "q": "promissory estoppel against government",
+  "expect": [
+   "Motilal Padampat Sugar Mills Co. Ltd. v. State of U.P."
+  ],
+  "source": "queries2.json:constitutional_writ"
+ },
+ {
+  "id": "pro0226",
+  "type": "proposition",
+  "q": "police refusing to register fir cognizable offence mandatory",
+  "expect": [
+   "Lalita Kumari v. Government of U.P."
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0227",
+  "type": "proposition",
+  "q": "arrest guidelines offence punishable less than 7 years section 41a notice",
+  "expect": [
+   "Arnesh Kumar v. State of Bihar",
+   "Satender Kumar Antil v. CBI"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0228",
+  "type": "proposition",
+  "q": "anticipatory bail duration no time limit constitution bench",
+  "expect": [
+   "Gurbaksh Singh Sibbia v. State of Punjab",
+   "Sushila Aggarwal v. State (NCT of Delhi)"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0229",
+  "type": "proposition",
+  "q": "quashing of fir inherent power 482 bhajan lal categories",
+  "expect": [
+   "State of Haryana v. Bhajan Lal"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0230",
+  "type": "proposition",
+  "q": "quash non compoundable offence on settlement between parties",
+  "expect": [
+   "Gian Singh v. State of Punjab",
+   "Narinder Singh v. State of Punjab"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0231",
+  "type": "proposition",
+  "q": "default bail chargesheet not filed within 90 days indefeasible right",
+  "expect": [
+   "Uday Mohanlal Acharya v. State of Maharashtra",
+   "M. Ravindran v. Intelligence Officer, DRI",
+   "Bikramjit Singh v. State of Punjab"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0232",
+  "type": "proposition",
+  "q": "bail is rule jail is exception supreme court",
+  "expect": [
+   "State of Rajasthan v. Balchand",
+   "Satender Kumar Antil v. CBI"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0233",
+  "type": "proposition",
+  "q": "conviction on circumstantial evidence five golden principles",
+  "expect": [
+   "Sharad Birdhichand Sarda v. State of Maharashtra"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0234",
+  "type": "proposition",
+  "q": "498a general allegations against relatives quash",
+  "expect": [
+   "Preeti Gupta v. State of Jharkhand",
+   "Kahkashan Kausar v. State of Bihar"
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0235",
+  "type": "proposition",
+  "q": "section 156(3) application must be supported by affidavit",
+  "expect": [
+   "Priyanka Srivastava v. State of U.P."
+  ],
+  "source": "queries2.json:criminal"
+ },
+ {
+  "id": "pro0236",
+  "type": "proposition",
+  "q": "rejection of plaint order 7 rule 11 clever drafting illusory cause of action",
+  "expect": [
+   "T. Arivandandam v. T.V. Satyapal",
+   "Dahiben v. Arvindbhai Kalyanji Bhanusali"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0237",
+  "type": "proposition",
+  "q": "temporary injunction prima facie case balance of convenience irreparable injury",
+  "expect": [
+   "Dalpat Kumar v. Prahlad Singh",
+   "Gujarat Bottling Co. Ltd. v. Coca Cola Co."
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0238",
+  "type": "proposition",
+  "q": "adverse possession plaintiff can file suit declaration",
+  "expect": [
+   "Karnataka Board of Wakf v. Government of India",
+   "Ravinder Kaur Grewal v. Manjit Kaur"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0239",
+  "type": "proposition",
+  "q": "sale through gpa agreement to sell not transfer of title",
+  "expect": [
+   "Suraj Lamps & Industries (P) Ltd. v. State of Haryana"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0240",
+  "type": "proposition",
+  "q": "mutation entry does not confer title revenue record",
+  "expect": [
+   "Suraj Bhan v. Financial Commissioner",
+   "Jitendra Singh v. State of Madhya Pradesh"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0241",
+  "type": "proposition",
+  "q": "condonation of delay sufficient cause liberal approach",
+  "expect": [
+   "Collector, Land Acquisition, Anantnag v. Mst. Katiji",
+   "Esha Bhattacharjee v. Managing Committee of Raghunathpur Nafar Academy"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0242",
+  "type": "proposition",
+  "q": "daughter coparcenary right hindu succession amendment 2005 father alive",
+  "expect": [
+   "Vineeta Sharma v. Rakesh Sharma"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0243",
+  "type": "proposition",
+  "q": "amendment of pleadings after commencement of trial order 6 rule 17",
+  "expect": [
+   "Revajeetu Builders & Developers v. Narayanaswamy & Sons",
+   "Life Insurance Corporation of India v. Sanjeev Builders (P) Ltd."
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0244",
+  "type": "proposition",
+  "q": "res judicata applicability same parties same issue",
+  "expect": [
+   "Satyadhyan Ghosal v. Deorajin Debi"
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0245",
+  "type": "proposition",
+  "q": "specific performance readiness and willingness 2018 amendment",
+  "expect": [
+   "N.P. Thirugnanam v. Dr. R. Jagan Mohan Rao",
+   "Katta Sujatha Reddy v. Siddamsetty Infra Projects (P) Ltd."
+  ],
+  "source": "queries2.json:civil_property"
+ },
+ {
+  "id": "pro0246",
+  "type": "proposition",
+  "q": "definition of industry triple test bangalore water supply",
+  "expect": [
+   "Bangalore Water Supply & Sewerage Board v. A. Rajappa"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0247",
+  "type": "proposition",
+  "q": "illegal retrenchment section 25f reinstatement with full back wages",
+  "expect": [
+   "Deepali Gundu Surwase v. Kranti Junior Adhyapak Mahavidyalaya",
+   "BSNL v. Bhurumal"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0248",
+  "type": "proposition",
+  "q": "240 days continuous service burden of proof workman",
+  "expect": [
+   "Range Forest Officer v. S.T. Hadimani",
+   "Workmen of American Express International Banking Corp. v. Management"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0249",
+  "type": "proposition",
+  "q": "regularisation of temporary casual employees umadevi",
+  "expect": [
+   "Secretary, State of Karnataka v. Umadevi (3)",
+   "Jaggo v. Union of India"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0250",
+  "type": "proposition",
+  "q": "equal pay for equal work temporary employees",
+  "expect": [
+   "State of Punjab v. Jagjit Singh"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0251",
+  "type": "proposition",
+  "q": "contract labour abolition automatic absorption principal employer",
+  "expect": [
+   "Steel Authority of India Ltd. v. National Union Waterfront Workers"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0252",
+  "type": "proposition",
+  "q": "gratuity payable to teachers payment of gratuity act",
+  "expect": [
+   "Ahmedabad Pvt. Primary Teachers' Association v. Administrative Officer",
+   "Independent Schools' Federation of India v. Union of India"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0253",
+  "type": "proposition",
+  "q": "defective domestic enquiry employer can lead evidence before tribunal",
+  "expect": [
+   "Workmen of Firestone Tyre & Rubber Co. v. Management",
+   "Delhi Cloth & General Mills Co. v. Ludh Budh Singh"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0254",
+  "type": "proposition",
+  "q": "sexual harassment at workplace internal complaints committee posh",
+  "expect": [
+   "Vishaka v. State of Rajasthan",
+   "Aureliano Fernandes v. State of Goa"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0255",
+  "type": "proposition",
+  "q": "right to strike government employees fundamental right",
+  "expect": [
+   "All India Bank Employees' Association v. National Industrial Tribunal",
+   "T.K. Rangarajan v. Government of Tamil Nadu"
+  ],
+  "source": "queries2.json:labour_industrial"
+ },
+ {
+  "id": "pro0256",
+  "type": "proposition",
+  "q": "writ against sarfaesi action alternative remedy section 17 drt",
+  "expect": [
+   "United Bank of India v. Satyawati Tondon",
+   "PHR Invent Educational Society v. UCO Bank"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0257",
+  "type": "proposition",
+  "q": "right of redemption borrower after auction notice section 13(8)",
+  "expect": [
+   "Celir LLP v. Bafna Motors (Mumbai) Pvt. Ltd."
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0258",
+  "type": "proposition",
+  "q": "sarfaesi constitutional validity objection under section 13(3a)",
+  "expect": [
+   "Mardia Chemicals Ltd. v. Union of India"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0259",
+  "type": "proposition",
+  "q": "pre deposit appeal drat section 18 waiver",
+  "expect": [
+   "Narayan Chandra Ghosh v. UCO Bank"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0260",
+  "type": "proposition",
+  "q": "section 14 sarfaesi tenant protection possession by magistrate",
+  "expect": [
+   "Harshad Govardhan Sondagar v. International Assets Reconstruction Co.",
+   "Vishal N. Kalsaria v. Bank of India"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0261",
+  "type": "proposition",
+  "q": "limitation for securitisation application section 17 condonation of delay",
+  "expect": [
+   "Baleshwar Dayal Jaiswal v. Bank of India"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0262",
+  "type": "proposition",
+  "q": "section 7 ibc admission default proved financial creditor",
+  "expect": [
+   "Innoventive Industries Ltd. v. ICICI Bank",
+   "M. Suresh Kumar Reddy v. Canara Bank"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0263",
+  "type": "proposition",
+  "q": "operational creditor pre existing dispute section 9 ibc",
+  "expect": [
+   "Mobilox Innovations (P) Ltd. v. Kirusa Software (P) Ltd."
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0264",
+  "type": "proposition",
+  "q": "limitation for ibc application article 137 balance sheet acknowledgement",
+  "expect": [
+   "B.K. Educational Services (P) Ltd. v. Parag Gupta & Associates",
+   "Asset Reconstruction Co. (India) Ltd. v. Bishal Jaiswal"
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0265",
+  "type": "proposition",
+  "q": "approved resolution plan extinguishes claims not part of plan workers dues",
+  "expect": [
+   "Committee of Creditors of Essar Steel India Ltd. v. Satish Kumar Gupta",
+   "Ghanashyam Mishra & Sons (P) Ltd. v. Edelweiss Asset Reconstruction Co."
+  ],
+  "source": "queries2.json:banking_sarfaesi_ibc"
+ },
+ {
+  "id": "pro0266",
+  "type": "proposition",
+  "q": "maintenance from date of application affidavit of assets and liabilities",
+  "expect": [
+   "Rajnesh v. Neha"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0267",
+  "type": "proposition",
+  "q": "muslim divorced wife maintenance section 125 crpc",
+  "expect": [
+   "Mohd. Ahmed Khan v. Shah Bano Begum",
+   "Danial Latifi v. Union of India",
+   "Mohd. Abdul Samad v. State of Telangana"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0268",
+  "type": "proposition",
+  "q": "waiver of six months cooling off period mutual consent divorce",
+  "expect": [
+   "Amardeep Singh v. Harveen Kaur",
+   "Shilpa Sailesh v. Varun Sreenivasan"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0269",
+  "type": "proposition",
+  "q": "mental cruelty ground for divorce illustrations",
+  "expect": [
+   "V. Bhagat v. D. Bhagat",
+   "Samar Ghosh v. Jaya Ghosh"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0270",
+  "type": "proposition",
+  "q": "custody of minor child welfare paramount consideration",
+  "expect": [
+   "Nil Ratan Kundu v. Abhijit Kundu",
+   "Gaurav Nagpal v. Sumedha Nagpal"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0271",
+  "type": "proposition",
+  "q": "right of residence wife in laws house shared household domestic violence",
+  "expect": [
+   "Satish Chander Ahuja v. Sneha Ahuja"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0272",
+  "type": "proposition",
+  "q": "triple talaq unconstitutional",
+  "expect": [
+   "Shayara Bano v. Union of India"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0273",
+  "type": "proposition",
+  "q": "transfer petition matrimonial case video conferencing consent",
+  "expect": [
+   "Santhini v. Vijaya Venketesh"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0274",
+  "type": "proposition",
+  "q": "live in relationship maintenance domestic violence act relationship in nature of marriage",
+  "expect": [
+   "D. Velusamy v. D. Patchaiammal",
+   "Indra Sarma v. V.K.V. Sarma"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0275",
+  "type": "proposition",
+  "q": "withdrawal of consent before second motion mutual divorce",
+  "expect": [
+   "Sureshta Devi v. Om Prakash"
+  ],
+  "source": "queries2.json:family"
+ },
+ {
+  "id": "pro0276",
+  "type": "proposition",
+  "q": "scope of section 11 court prima facie existence arbitration agreement",
+  "expect": [
+   "Vidya Drolia v. Durga Trading Corporation",
+   "SBI General Insurance Co. Ltd. v. Krish Spinning"
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0277",
+  "type": "proposition",
+  "q": "unilateral appointment of arbitrator by one party invalid",
+  "expect": [
+   "TRF Ltd. v. Energo Engineering Projects Ltd.",
+   "Perkins Eastman Architects DPC v. HSCC (India) Ltd.",
+   "Central Organisation for Railway Electrification v. ECI-SPIC-SMO-MCML (JV)"
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0278",
+  "type": "proposition",
+  "q": "patent illegality ground setting aside arbitral award section 34",
+  "expect": [
+   "Associate Builders v. Delhi Development Authority",
+   "Ssangyong Engineering & Construction Co. v. NHAI"
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0279",
+  "type": "proposition",
+  "q": "can court modify arbitral award under section 34",
+  "expect": [
+   "NHAI v. M. Hakeem",
+   "Gayatri Balasamy v. ISG Novasoft Technologies Ltd"
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0280",
+  "type": "proposition",
+  "q": "limitation section 34 petition 3 months 30 days condonation",
+  "expect": [
+   "Union of India v. Popular Construction Co.",
+   "Chintels India Ltd. v. Bhayana Builders (P) Ltd."
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0281",
+  "type": "proposition",
+  "q": "group of companies doctrine non signatory arbitration",
+  "expect": [
+   "Chloro Controls India (P) Ltd. v. Severn Trent Water Purification Inc.",
+   "Cox and Kings Ltd. v. SAP India (P) Ltd."
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0282",
+  "type": "proposition",
+  "q": "liquidated damages proof of actual loss section 74 contract act",
+  "expect": [
+   "ONGC Ltd. v. Saw Pipes Ltd.",
+   "Kailash Nath Associates v. DDA"
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0283",
+  "type": "proposition",
+  "q": "frustration of contract force majeure section 56",
+  "expect": [
+   "Satyabrata Ghose v. Mugneeram Bangur & Co",
+   "Energy Watchdog v. CERC"
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0284",
+  "type": "proposition",
+  "q": "seat versus venue of arbitration exclusive jurisdiction",
+  "expect": [
+   "Bharat Aluminium Co. v. Kaiser Aluminium Technical Services Inc.",
+   "BGS SGS Soma JV v. NHPC Ltd."
+  ],
+  "source": "queries2.json:arbitration_contract"
+ },
+ {
+  "id": "pro0285",
+  "type": "proposition",
+  "q": "one sided clauses builder buyer agreement unfair trade practice refund",
+  "expect": [
+   "Pioneer Urban Land & Infrastructure Ltd. v. Govindan Raghavan",
+   "Wg. Cdr. Arifur Rahman Khan v. DLF Southern Homes (P) Ltd."
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0286",
+  "type": "proposition",
+  "q": "rera and consumer forum concurrent remedy homebuyer",
+  "expect": [
+   "Imperia Structures Ltd. v. Anil Patni",
+   "Newtech Promoters & Developers (P) Ltd. v. State of U.P."
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0287",
+  "type": "proposition",
+  "q": "medical negligence test bolam doctor criminal liability",
+  "expect": [
+   "Indian Medical Association v. V.P. Shantha",
+   "Jacob Mathew v. State of Punjab"
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0288",
+  "type": "proposition",
+  "q": "advocate deficiency in service consumer protection act",
+  "expect": [
+   "Bar of Indian Lawyers v. D"
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0289",
+  "type": "proposition",
+  "q": "commercial purpose definition of consumer goods bought for business",
+  "expect": [
+   "Laxmi Engineering Works v. P.S.G. Industrial Institute",
+   "Lilavati Kirtilal Mehta Medical Trust v. Unique Shanti Developers"
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0290",
+  "type": "proposition",
+  "q": "limitation consumer complaint two years continuing cause of action",
+  "expect": [
+   "State Bank of India v. B.S. Agricultural Industries (I)",
+   "Kandimalla Raghavaiah & Co. v. National Insurance Co. Ltd."
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0291",
+  "type": "proposition",
+  "q": "insurance claim repudiation non disclosure pre existing disease",
+  "expect": [
+   "Satwant Kaur Sandhu v. New India Assurance Co.",
+   "Manmohan Nanda v. United India Assurance Co. Ltd."
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0292",
+  "type": "proposition",
+  "q": "written statement consumer commission 45 days no extension",
+  "expect": [
+   "New India Assurance Co. Ltd. v. Hilli Multipurpose Cold Storage (P) Ltd."
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0293",
+  "type": "proposition",
+  "q": "promoter cannot sell stilt parking common areas apartment",
+  "expect": [
+   "Nahalchand Laloochand (P) Ltd. v. Panchali Co-operative Housing Society Ltd."
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0294",
+  "type": "proposition",
+  "q": "delay compensation homebuyer multiple heads of compensation",
+  "expect": [
+   "DLF Homes Panchkula (P) Ltd. v. D.S. Dhanda",
+   "Experion Developers (P) Ltd. v. Sushma Ashok Shiroor"
+  ],
+  "source": "queries2.json:consumer_realestate"
+ },
+ {
+  "id": "pro0295",
+  "type": "proposition",
+  "q": "judicial review of disciplinary proceedings scope findings",
+  "expect": [
+   "State of A.P. v. S",
+   "B.C. Chaturvedi v. Union of India"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0296",
+  "type": "proposition",
+  "q": "copy of enquiry report to be supplied before punishment",
+  "expect": [
+   "Managing Director, ECIL v. B. Karunakar"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0297",
+  "type": "proposition",
+  "q": "departmental proceedings and criminal case on same facts stay",
+  "expect": [
+   "Capt. M. Paul Anthony v. Bharat Gold Mines Ltd.",
+   "Stanzen Toyotetsu India (P) Ltd. v. Girish V."
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0298",
+  "type": "proposition",
+  "q": "sealed cover procedure promotion pending enquiry",
+  "expect": [
+   "Union of India v. K.V. Jankiraman"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0299",
+  "type": "proposition",
+  "q": "change of rules of game after recruitment process started",
+  "expect": [
+   "K. Manjusree v. State of A.P.",
+   "Tej Prakash Pathak v. Rajasthan High Court"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0300",
+  "type": "proposition",
+  "q": "compassionate appointment not a matter of right scheme applicable",
+  "expect": [
+   "Umesh Kumar Nagpal v. State of Haryana",
+   "N.C. Santhosh v. State of Karnataka"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0301",
+  "type": "proposition",
+  "q": "recovery of excess payment from retired employee rafiq masih",
+  "expect": [
+   "State of Punjab v. Rafiq Masih (White Washer)"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0302",
+  "type": "proposition",
+  "q": "pension is property not bounty article 300a",
+  "expect": [
+   "Deokinandan Prasad v. State of Bihar",
+   "D.S. Nakara v. Union of India"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0303",
+  "type": "proposition",
+  "q": "transfer is an incident of service judicial review mala fide",
+  "expect": [
+   "Shilpi Bose v. State of Bihar",
+   "State of U.P. v. Gobardhan Lal"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0304",
+  "type": "proposition",
+  "q": "reservation in promotion quantifiable data creamy layer",
+  "expect": [
+   "Indra Sawhney v. Union of India",
+   "M. Nagaraj v. Union of India",
+   "Jarnail Singh v. Lachhmi Narain Gupta"
+  ],
+  "source": "queries2.json:service"
+ },
+ {
+  "id": "pro0305",
+  "type": "proposition",
+  "q": "presumption section 139 ni act rebuttal preponderance of probability",
+  "expect": [
+   "Rangappa v. Sri Mohan",
+   "Basalingappa v. Mudibasappa"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0306",
+  "type": "proposition",
+  "q": "territorial jurisdiction cheque bounce case after 2015 amendment",
+  "expect": [
+   "Bridgestone India (P) Ltd. v. Inderpal Singh"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0307",
+  "type": "proposition",
+  "q": "director liability section 141 ni act specific averments",
+  "expect": [
+   "S.M.S. Pharmaceuticals Ltd. v. Neeta Bhalla",
+   "Aneeta Hada v. Godfather Travels & Tours (P) Ltd."
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0308",
+  "type": "proposition",
+  "q": "compounding of offence under section 138 at appellate stage costs",
+  "expect": [
+   "Damodar S. Prabhu v. Sayed Babalal H.",
+   "Meters and Instruments (P) Ltd. v. Kanchan Mehta"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0309",
+  "type": "proposition",
+  "q": "security cheque dishonour section 138 maintainable",
+  "expect": [
+   "Sampelly Satyanarayana Rao v. Indian Renewable Energy Development Agency Ltd.",
+   "Sripati Singh v. State of Jharkhand"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0310",
+  "type": "proposition",
+  "q": "interim compensation section 143a discretionary",
+  "expect": [
+   "Rakesh Ranjan Shrivastava v. State of Jharkhand",
+   "Surinder Singh Deswal v. Virender Gandhi"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0311",
+  "type": "proposition",
+  "q": "electronic evidence certificate section 65b mandatory",
+  "expect": [
+   "Anvar P.V. v. P.K. Basheer",
+   "Arjun Panditrao Khotkar v. Kailash Kushanrao Gorantyal"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0312",
+  "type": "proposition",
+  "q": "dying declaration sole basis of conviction without corroboration",
+  "expect": [
+   "Paniben v. State of Gujarat",
+   "Laxman v. State of Maharashtra"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0313",
+  "type": "proposition",
+  "q": "hostile witness evidence not completely effaced",
+  "expect": [
+   "Bhagwan Singh v. State of Haryana"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "pro0314",
+  "type": "proposition",
+  "q": "section 106 evidence act burden of proof special knowledge death in house",
+  "expect": [
+   "Shambhu Nath Mehra v. State of Ajmer",
+   "Trimukh Maroti Kirkan v. State of Maharashtra"
+  ],
+  "source": "queries2.json:ni_evidence"
+ },
+ {
+  "id": "nam0315",
+  "type": "name",
+  "q": "Chanmuniya v. Virendra Kumar Singh Kushwaha",
+  "expect": [
+   "Chanmuniya v. Virendra Kumar Singh Kushwaha"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0316",
+  "type": "name",
+  "q": "IDBI Trusteeship Services Ltd. v. Hubtown Ltd.",
+  "expect": [
+   "IDBI Trusteeship Services Ltd. v. Hubtown Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0317",
+  "type": "name",
+  "q": "Glaxo Laboratories v. Presiding Officer, Labour Court",
+  "expect": [
+   "Glaxo Laboratories v. Presiding Officer, Labour Court"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0318",
+  "type": "name",
+  "q": "Korukonda Chalapathi Rao v. Korukonda Annapurna Sampath Kumar",
+  "expect": [
+   "Korukonda Chalapathi Rao v. Korukonda Annapurna Sampath Kumar"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0319",
+  "type": "name",
+  "q": "Kranti Associates v. Masood Ahmed Khan",
+  "expect": [
+   "Kranti Associates v. Masood Ahmed Khan"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0320",
+  "type": "name",
+  "q": "Ajit Singh v. State of Punjab",
+  "expect": [
+   "Ajit Singh v. State of Punjab"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0321",
+  "type": "name",
+  "q": "Sushil Kumar Sharma v. Union of India",
+  "expect": [
+   "Sushil Kumar Sharma v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0322",
+  "type": "name",
+  "q": "Indra Sarma v. V.K.V. Sarma",
+  "expect": [
+   "Indra Sarma v. V.K.V. Sarma"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0323",
+  "type": "name",
+  "q": "Manohar Lal Chopra v. Rai Bahadur Rao Raja Seth Hiralal",
+  "expect": [
+   "Manohar Lal Chopra v. Rai Bahadur Rao Raja Seth Hiralal"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0324",
+  "type": "name",
+  "q": "Mohd. Abdul Samad v. State of Telangana",
+  "expect": [
+   "Mohd. Abdul Samad v. State of Telangana"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0325",
+  "type": "name",
+  "q": "ADM Jabalpur v. Shivkant Shukla",
+  "expect": [
+   "ADM Jabalpur v. Shivkant Shukla"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0326",
+  "type": "name",
+  "q": "Geo Miller and Co. Pvt. Ltd. v. Chairman, Rajasthan Vidyut Utpadan Nigam Ltd.",
+  "expect": [
+   "Geo Miller and Co. Pvt. Ltd. v. Chairman, Rajasthan Vidyut Utpadan Nigam Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0327",
+  "type": "name",
+  "q": "Shayara Bano v. Union of India",
+  "expect": [
+   "Shayara Bano v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0328",
+  "type": "name",
+  "q": "Vidya Devi v. State of Himachal Pradesh",
+  "expect": [
+   "Vidya Devi v. State of Himachal Pradesh"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0329",
+  "type": "name",
+  "q": "Ravinder Kaur Grewal v. Manjit Kaur",
+  "expect": [
+   "Ravinder Kaur Grewal v. Manjit Kaur"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0330",
+  "type": "name",
+  "q": "PUCL v. Union of India",
+  "expect": [
+   "PUCL v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0331",
+  "type": "name",
+  "q": "Dr. Duryodhan Sahu v. Jitendra Kumar Mishra",
+  "expect": [
+   "Dr. Duryodhan Sahu v. Jitendra Kumar Mishra"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0332",
+  "type": "name",
+  "q": "Union of India v. Mohit Minerals Pvt. Ltd.",
+  "expect": [
+   "Union of India v. Mohit Minerals Pvt. Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0333",
+  "type": "name",
+  "q": "Barauni Refinery Pragatisheel Shramik Parishad v. Indian Oil Corporation",
+  "expect": [
+   "Barauni Refinery Pragatisheel Shramik Parishad v. Indian Oil Corporation"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0334",
+  "type": "name",
+  "q": "State of Orissa v. Debendra Nath Padhi",
+  "expect": [
+   "State of Orissa v. Debendra Nath Padhi"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0335",
+  "type": "name",
+  "q": "Samee Khan v. Bindu Khan",
+  "expect": [
+   "Samee Khan v. Bindu Khan"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0336",
+  "type": "name",
+  "q": "Santhini v. Vijaya Venketesh",
+  "expect": [
+   "Santhini v. Vijaya Venketesh"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0337",
+  "type": "name",
+  "q": "Santosh Hazari v. Purushottam Tiwari",
+  "expect": [
+   "Santosh Hazari v. Purushottam Tiwari"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0338",
+  "type": "name",
+  "q": "Samruddhi Co-operative Housing Society Ltd. v. Mumbai Mahalaxmi Construction Pvt. Ltd.",
+  "expect": [
+   "Samruddhi Co-operative Housing Society Ltd. v. Mumbai Mahalaxmi Construction Pvt. Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0339",
+  "type": "name",
+  "q": "Cox and Kings Ltd. v. SAP India Pvt. Ltd.",
+  "expect": [
+   "Cox and Kings Ltd. v. SAP India Pvt. Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0340",
+  "type": "name",
+  "q": "Suraj Lamp and Industries v. State of Haryana",
+  "expect": [
+   "Suraj Lamp and Industries v. State of Haryana"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0341",
+  "type": "name",
+  "q": "Sarla Mudgal v. Union of India",
+  "expect": [
+   "Sarla Mudgal v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0342",
+  "type": "name",
+  "q": "Bharat Forge Co. v. Uttam Manohar Nakate",
+  "expect": [
+   "Bharat Forge Co. v. Uttam Manohar Nakate"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0343",
+  "type": "name",
+  "q": "Ishwardeo Narain Singh v. Kamta Devi",
+  "expect": [
+   "Ishwardeo Narain Singh v. Kamta Devi"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0344",
+  "type": "name",
+  "q": "Bhushan Kumar v. State (NCT of Delhi)",
+  "expect": [
+   "Bhushan Kumar v. State (NCT of Delhi)"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0345",
+  "type": "name",
+  "q": "K.C. Cinema v. State of Jammu and Kashmir",
+  "expect": [
+   "K.C. Cinema v. State of Jammu and Kashmir"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0346",
+  "type": "name",
+  "q": "State Bank of India v. V. Ramakrishnan",
+  "expect": [
+   "State Bank of India v. V. Ramakrishnan"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0347",
+  "type": "name",
+  "q": "Harbanslal Sahnia v. Indian Oil Corporation",
+  "expect": [
+   "Harbanslal Sahnia v. Indian Oil Corporation"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0348",
+  "type": "name",
+  "q": "Dale and Carrington Investment Pvt. Ltd. v. P.K. Prathapan",
+  "expect": [
+   "Dale and Carrington Investment Pvt. Ltd. v. P.K. Prathapan"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0349",
+  "type": "name",
+  "q": "Priyanka Srivastava v. State of U.P.",
+  "expect": [
+   "Priyanka Srivastava v. State of U.P."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0350",
+  "type": "name",
+  "q": "Bank of Bihar Ltd. v. Damodar Prasad",
+  "expect": [
+   "Bank of Bihar Ltd. v. Damodar Prasad"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0351",
+  "type": "name",
+  "q": "Consolidated Engineering Enterprises v. Principal Secretary, Irrigation Department",
+  "expect": [
+   "Consolidated Engineering Enterprises v. Principal Secretary, Irrigation Department"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0352",
+  "type": "name",
+  "q": "A. Ayyasamy v. A. Paramasivam",
+  "expect": [
+   "A. Ayyasamy v. A. Paramasivam"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0353",
+  "type": "name",
+  "q": "Vijay Madanlal Choudhary v. Union of India",
+  "expect": [
+   "Vijay Madanlal Choudhary v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0354",
+  "type": "name",
+  "q": "Communist Party of India (M) v. Bharat Kumar",
+  "expect": [
+   "Communist Party of India (M) v. Bharat Kumar"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0355",
+  "type": "name",
+  "q": "Rameshwar v. State of Rajasthan",
+  "expect": [
+   "Rameshwar v. State of Rajasthan"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0356",
+  "type": "name",
+  "q": "Anuj Jain, Interim Resolution Professional for Jaypee Infratech v. Axis Bank Ltd.",
+  "expect": [
+   "Anuj Jain, Interim Resolution Professional for Jaypee Infratech v. Axis Bank Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0357",
+  "type": "name",
+  "q": "Bipinchandra Jaisinghbhai Shah v. Prabhavati",
+  "expect": [
+   "Bipinchandra Jaisinghbhai Shah v. Prabhavati"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0358",
+  "type": "name",
+  "q": "K.B. Saha and Sons Pvt. Ltd. v. Development Consultant Ltd.",
+  "expect": [
+   "K.B. Saha and Sons Pvt. Ltd. v. Development Consultant Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0359",
+  "type": "name",
+  "q": "Ritu Chhabaria v. Union of India",
+  "expect": [
+   "Ritu Chhabaria v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0360",
+  "type": "name",
+  "q": "Gian Singh v. State of Punjab",
+  "expect": [
+   "Gian Singh v. State of Punjab"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0361",
+  "type": "name",
+  "q": "Madhu Kishwar v. State of Bihar",
+  "expect": [
+   "Madhu Kishwar v. State of Bihar"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0362",
+  "type": "name",
+  "q": "R.M. Malkani v. State of Maharashtra",
+  "expect": [
+   "R.M. Malkani v. State of Maharashtra"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0363",
+  "type": "name",
+  "q": "Randhir Singh v. Union of India",
+  "expect": [
+   "Randhir Singh v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0364",
+  "type": "name",
+  "q": "Sumati Dayal v. Commissioner of Income Tax",
+  "expect": [
+   "Sumati Dayal v. Commissioner of Income Tax"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0365",
+  "type": "name",
+  "q": "Dhurandhar Prasad Singh v. Jai Prakash University",
+  "expect": [
+   "Dhurandhar Prasad Singh v. Jai Prakash University"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0366",
+  "type": "name",
+  "q": "Deep Chand v. State of U.P.",
+  "expect": [
+   "Deep Chand v. State of U.P."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0367",
+  "type": "name",
+  "q": "Swiss Ribbons Pvt. Ltd. v. Union of India",
+  "expect": [
+   "Swiss Ribbons Pvt. Ltd. v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0368",
+  "type": "name",
+  "q": "State of West Bengal v. Anwar Ali Sarkar",
+  "expect": [
+   "State of West Bengal v. Anwar Ali Sarkar"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0369",
+  "type": "name",
+  "q": "Supriyo v. Union of India",
+  "expect": [
+   "Supriyo v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0370",
+  "type": "name",
+  "q": "Sureshta Devi v. Om Prakash",
+  "expect": [
+   "Sureshta Devi v. Om Prakash"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0371",
+  "type": "name",
+  "q": "Official Liquidator v. Dharti Dhan (P) Ltd.",
+  "expect": [
+   "Official Liquidator v. Dharti Dhan (P) Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0372",
+  "type": "name",
+  "q": "Chintaman Rao v. State of Madhya Pradesh",
+  "expect": [
+   "Chintaman Rao v. State of Madhya Pradesh"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0373",
+  "type": "name",
+  "q": "Gayatri Balasamy v. ISG Novasoft Technologies Ltd.",
+  "expect": [
+   "Gayatri Balasamy v. ISG Novasoft Technologies Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0374",
+  "type": "name",
+  "q": "Punjab Land Development v. Presiding Officer, Labour Court",
+  "expect": [
+   "Punjab Land Development v. Presiding Officer, Labour Court"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0375",
+  "type": "name",
+  "q": "Mardia Chemicals v. Union of India",
+  "expect": [
+   "Mardia Chemicals v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0376",
+  "type": "name",
+  "q": "Supertech v. Emerald Court Owner Resident Welfare Association",
+  "expect": [
+   "Supertech v. Emerald Court Owner Resident Welfare Association"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0377",
+  "type": "name",
+  "q": "Hamdard Dawakhana v. Union of India",
+  "expect": [
+   "Hamdard Dawakhana v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0378",
+  "type": "name",
+  "q": "Union of India v. P. Gunasekaran",
+  "expect": [
+   "Union of India v. P. Gunasekaran"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0379",
+  "type": "name",
+  "q": "Anil Kapoor v. Simply Life India (Delhi HC, 2023)",
+  "expect": [
+   "Anil Kapoor v. Simply Life India (Delhi HC, 2023)"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0380",
+  "type": "name",
+  "q": "K. Krishnamacharyulu v. Sri Venkateswara Hindu College",
+  "expect": [
+   "K. Krishnamacharyulu v. Sri Venkateswara Hindu College"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0381",
+  "type": "name",
+  "q": "Vannattankandy Ibrahim v. Kunhabdulla Hajee",
+  "expect": [
+   "Vannattankandy Ibrahim v. Kunhabdulla Hajee"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0382",
+  "type": "name",
+  "q": "Ramdas v. Sitabai",
+  "expect": [
+   "Ramdas v. Sitabai"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0383",
+  "type": "name",
+  "q": "Ghanashyam Mishra and Sons v. Edelweiss ARC",
+  "expect": [
+   "Ghanashyam Mishra and Sons v. Edelweiss ARC"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0384",
+  "type": "name",
+  "q": "Vodafone International Holdings v. Union of India",
+  "expect": [
+   "Vodafone International Holdings v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0385",
+  "type": "name",
+  "q": "Apparel Export Promotion Council v. A.K. Chopra",
+  "expect": [
+   "Apparel Export Promotion Council v. A.K. Chopra"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0386",
+  "type": "name",
+  "q": "National Insurance Co. Ltd. v. Swaran Singh",
+  "expect": [
+   "National Insurance Co. Ltd. v. Swaran Singh"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0387",
+  "type": "name",
+  "q": "Co. v. Raptakos Brett",
+  "expect": [
+   "Co. v. Raptakos Brett"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0388",
+  "type": "name",
+  "q": "Maniben Maganbhai Bhariya v. District Development Officer",
+  "expect": [
+   "Maniben Maganbhai Bhariya v. District Development Officer"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0389",
+  "type": "name",
+  "q": "Union of India v. Raghubir Singh",
+  "expect": [
+   "Union of India v. Raghubir Singh"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0390",
+  "type": "name",
+  "q": "Rani v. Santa Bala Debnath",
+  "expect": [
+   "Rani v. Santa Bala Debnath"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0391",
+  "type": "name",
+  "q": "Hathising Manufacturing Co. v. Union of India",
+  "expect": [
+   "Hathising Manufacturing Co. v. Union of India"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0392",
+  "type": "name",
+  "q": "Rakesh Kumar Paul v. State of Assam",
+  "expect": [
+   "Rakesh Kumar Paul v. State of Assam"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0393",
+  "type": "name",
+  "q": "Kedar Nath Singh v. State of Bihar",
+  "expect": [
+   "Kedar Nath Singh v. State of Bihar"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0394",
+  "type": "name",
+  "q": "Vidarbha Industries Power Ltd. v. Axis Bank Ltd.",
+  "expect": [
+   "Vidarbha Industries Power Ltd. v. Axis Bank Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0395",
+  "type": "name",
+  "q": "Vishin N. Khanchandani v. Vidya Lachmandas Khanchandani",
+  "expect": [
+   "Vishin N. Khanchandani v. Vidya Lachmandas Khanchandani"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0396",
+  "type": "name",
+  "q": "UTV Software Communication Ltd. v. 1337X.to (Delhi HC, 2019)",
+  "expect": [
+   "UTV Software Communication Ltd. v. 1337X.to (Delhi HC, 2019)"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0397",
+  "type": "name",
+  "q": "Pooran Mal v. Director of Inspection",
+  "expect": [
+   "Pooran Mal v. Director of Inspection"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0398",
+  "type": "name",
+  "q": "Jaipur Zila Sahakari Bhoomi Vikas Bank v. Ram Gopal Sharma",
+  "expect": [
+   "Jaipur Zila Sahakari Bhoomi Vikas Bank v. Ram Gopal Sharma"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0399",
+  "type": "name",
+  "q": "Lata Construction v. Dr. Rameshchandra Ramniklal Shah",
+  "expect": [
+   "Lata Construction v. Dr. Rameshchandra Ramniklal Shah"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0400",
+  "type": "name",
+  "q": "Khatri (II) v. State of Bihar",
+  "expect": [
+   "Khatri (II) v. State of Bihar"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0401",
+  "type": "name",
+  "q": "Jinia Keotin v. Kumar Sitaram Manjhi",
+  "expect": [
+   "Jinia Keotin v. Kumar Sitaram Manjhi"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0402",
+  "type": "name",
+  "q": "Union of India v. R. Gandhi",
+  "expect": [
+   "Union of India v. R. Gandhi"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0403",
+  "type": "name",
+  "q": "T.M.A. Pai Foundation v. State of Karnataka",
+  "expect": [
+   "T.M.A. Pai Foundation v. State of Karnataka"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0404",
+  "type": "name",
+  "q": "ArcelorMittal India Pvt. Ltd. v. Satish Kumar Gupta",
+  "expect": [
+   "ArcelorMittal India Pvt. Ltd. v. Satish Kumar Gupta"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0405",
+  "type": "name",
+  "q": "Apren Joseph v. State of Kerala",
+  "expect": [
+   "Apren Joseph v. State of Kerala"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0406",
+  "type": "name",
+  "q": "Mobilox Innovations Pvt. Ltd. v. Kirusa Software Pvt. Ltd.",
+  "expect": [
+   "Mobilox Innovations Pvt. Ltd. v. Kirusa Software Pvt. Ltd."
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0407",
+  "type": "name",
+  "q": "Sujit Biswas v. State of Assam",
+  "expect": [
+   "Sujit Biswas v. State of Assam"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0408",
+  "type": "name",
+  "q": "Management of Bangalore Woollen, Cotton and Silk Mills v. Workmen",
+  "expect": [
+   "Management of Bangalore Woollen, Cotton and Silk Mills v. Workmen"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0409",
+  "type": "name",
+  "q": "Jagdish Singh v. Heeralal",
+  "expect": [
+   "Jagdish Singh v. Heeralal"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0410",
+  "type": "name",
+  "q": "Pushpa Devi Bhagat v. Rajinder Singh",
+  "expect": [
+   "Pushpa Devi Bhagat v. Rajinder Singh"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0411",
+  "type": "name",
+  "q": "State of Haryana v. Jagdish",
+  "expect": [
+   "State of Haryana v. Jagdish"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0412",
+  "type": "name",
+  "q": "Radhey Shyam v. Chhabi Nath",
+  "expect": [
+   "Radhey Shyam v. Chhabi Nath"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0413",
+  "type": "name",
+  "q": "Rangappa v. Sri Mohan",
+  "expect": [
+   "Rangappa v. Sri Mohan"
+  ],
+  "source": "expected_cases.json"
+ },
+ {
+  "id": "nam0414",
+  "type": "name",
+  "q": "Central Inland Water Transport Corporation v. Brojo Nath Ganguly",
+  "expect": [
+   "Central Inland Water Transport Corporation v. Brojo Nath Ganguly"
+  ],
+  "source": "expected_cases.json"
+ }
+]
