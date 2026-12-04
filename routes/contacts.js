@@ -90,14 +90,38 @@ async function syncTenant(t) {
     for (const p of people) {
       if (claimed.has(p.resourceName)) continue; const g = fromPerson(p);
       if (!g.prefixed || !g.name) continue;
+if (clients.some((c) => norm(c.name) === norm(g.name))) continue; // already a client under this name: never create a second one from another contact
       const ins = db.prepare('INSERT INTO clients(tenant_id,name,email,phone,address,notes,gc_resource,gc_hash,gc_synced_at) VALUES (?,?,?,?,?,?,?,?,?)').run(t, g.name, g.email || null, g.phone || null, g.address || null, g.notes || null, p.resourceName, hashOf(g), now);
-      claimed.add(p.resourceName); r.created_in_portal++; audit(t, null, 'client_from_google_contact', 'client', ins.lastInsertRowid, g.name, '');
+      claimed.add(p.resourceName); clients.push({ name: g.name, phone: g.phone }); r.created_in_portal++; audit(t, null, 'client_from_google_contact', 'client', ins.lastInsertRowid, g.name, '');
     }
     AI.setS(t, 'contacts_last', JSON.stringify({ at: now, ...r }));
     return r;
   } finally { busy.delete(t); }
 }
 
+// Merge clients that carry the same name into one (the one with most records is kept); every record is moved across first.
+function mergeDuplicates(t) {
+const clients = db.prepare('SELECT * FROM clients WHERE tenant_id=? ORDER BY id').all(t), groups = new Map();
+for (const c of clients) { const k = norm(c.name); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+const tabs = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((x) => x.name).filter((n) => { try { return n !== 'clients' && db.prepare('PRAGMA table_info(' + n + ')').all().some((c) => c.name === 'client_id'); } catch (e) { return false; } });
+let merged = 0, kept = 0;
+for (const g of groups.values()) {
+if (g.length < 2) continue;
+const refs = (c) => tabs.reduce((s, n) => { try { return s + db.prepare('SELECT COUNT(*) n FROM ' + n + ' WHERE client_id=?').get(c.id).n; } catch (e) { return s; } }, 0);
+const keep = g.map((c) => ({ c, r: refs(c) })).sort((a, b) => b.r - a.r || a.c.id - b.c.id)[0].c;
+for (const d of g) {
+if (d.id === keep.id) continue;
+try {
+db.transaction(() => {
+for (const n of tabs) db.prepare('UPDATE ' + n + ' SET client_id=? WHERE client_id=?').run(keep.id, d.id);
+db.prepare("UPDATE clients SET email=COALESCE(NULLIF(email,''),?), phone=COALESCE(NULLIF(phone,''),?), address=COALESCE(NULLIF(address,''),?), notes=COALESCE(NULLIF(notes,''),?) WHERE id=?").run(d.email, d.phone, d.address, d.notes, keep.id);
+db.prepare('DELETE FROM clients WHERE id=?').run(d.id);
+})(); merged++;
+} catch (e) { kept++; }
+}
+}
+return { merged, kept };
+}
 let timer;
 function startWorker() {
   const tick = async () => { for (const x of db.prepare("SELECT tenant_id t FROM firm_settings WHERE key='drive_refresh' AND value<>''").all()) { try { if (Drive.canContacts(x.t) && AI.getS(x.t, 'contacts_auto', '1') === '1') await syncTenant(x.t); } catch (e) { AI.setS(x.t, 'contacts_error', String(e.message).slice(0, 200)); } } };
@@ -112,9 +136,10 @@ module.exports = (app) => {
   app.get('/api/contacts', gate, (req, res) => { const t = T(req); let last = null; try { last = JSON.parse(AI.getS(t, 'contacts_last') || 'null'); } catch (e) {}
     res.json({ ready: Drive.canContacts(t), auto: AI.getS(t, 'contacts_auto', '1') === '1', last, error: AI.getS(t, 'contacts_error') || '', linked: db.prepare('SELECT COUNT(*) n FROM clients WHERE tenant_id=? AND gc_resource IS NOT NULL').get(t).n }); });
   app.put('/api/contacts', L.need('admin'), (req, res) => { AI.setS(T(req), 'contacts_auto', req.body.auto ? '1' : '0'); res.json({ ok: true }); });
-  app.post('/api/contacts/sync', gate, async (req, res) => {
+  app.post('/api/clients/dedupe', L.need('admin'), (req, res) => { const r = mergeDuplicates(T(req)); audit(T(req), req.user.id, 'clients_dedupe', 'clients', 0, JSON.stringify(r), L.ip(req)); res.json(r); });
+app.post('/api/contacts/sync', gate, async (req, res) => {
     try { const r = await syncTenant(T(req)); AI.setS(T(req), 'contacts_error', ''); audit(T(req), req.user.id, 'contacts_sync', 'clients', 0, JSON.stringify(r), L.ip(req)); res.json(r); }
     catch (e) { res.status(e.status || 502).json({ error: e.message }); }
   });
 };
-Object.assign(module.exports, { touch, syncTenant, startWorker, fromPerson, toPerson, hashOf });
+Object.assign(module.exports, { mergeDuplicates, touch, syncTenant, startWorker, fromPerson, toPerson, hashOf });
