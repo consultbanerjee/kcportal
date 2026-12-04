@@ -110,6 +110,7 @@ require('./routes/aiadmin')(app);
 require('./routes/aidraft')(app);
 require('./routes/aichat')(app);
 require('./routes/aimail')(app);
+require('./routes/webmail')(app);
 require('./routes/clientbooks')(app);
 require('./routes/portalctl')(app);
 require('./routes/meet')(app);
