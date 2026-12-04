@@ -93,11 +93,11 @@ route(/^\/draft\/(\d+)\/print$/, async ([id]) => {
 
 /* ---------- Mail assistant ---------- */
 const mailPill = (m) => m.status === 'ignored' ? pill('ignored') : m.reply_status === 'sent' ? pill('replied', 'ok') : m.reply_status === 'scheduled' ? pill('scheduled', 'ok') : m.reply_status === 'draft' ? pill('draft ready') : pill(m.status);
-route(/^\/mail$/, async (_, q) => {
+route(/^\/mailai$/, async (_, q) => {
   const f = q.get('f') || '';
   const [list, out] = await Promise.all([f === 'outbox' ? Promise.resolve([]) : GET('/api/mail' + (f ? '?f=' + f : '')), f === 'outbox' ? GET('/api/mail/outbox') : Promise.resolve([])]);
-  const tab = (k, l) => `<a class="btn sm ${f === k ? '' : 'ghost'}" href="#/mail${k ? '?f=' + k : ''}">${l}</a>`;
-  view(`<div class="row sp"><h1>Email assistant</h1><div class="row"><button class="btn sm ghost" id="cm">Compose with AI</button><button class="btn sm" id="pl">Fetch new mail</button></div></div>
+  const tab = (k, l) => `<a class="btn sm ${f === k ? '' : 'ghost'}" href="#/mailai${k ? '?f=' + k : ''}">${l}</a>`;
+  view(`<div class="row sp"><h1>AI e-mail assistant</h1><a class="btn sm ghost" href="#/mail">← Mailbox</a><div class="row"><button class="btn sm ghost" id="cm">Compose with AI</button><button class="btn sm" id="pl">Fetch new mail</button></div></div>
     <div class="row" style="margin-bottom:.6rem">${tab('', 'All')}${tab('review', 'Drafts to review')}${tab('human', 'Needs a person')}${tab('outbox', 'Outbox')}</div>
     <div class="card">${f === 'outbox' ? (out.length ? `<div class="tw"><table><tr><th>To</th><th>Subject</th><th>Status</th><th>When</th></tr>${out.map((o) => `<tr><td>${esc(o.to_addr)}</td><td>${esc(o.subject)}</td><td>${pill(o.status, o.status === 'failed' ? 'bad' : o.status === 'sent' ? 'ok' : '')}${o.auto ? ' <span class="mute">auto</span>' : ''}${o.error ? `<div class="err">${esc(o.error)}</div>` : ''}</td><td>${dtm(o.sent_at || o.send_at)}</td></tr>`).join('')}</table></div>` : '<p class="mute">Nothing scheduled or sent.</p>')
       : list.length ? `<ul class="list">${list.map((m) => `<li><span><a href="#/mail/${m.id}"><b>${esc(m.subject)}</b></a><div class="mute">${esc(m.from_name || m.from_addr)} · ${dtm(m.received_at)}</div>${m.summary ? `<div>${esc(m.summary)}</div>` : ''}</span><span>${m.needs_human ? pill('needs person', 'bad') + ' ' : ''}${m.urgency === 'high' ? pill('urgent', 'bad') + ' ' : ''}${mailPill(m)}</span></li>`).join('')}</ul>` : '<p class="mute">No mail yet. New mail is fetched every few minutes, or press “Fetch new mail”.</p>'}</div>`);
@@ -106,17 +106,17 @@ route(/^\/mail$/, async (_, q) => {
 });
 route(/^\/mail\/(\d+)$/, async ([id]) => {
   const m = await GET('/api/mail/' + id), cur = m.replies.find((r) => ['draft', 'scheduled', 'failed'].includes(r.status)), sent = m.replies.filter((r) => r.status === 'sent');
-  view(`<div class="row sp"><a class="btn ghost sm" href="#/mail">← Mail</a><div class="row"><button class="btn ghost sm" id="rd">Redraft with instruction</button><button class="btn ghost sm" id="ig">Ignore</button></div></div>
+  view(`<div class="row sp"><a class="btn ghost sm" href="#/mailai">← AI assistant</a><div class="row"><button class="btn ghost sm" id="rd">Redraft with instruction</button><button class="btn ghost sm" id="ig">Ignore</button></div></div>
     <div class="card"><h2>${esc(m.subject)}</h2><p class="mute">${esc(m.from_name)} &lt;${esc(m.from_addr)}&gt; · ${dtm(m.received_at)}</p><div>${m.needs_human ? pill('needs a person', 'bad') + ' ' : ''}${m.category ? pill(m.category.replace(/_/g, ' ')) + ' ' : ''}${m.urgency ? pill(m.urgency) : ''}</div>${m.summary ? `<p><b>AI summary:</b> ${esc(m.summary)}</p>` : ''}${m.lead_id ? `<p><a href="#/leads">Saved as a lead (see Leads) →</a></p>` : ''}<div style="white-space:pre-wrap;border-top:1px solid #dfe3ec;padding-top:.8rem">${esc(m.body)}</div></div>
     ${sent.map((r) => `<div class="card"><h3>Reply sent ${dtm(r.sent_at)}${r.auto ? ' (automatic)' : ''}</h3><div style="white-space:pre-wrap">${esc(r.body)}</div></div>`).join('')}
     ${cur ? replyForm(cur) : '<div class="card"><p class="mute">No reply drafted. Use “Redraft with instruction”.</p></div>'}`);
   bindReply(cur, () => go());
-  $('#ig').onclick = async () => { await POST(`/api/mail/${id}/ignore`); location.hash = '#/mail'; };
+  $('#ig').onclick = async () => { await POST(`/api/mail/${id}/ignore`); location.hash = '#/mailai'; };
   $('#rd').onclick = () => ask('Redraft reply', [{ name: 'instruction', label: 'What should the reply say or do differently? (optional)', type: 'textarea' }], 'Draft', async (v) => { await POST(`/api/mail/${id}/redraft`, v); go(); });
 });
 route(/^\/mailreply\/(\d+)$/, async ([id]) => {
   const r = await GET('/api/mail/reply/' + id);
-  view(`<a class="btn ghost sm" href="#/mail">← Mail</a>${replyForm(r)}`); bindReply(r, () => { location.hash = '#/mail?f=outbox'; });
+  view(`<a class="btn ghost sm" href="#/mailai">← AI assistant</a>${replyForm(r)}`); bindReply(r, () => { location.hash = '#/mailai?f=outbox'; });
 });
 function replyForm(r) {
   return `<div class="card"><h3>Reply ${r.status === 'scheduled' ? pill('scheduled ' + dtm(r.send_at), 'ok') : r.status === 'failed' ? pill('failed', 'bad') : pill('draft')}${r.auto ? ' <span class="mute">auto-send</span>' : ''}</h3>${r.error ? `<p class="err">${esc(r.error)}</p>` : ''}
