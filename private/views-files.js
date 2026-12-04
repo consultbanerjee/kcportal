@@ -281,9 +281,17 @@ function explorer(host, o) {
 }
 
 /* ===== pages ===== */
-route(/^\/files$/, async () => {
-  view(`<div class="row sp"><h1>Firm files</h1></div><p class="mute">The firm's own library — templates, precedents and office records. Each client's papers are kept on that client's page, under <b>Files</b>.</p><div id="fx"></div>`);
-  explorer($('#fx'), { client: null, scopeName: 'Firm files', cli: false });
+route(/^\/files(?:\/(\d+))?$/, async (cid) => {
+  let clients = [];
+  try { clients = await GET('/api/clients'); } catch (e) { clients = []; }
+  clients = (clients || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }));
+  const cur = cid ? clients.find((c) => c.id === +cid) : null;
+  const title = cur ? esc(cur.name) : 'Firm files';
+  view(`<div class="row sp"><h1>Folders</h1><div class="row"><label class="mute" for="fxscope">Open:&nbsp;</label><select id="fxscope" style="min-width:16rem"><option value="">Firm files (office use only)</option>${clients.map((c) => `<option value="${c.id}" ${cur && cur.id === c.id ? 'selected' : ''}>Client: ${esc(c.name)}</option>`).join('')}</select></div></div>
+    <p class="mute">${cur ? `All papers of <b>${title}</b> — Uploaded, Drafts, Judgements, Final and Shared. The same folder opens on the client's page under <b>Files</b>.` : `The firm's own library — templates, precedents and office records. Use <b>Open</b> above to browse any client's folders from here.`}</p><div id="fx"></div>`);
+  $('#fxscope').onchange = (e) => { location.hash = '#/files' + (e.target.value ? '/' + e.target.value : ''); };
+  if (cid && !cur) { toast('That client was not found, or you are not on a case for this client.', true); }
+  explorer($('#fx'), { client: cur ? cur.id : null, scopeName: cur ? cur.name : 'Firm files', cli: false });
 }, { office: true, roles: ['admin', 'advocate', 'staff', 'accounts'] });
 
 route(/^\/myfiles$/, async () => {
