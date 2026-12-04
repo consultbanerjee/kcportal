@@ -164,7 +164,7 @@ function allNavItems() {
   if (pro && mod('time')) n.push(['#/time', 'Time', LG]);
   if ((pro || r === 'telecaller') && mod('conflicts')) n.push(['#/conflicts', 'Conflict check', LG]);
   if (r !== 'accounts' && mod('messages')) n.push(['#/messages', 'Messages', LG]);
-  if (FEAT.email && pro && mod('mail')) n.push(['#/mail', 'Mail', 'CRM']);
+  if ((FEAT.email || FEAT.webmail) && pro && mod('mail')) n.push(['#/mail', 'Mail', 'CRM']);
   if (FEAT.chat && mod('chats') && [...['admin', 'advocate', 'staff'], 'telecaller'].includes(r)) n.push(['#/chats', 'Chats', 'CRM']);
   if (mod('crm')) {
     if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/tickets', 'Tickets', 'CRM'], ['#/leads', 'Leads', 'CRM']);
