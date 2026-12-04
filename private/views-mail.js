@@ -163,7 +163,7 @@ async function wmOpen(folder, uid) {
       <button class="wm-ib wm-back" id="wmBack" title="Back">${WI('back')}</button>
       <button class="wm-tbb" data-a="archive">${WI('archive')}<span>Archive</span></button><button class="wm-tbb" data-a="delete">${WI('trash')}<span>Delete</span></button>
       <button class="wm-tbb ${m.flagged ? 'on' : ''}" data-a="star">${WI('star')}<span>${m.flagged ? 'Starred' : 'Star'}</span></button><button class="wm-tbb" data-a="unread">${WI('unread')}<span>Mark unread</span></button>
-      <button class="wm-tbb" data-a="block">${WI('block')}<span>${m.blocked ? 'Blocked' : 'Block'}</span></button><button class="wm-tbb" data-a="label">${WI('tag')}<span>Label</span></button>
+      <button class="wm-tbb" data-a="block">${WI('block')}<span>${m.blocked ? 'Blocked' : 'Block'}</span></button><button class="wm-tbb" data-a="label">${WI('tag')}<span>Label</span></button><button class="wm-tbb" data-a="saveclient" title="Save this email and its attachments to a client's Uploaded folder">${WI('folder')}<span>Save to client</span></button>
       <button class="wm-tbb" data-a="${sp === 'spam' ? 'notspam' : 'spam'}">${WI('spam')}<span>${sp === 'spam' ? 'Not spam' : 'Spam'}</span></button>
       <div class="wm-more"><button class="wm-tbb" data-a="more" title="More">${WI('more')}</button><div class="wm-menu" hidden>
         <a href="#" data-a="reply">Reply</a><a href="#" data-a="replyall">Reply all</a><a href="#" data-a="forward">Forward</a><hr>
@@ -172,7 +172,7 @@ async function wmOpen(folder, uid) {
         ${m.blocked ? '<a href="#" data-a="unblock">Unblock sender</a>' : ''}</div></div>
     </div>
     <div class="wm-msg" id="wmMsg">
-      <h2 class="wm-subj">${esc(m.subject)}</h2>${labs ? `<div class="tags">${labs}</div>` : ''}
+      <h2 class="wm-subj">${esc(m.subject)}</h2>${labs ? `<div class="tags">${labs}</div>` : ''}${m.saved && m.saved.length ? `<div class="mute" style="margin:.2rem 0">Saved to client folder: ${m.saved.map((x) => esc(x.client_name || 'client') + ' (' + x.files + ' files)').join('; ')}</div>` : ''}
       <div class="wm-card">
         <div class="wm-hd">${wmAv(m.from[0])}<div class="wm-hi"><div><b>${esc(wmWho(m.from[0]) || '(unknown)')}</b> <span class="mute">&lt;${esc((m.from[0] || {}).address || '')}&gt;</span></div>
           <div class="mute wm-to">To: ${esc(m.to.map((a) => mine.includes(a.address.toLowerCase()) ? 'me' : wmWho(a)).join(', ') || '—')}${m.cc.length ? ' · Cc: ' + esc(m.cc.map(wmWho).join(', ')) : ''} <a href="#" id="wmDet">details</a></div>
@@ -478,6 +478,15 @@ function wmWire() {
       if (a === 'usedraft') return wmReply('reply', m, m.ai.draft.body);
       if (a === 'aireply') return ask('Reply with AI', [{ name: 'instruction', label: 'Any instruction for the reply? (optional)', type: 'textarea' }], 'Draft reply', async (v) => { const r = await POST('/api/wm/ai-reply', { folder: m.folder, uid: m.uid, instruction: v.instruction }); wmReply('reply', m, r.body); }, true);
       if (a === 'print') { document.body.classList.add('wm-printing'); setTimeout(() => { window.print(); document.body.classList.remove('wm-printing'); }, 50); return; }
+      if (a === 'saveclient') {
+        const cl = await GET('/api/clients'), who = String((m.from[0] || {}).address || '').toLowerCase(), g = cl.find((c) => c.email && c.email.toLowerCase() === who), nAtt = (m.attachments || []).filter((x) => !x.inline).length;
+        return ask('Save to client folder', [{ name: 'client_id', label: 'Client (goes into the “Uploaded” folder)', type: 'select', required: true, value: g ? String(g.id) : '', options: [['', '— choose client —'], ...cl.map((c) => [String(c.id), c.name])] },
+          { name: 'attachments', label: 'What to save', type: 'select', value: '1', options: [['1', 'The email and all its attachments' + (nAtt ? ' (' + nAtt + ')' : '')], ['0', 'The email only']] }], 'Save', async (v) => {
+          const send = (again) => POST('/api/wm/save-to-client', { folder: m.folder, uid: m.uid, client_id: v.client_id, attachments: v.attachments, again });
+          let r; try { r = await send(false); } catch (ex) { if (!/already saved/.test(ex.message) || !sure(ex.message + ' Save it again?')) throw ex; r = await send(true); }
+          toast('Saved ' + r.saved.length + ' file(s) to ' + r.client + (r.skipped.length ? ' — skipped: ' + r.skipped.join(', ') : '')); wmOpen(m.folder, m.uid);
+        });
+      }
       if (a === 'block') { if (m.blocked) return toast('This sender is already blocked.'); const who = (m.from[0] || {}).address; if (!who || !sure(`Block ${who}? Their mails will go to Spam.`)) return; await POST('/api/wm/block', { email: who }); toast('Blocked ' + who); WM.cur = null; wmEmpty(); wmLoadList(true); wmLoadFolders(); return; }
       if (a === 'unblock') { const bl = await GET('/api/wm/blocked'), x = bl.find((y) => y.email === String((m.from[0] || {}).address).toLowerCase()); if (x) await DEL('/api/wm/blocked/' + x.id); toast('Unblocked'); return wmOpen(m.folder, m.uid); }
       if (a === 'star') return wmAct(m.flagged ? 'unstar' : 'star', [m.uid], m.folder);
