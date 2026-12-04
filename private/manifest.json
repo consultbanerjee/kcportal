@@ -1,1 +1,34 @@
-{"core":["views-office","views-billing","views-addressbook","views-files","views-client","views-ai","views-mail","views-cal","views-acc","views-repo","views-alerts","views-ecourts","views-args","views-research","views-desk","views-land","views-sched","views-voice","views-v6","views-forums","views-find","views-landmarks"],"sa":["sa-core","sa-config","sa-journal","sa-dash","sa-engine"]}
+{
+  "core": [
+    "views-select",
+    "views-office",
+    "views-billing",
+    "views-addressbook",
+    "views-files",
+    "views-client",
+    "views-ai",
+    "views-mail",
+    "views-cal",
+    "views-acc",
+    "views-repo",
+    "views-alerts",
+    "views-ecourts",
+    "views-args",
+    "views-research",
+    "views-desk",
+    "views-land",
+    "views-sched",
+    "views-voice",
+    "views-v6",
+    "views-forums",
+    "views-find",
+    "views-landmarks"
+  ],
+  "sa": [
+    "sa-core",
+    "sa-config",
+    "sa-journal",
+    "sa-dash",
+    "sa-engine"
+  ]
+}
