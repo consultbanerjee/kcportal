@@ -56,8 +56,9 @@ route(/^\/mail$/, async (_, q) => {
   </div>`);
   wmEmpty();
   wmWire();
-  await Promise.all([wmLoadFolders(), wmLoadLabels()]).catch((e) => toast(e.message, true));
-  await wmLoadList();
+  const fl = Promise.all([wmLoadFolders(), wmLoadLabels()]).catch((e) => toast(e.message, true));
+  await Promise.all([fl, wmLoadList()]);
+  wmRenderList();
   if (q.get('uid')) wmOpen(q.get('mf') || WM.folder, +q.get('uid'));
   clearInterval(WM.timer);
   WM.timer = setInterval(() => { if (!$('.wm')) { clearInterval(WM.timer); return; } if (document.hidden) return; wmLoadFolders().catch(() => {}); if (WM.page === 1 && !WM.q && !WM.sel.size && !wmIsVirtual()) wmLoadList(true).catch(() => {}); }, 60000);
@@ -98,7 +99,7 @@ async function wmLoadList(quiet) {
   if (!quiet) el.innerHTML = '<p class="mute pad">Loading…</p>';
   const per = WM.st.settings.per || 50;
   try {
-    if (WM.folder === '__scheduled') { WM.items = await GET('/api/wm/scheduled'); WM.total = WM.items.length; }
+    if (WM.folder === '__scheduled') { WM.items = await GET('/api/wm/scheduled'); WM.total = WM.items.length; const sf = wmSpecial('scheduled'); WM.items2 = sf ? (await GET('/api/wm/list?' + wmQ({ folder: sf, per: 50 })).catch(() => ({ items: [] }))).items.map((m) => ({ ...m, folder: sf })) : []; }
     else if (/^__label:/.test(WM.folder)) { const r = await GET('/api/wm/labelled?label=' + WM.folder.split(':')[1]); WM.items = r.items; WM.total = r.total; }
     else { const r = await GET('/api/wm/list?' + wmQ({ folder: WM.folder, page: WM.page, q: WM.q, f: WM.f, per })); WM.items = r.items; WM.total = r.total; }
   } catch (e) { el.innerHTML = `<p class="err pad">${esc(e.message)}</p>`; return; }
@@ -123,7 +124,8 @@ function wmRenderList() {
   let body;
   if (WM.folder === '__scheduled') body = WM.items.length ? WM.items.map((s) => `<div class="wm-it sch"><div class="l1"><span class="who">To: ${esc(s.to)}</span><span class="dt">${esc(wmDate(s.send_at, true))}</span></div><div class="sub">${esc(s.subject || '(no subject)')}</div>
       <div class="row" style="margin-top:.3rem">${s.status === 'failed' ? `<span class="pill bad">failed: ${esc(s.error || '')}</span>` : s.kind === 'ai' ? `<span class="pill">AI reply${s.auto ? ' (automatic)' : ''}</span>` : ''}
-      ${s.kind === 'mail' ? `<button class="btn sm" data-snow="${s.id}">Send now</button><button class="btn sm ghost" data-scan="${s.id}">Cancel (back to Drafts)</button>` : `<a class="btn sm ghost" href="#/mailreply/${s.id}">Open</a>`}</div></div>`).join('') : '<div class="wm-none">No scheduled mail.</div>';
+      ${s.kind === 'mail' ? `<button class="btn sm" data-snow="${s.id}">Send now</button><button class="btn sm ghost" data-scan="${s.id}">Cancel (back to Drafts)</button>` : `<a class="btn sm ghost" href="#/mailreply/${s.id}">Open</a>`}</div></div>`).join('') : (WM.items2 && WM.items2.length ? '' : '<div class="wm-none">No scheduled mail.</div>');
+  if (WM.folder === '__scheduled' && WM.items2 && WM.items2.length) body += '<div class="wm-h2">Scheduled in the mail server</div>' + WM.items2.map((m) => `<div class="wm-it" data-uid="${m.uid}" data-fold="${esc(m.folder)}" tabindex="0"><div class="wm-ic"><div class="l1"><span class="who">To: ${esc(m.to.map(wmWho).join(', '))}</span><span class="dt">${esc(wmDate(m.date))}</span></div><div class="sub">${esc(m.subject)}</div><div class="snip">${esc(m.snippet || '')}</div></div></div>`).join('');
   else body = WM.items.length ? WM.items.map((m) => {
     const fold = m.folder || WM.folder, on = WM.cur && WM.cur.uid === m.uid && WM.cur.folder === fold;
     const who = sent ? 'To: ' + (m.to.map(wmWho).join(', ') || '(no recipient)') : (m.from.map(wmWho).join(', ') || '(unknown)');
