@@ -140,7 +140,8 @@ module.exports = (app) => {
   app.get('/api/features', L.requireLogin, (req, res) => {
     const u = req.user; if (!u.tenant_id || u.role === 'client' || u.role === 'superadmin') return res.json({});
     const out = {}; for (const id of ['drafting', 'email', 'chat', 'args', 'courtdata']) out[id] = canUse(u, id);
-    out.whatsapp = AI.svc(u.tenant_id, 'whatsapp'); out.drive = AI.svc(u.tenant_id, 'drive');
+    out.whatsapp = AI.svc(u.tenant_id, 'whatsapp');
+    try { const c = require('./aimail').conf(u.tenant_id); out.webmail = !!(c.imap.host && c.imap.user && c.imap.pass) && ['admin', 'advocate', 'staff'].includes(u.role) && (u.role === 'admin' || canUse(u, 'email') || canUse(u, 'mailout')); } catch (e) { out.webmail = false; } out.drive = AI.svc(u.tenant_id, 'drive');
     res.json(out);
   });
 

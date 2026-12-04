@@ -203,3 +203,4 @@ module.exports.conf = conf;
 
 module.exports.mailReady = (tid) => !!AI.svc(tid, 'mailout') && !!sendReady(conf(tid));
 module.exports.sendMail = async (tid, m) => { const c = conf(tid); if (!m.system && !AI.svc(tid, 'mailout')) throw new Error('E-mail sending is not active for your firm. Please contact the portal provider.'); if (!sendReady(c)) throw new Error('E-mail sending is not set up for your firm. Please contact the portal provider.'); await M().send(c, m); };
+module.exports.triage = triage;
