@@ -48,6 +48,7 @@ const RULES = `RULES ON AUTHORITY (strict):
 4. The Supreme Court binds every court; prefer it. Say when a source is only persuasive for the forum.
 5. Cite statutes by exact section; give the BNS / BNSS / BSA equivalent wherever IPC / CrPC / Evidence Act is involved.
 6. Do not invent facts. Where the papers are silent, say so.
+LENGTH: be complete but tight — usually 800 to 1,800 words; longer only when the task (arguments, mock bench, arbitration papers) truly needs it.
 FORMAT: plain text. Headings as separate lines beginning "## ". Numbered paragraphs where natural. No tables, no bold or italic markers.`;
 
 // ---------- engine (our own search server) ----------
@@ -202,8 +203,9 @@ module.exports = (app) => {
       } else {
         const sys = `You are the senior associate of ${firmName(t)}, a law firm in India. You prepare work product for the firm's advocates, who review and sign it. Think like an experienced Indian advocate: practical, strategic, aware of what the other side will say. Indian law only.\n\n${RULES}`;
         const user = `TASK: ${TASK(mode, { side, arb })}\n\n${forumTxt ? 'FORUM: ' + forumTxt + ' (look first to decisions binding on this forum).\n\n' : ''}MATTER:\n${digest}${issues.length ? '\n\nISSUES NOTED: ' + issues.join(' | ') : ''}\n\nSOURCES (paragraphs from the firm's verified judgment library${R.engineOk ? '' : '; the library could not be reached, so there are no sources'}):\n${R.sources.length ? srcBlock(R.sources) : '(none)'}`;
-        const r2 = await AI.call(t, 'legalai', { max_tokens: 8000, system: sys, messages: [{ role: 'user', content: user }] });
+        const r2 = await AI.call(t, 'legalai', { max_tokens: 16000, system: sys, messages: [{ role: 'user', content: user }] });
         output = AI.textOf(r2).trim();
+        if (r2 && r2.stop_reason === 'max_tokens') output += '\n\n(This answer reached the length limit and was cut short. Ask a narrower question for the rest.)';
         check = verify(output, R.sources);
       }
       const shown = mode === 'research' ? R.sources : R.sources.filter((s) => check.used.includes(s.tag));
