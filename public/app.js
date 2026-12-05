@@ -148,11 +148,14 @@ function allNavItems() {
   if (mod('clients')) n.push(['#/clients', 'Clients', LG]);
   if (pro && mod('research')) n.push(['#/research', 'Research Desk', LG]);
   if (pro && mod('land')) n.push(['#/land', 'Land Records', LG]);
+  if (pro) n.push(['#/whatsapp', 'WhatsApp', LG]);
   if (pro) n.push(['#/scheduled', 'Scheduled Messages', LG]);
   if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]);
   if (pro) n.push(['#/matters', 'Cases', LG]);
   if (pro && FEAT.courtdata && mod('ecourts')) n.push(['#/ecourts', 'Court search', LG], ['#/causelist', 'Cause list', LG]);
   if (mod('tasks')) n.push(['#/tasks', 'Tasks', LG]);
+  if (mod('tasks')) n.push(['#/tasks?new=1', '+ Add Task', LG]);
+  n.push(['#/hearings', 'Hearing board', LG]); n.push(['#/workspace', 'Case Diary', LG]); n.push(['#/statutes', 'Statutes by subject', LG]);
   if (r !== 'accounts') n.push(['#/moves', 'File movement', LG]);
   if (mod('calendar')) n.push(['#/calendar', 'Calendar', LG]);
   if ((pro || r === 'accounts') && mod('files')) n.push(['#/files', 'Files', LG]);
@@ -177,6 +180,7 @@ function allNavItems() {
   if (mod('accounts') && ['admin', 'advocate', 'staff', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(['#/landmarks', 'Landmark Judgements']); // LANDMARKS-TAB
+  if (r !== 'telecaller' && r !== 'accounts') n.push(['#/books', 'Books']);
   if (mod('repository')) REPO_CATS.forEach(([sl, nm]) => n.push(['#/repository/' + sl, nm, 'Repository']));
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
@@ -187,7 +191,7 @@ function navItems() {
   const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']], one = (h, l) => { const x = has(h); if (x) out.push([h, l || x[1]]); }, grp = (g, list) => list.forEach(([h, l]) => { const x = has(h); if (x) out.push([h, l || x[1], g]); });
   one('#/clients', 'Clients'); one('#/accounts', 'Accounts');
   grp('AI', [['#/ai', 'AI Assistant'], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies']]);
-  grp('Citations', [['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements']]);
+  grp('Citations', [['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements'], ['#/books', 'Books']]);
   grp('Drafting', [['#/letters', 'Letters']]);
   one('#/files', 'Folders'); one('#/mail', 'Email');
   all.filter((x) => x[2] === 'CRM' && x[0] !== '#/mail').forEach((x) => out.push(x));
@@ -196,11 +200,11 @@ function navItems() {
 }
 /* The six boxes on the Home dashboard. Each lists shortcuts to screens this person may use; empty boxes are not shown. */
 const HOME_BOXES = [
-  ['Cases and court', ['#/matters', '#/ecourts', '#/causelist', '#/calendar', '#/tasks', '#/moves', '#/limitation', '#/forums']],
+  ['Cases and court', ['#/matters', '#/ecourts', '#/causelist', '#/calendar', '#/tasks', '#/tasks?new=1', '#/hearings', '#/workspace', '#/moves', '#/limitation', '#/forums']],
   ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
   ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find', '#/conflicts']],
   ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
-  ['Messages and mail', ['#/messages', '#/mail', '#/chats', '#/scheduled', '#/voicenotes']],
+  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/scheduled', '#/voicenotes']],
   ['Accounts and time', ['#/accounts', '#/time']],
 ];
 function homeBoxes(counts) {
@@ -294,7 +298,7 @@ route(/^\/login(?:\/(client|firm|admin))?$/, async ([kind]) => {
     <label>Password</label><input name="password" type="password" autocomplete="current-password" required><div id="cdw" hidden><label>6-digit code from your authenticator app</label><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></div><p class="err" hidden></p>
     <div style="margin-top:1rem"><button class="btn" style="width:100%">Sign in</button></div></form>
     <p style="margin:.8rem 0 0"><a href="#/forgot${FIRMQ ? '?firm=' + encodeURIComponent(FIRMQ) : ''}">Forgot password?</a></p>`);
-  const doLogin = async (f, firm) => { await POST('/api/login', { email: f.email.value, password: f.password.value, code: f.code ? f.code.value : '', as: kind || '', firm: firm || FIRMQ || '' }); try { Object.keys(localStorage).filter((k) => k.startsWith('kc-nav-')).forEach((k) => localStorage.removeItem(k)); } catch (e) {} await loadMe(); location.hash = '#/'; go(); };
+  const doLogin = async (f, firm) => { await POST('/api/login', { email: f.email.value, password: f.password.value, code: f.code ? f.code.value : '', as: kind || '', firm: firm || FIRMQ || '' }); try { Object.keys(localStorage).filter((k) => k.startsWith('kc-nav-')).forEach((k) => localStorage.removeItem(k)); } catch (e) {} await loadMe(); location.hash = (kind === 'firm' && ME && !isClient() && ME.role !== 'superadmin') ? '#/launch' : '#/'; go(); };
   $('#lf').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, err = $('.err', f), b = $('button', f); b.disabled = true; err.hidden = true;
     try { await doLogin(f); }
@@ -329,6 +333,7 @@ route(/^\/invite\/([a-f0-9]+)$/, async ([tok]) => {
   };
 }, { public: true });
 
+route(/^\/launch$/, async () => { view('<div class="card" style="max-width:760px;margin:1.5rem auto;text-align:center"><h2>Welcome, ' + esc(ME.name || 'staff') + '</h2><p class="mute">Choose where to go</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:1rem"><a class="btn" href="#/mail" style="padding:22px 10px">&#9993; Email</a><a class="btn" href="#/" style="padding:22px 10px">&#128188; eOffice</a><a class="btn" href="#/chats" style="padding:22px 10px">&#128172; WhatsApp</a></div></div>'); }, { office: true });
 route(/^\/logout$/, async () => { try { await POST('/api/logout'); } catch (e) {} ME = null; location.replace('/#/login'); location.reload(); }, { public: true });
 
 route(/^\/account$/, async () => {
