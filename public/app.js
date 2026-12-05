@@ -140,7 +140,7 @@ function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.
 
 // Each item is [href, label, group]. Items with a group are shown under that group's heading in the left panel.
 function allNavItems() {
-  if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/journal', 'Build Journal'], ['#/account', 'Account']];
+  if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/journal', 'Build Journal'], ['/statute-updates', 'Statute updates'], ['#/account', 'Account']];
   if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Messages'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
   const r = ME.role, LG = 'Litigation', n = [['#/', 'Home']], pro = ['admin', 'advocate', 'staff'].includes(r), mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k);
   n.push(['#/find', 'Search']);
