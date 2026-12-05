@@ -169,18 +169,40 @@ module.exports = (app) => {
     const on = !!(req.body || {}).on; AI.setS(T(req), 'legalai_on', on ? '1' : '0'); D.audit(T(req), req.user.id, 'legalai_switch', 'settings', 0, on ? 'on' : 'off', L.ip(req)); res.json({ ok: true, on });
   });
 
+  // the selected case's own papers, from the client's folder (same files the Files screen and Google Drive show)
+  const READABLE = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx', '.txt', '.md'];
+  app.get('/api/legalai/case-docs', L.office, OFF, (req, res) => {
+    const m = matterOf(req, req.query.matter_id); if (!m || !m.client_id) return res.json([]);
+    const nodes = db.prepare('SELECT id,parent_id,kind,name,size FROM fs_nodes WHERE tenant_id=? AND client_id=? AND deleted_at IS NULL').all(T(req), m.client_id), byId = new Map(nodes.map((n) => [n.id, n]));
+    const pathOf = (n) => { const seg = []; let p = n.parent_id, g = 0; while (p && g++ < 12) { const q = byId.get(p); if (!q) break; seg.unshift(q.name); p = q.parent_id; } return seg.join(' / '); };
+    res.json(nodes.filter((n) => n.kind === 'file').map((n) => ({ id: n.id, name: n.name, path: pathOf(n), size: n.size, ok: READABLE.includes(extOf(n.name)) })).sort((a, b) => (a.path + a.name).localeCompare(b.path + b.name)));
+  });
+
   app.post('/api/legalai/run', L.office, OFF, lim, up.array('files', 6), async (req, res) => {
     const t = T(req), b = req.body || {}, mode = MODES[b.mode] ? b.mode : 'ask', M = MODES[mode];
     const q = L.str(b.q, 6000).trim(), side = L.str(b.side, 60).trim(), arb = ARB[b.arb] ? b.arb : 'claim';
     const caseA = L.str(b.case_a, 20000).trim(), caseB = L.str(b.case_b, 20000).trim(), forum = L.str(b.forum, 200).trim();
     const m = matterOf(req, b.matter_id);
-    if (!q && !(req.files || []).length && !caseA && !m) return res.status(400).json({ error: 'Write the question or facts, or attach the case papers.' });
+    if (!q && !(req.files || []).length && !caseA && !m && !b.doc_ids) return res.status(400).json({ error: 'Write the question or facts, or attach the case papers.' });
     if (M.ai && !AI.allowed(t)) return res.status(403).json({ error: 'AI is not switched on for your firm. Please contact the portal provider.' });
     try {
       const matterTxt = m ? `MATTER: ${m.file_no || ''} ${m.title || ''}${m.forum ? '\nForum: ' + m.forum : ''}${m.opposite_party ? '\nOpposite party: ' + m.opposite_party : ''}` : '';
       const forumTxt = forum || (m && m.forum) || '';
       const facts = [matterTxt, forumTxt ? 'Forum: ' + forumTxt : '', q ? 'INSTRUCTIONS / QUESTION / FACTS:\n' + q : '', caseA ? 'CASE OF THE PETITIONER / CLAIMANT:\n' + caseA : '', caseB ? 'CASE OF THE RESPONDENT:\n' + caseB : ''].filter(Boolean).join('\n\n');
-      const { blocks, notes } = await paperBlocks(req.files);
+      const picked = [];
+      const ids = [...new Set(String(b.doc_ids || '').split(',').map((x) => L.int(x)).filter(Boolean))].slice(0, 20);
+      const caseNotes = [];
+      if (ids.length && m && m.client_id && app.locals.fsHelpers) {
+        let raw = 0;
+        for (const nid of ids) {
+          const n = db.prepare("SELECT * FROM fs_nodes WHERE id=? AND tenant_id=? AND client_id=? AND kind='file' AND deleted_at IS NULL").get(nid, t, m.client_id);
+          if (!n) continue;
+          let buf; try { buf = await app.locals.fsHelpers.readBuffer(t, n); } catch (e) { caseNotes.push(`"${n.name}" could not be opened.`); continue; }
+          if (raw + buf.length > 22 * 1024 * 1024) { caseNotes.push(`"${n.name}" was not read: the papers together are too large. Tick fewer files.`); continue; }
+          raw += buf.length; picked.push({ originalname: n.name, buffer: buf });
+        }
+      }
+      const pb = await paperBlocks([...picked, ...(req.files || [])]); const blocks = pb.blocks, notes = [...caseNotes, ...pb.notes];
       let digest = facts, queries = [], issues = [];
 
       // Step 1 (only when needed): read the papers once, return a digest + search queries. Keeps the papers out of step 2.
