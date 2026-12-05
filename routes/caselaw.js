@@ -5,7 +5,8 @@ const rateLimit = require('express-rate-limit');
 const L = require('../lib'); const D = require('../db'); const db = D.db; const EX = require('../exportdoc'); const AI = require('../aicore');
 const T = (req) => req.user.tenant_id;
 const URLB = () => String(process.env.SEARCH_URL || 'http://search:3100').replace(/\/+$/, ''), KEY = () => process.env.SEARCH_API_KEY || '';
-const configured = () => !!KEY();
+const SC = require('../lib/searchclient')({ store: { get: () => AI.getS(0, 'search_backend', 'old'), set: (m) => AI.setS(0, 'search_backend', m) } });
+const configured = () => !!KEY() || !!(process.env.KC_ENGINE_TOKEN || process.env.KC_API_KEY);
 const CREDIT = 'Judgment data: Indian High Court Judgments and Indian Supreme Court Judgments, compiled by Dattam Labs from the eCourts and Supreme Court websites, CC-BY-4.0.';
 async function sf(path, ms = 15000) {
   if (!configured()) { const e = new Error('The case-law database is not connected yet.'); e.status = 503; throw e; }
@@ -13,7 +14,7 @@ async function sf(path, ms = 15000) {
   return r;
 }
 // the service marks hits with <mark>; everything else is escaped so nothing from a judgment can run in the page
-const safeSnip = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;mark&gt;/g, '<mark>').replace(/&lt;\/mark&gt;/g, '</mark>').slice(0, 1200);
+const safeSnip = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;mark&gt;/g, '<mark>').replace(/&lt;\/mark&gt;/g, '</mark>').slice(0, 1200);
 const okFolder = (f) => /^[A-Za-z]{2,12}$/.test(String(f)), okId = (i) => /^\d{1,12}$/.test(String(i));
 
 module.exports = (app) => {
@@ -24,9 +25,9 @@ module.exports = (app) => {
 
   app.get('/api/research/caselaw/status', L.office, OFF, async (req, res) => {
     if (!configured()) return res.json({ on: false, courts: [], credit: CREDIT });
-    try { const r = await sf('/api/v1/courts', 6000); const j = await r.json(); res.json({ on: r.ok, courts: j.courts || [], credit: CREDIT }); } catch (e) { res.json({ on: false, courts: [], credit: CREDIT }); }
+    try { const c = await SC.courts(); res.json({ on: c.on, courts: c.courts, credit: CREDIT }); } catch (e) { res.json({ on: false, courts: [], credit: CREDIT }); }
   });
-  const getDoc = async (folder, id) => { const r = await sf(`/api/v1/doc/${folder}/${id}`); if (r.status === 404) return null; if (!r.ok) { const e = new Error('Could not read the judgment.'); e.status = 502; throw e; } return (await r.json()).doc; };
+  const getDoc = (folder, id) => SC.doc(folder, id);
   app.get('/api/research/caselaw/search', L.office, OFF, lim, async (req, res) => {
     const q = L.str(req.query.q, 300).trim(); if (q.length < 3) return res.json({ results: [], credit: CREDIT });
     const p = new URLSearchParams({ q, limit: String(Math.min(L.int(req.query.limit) || 20, 30)), offset: String(Math.max(L.int(req.query.offset) || 0, 0)), sort: req.query.sort === 'date' ? 'date' : 'rank' });
@@ -41,7 +42,7 @@ module.exports = (app) => {
       } catch (e) { return fail(res, e); }
     }
     try {
-      const r = await sf('/api/v1/search?' + p); const j = await r.json().catch(() => ({})); if (!r.ok) return res.status(502).json({ error: 'The case-law search could not be completed.' });
+      const j = await SC.search(p).catch(() => null); if (!j) return res.status(502).json({ error: 'The case-law search could not be completed.' });
       res.json({ credit: CREDIT, ms: j.ms, more: !!j.more, courts: j.courts, results: (j.results || []).map((x) => ({ ...x, snip: safeSnip(x.snip) })) });
     } catch (e) { fail(res, e); }
   });
@@ -60,7 +61,7 @@ module.exports = (app) => {
       const d = await getDoc(folder, id); if (!d) return res.status(404).json({ error: 'Not found.' });
       const name = String(d.title || 'judgment').replace(/[^\w .-]/g, '_').slice(0, 80) || 'judgment';
       if (fmt === 'pdf') {
-        const r = await sf(`/api/v1/doc/${folder}/${id}/pdf`, 90000).catch(() => null);
+        const r = await SC.pdf(folder, id);
         if (r && r.ok) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.subarray(0, 4).toString() === '%PDF') return EX.send(res, buf, 'pdf', name); }
       }
       const spec = specOf(d); if (fmt === 'pdf' && !d.body) return res.status(404).json({ error: 'The original file is not available right now.' });
@@ -147,6 +148,10 @@ module.exports = (app) => {
   app.get('/api/platform/caselaw/engine', SA, async (req, res) => {
     try { const j = await sp('/state'); delete j.drive.client_id; res.json(j); } catch (e) { fail(res, e); }
   });
+  // Which judgments engine answers firms: old (kcsearch) | new (kcengine, falls back to old if down) | compare (shows new, records old beside it)
+  app.get('/api/platform/caselaw/backend', SA, async (req, res) => { try { res.json(await SC.health()); } catch (e) { fail(res, e); } });
+  app.post('/api/platform/caselaw/backend', SA, (req, res) => { try { const m = SC.setMode(String((req.body || {}).mode || '')); D.audit(null, req.user.id, 'caselaw_backend', 'search', 0, m, L.ip(req)); res.json({ ok: true, mode: m }); } catch (e) { fail(res, e); } });
+  app.get('/api/platform/caselaw/compare', SA, async (req, res) => { const q = L.str(req.query.q, 300).trim(); if (q.length < 3) return res.json({ results: [] }); try { const j = await SC.search(new URLSearchParams({ q, limit: '20' }), { mode: 'compare' }); res.json({ via: j.via, compare: j.compare || null, new: j.results.map((x) => ({ folder: x.folder, id: x.id, title: x.title, court: x.court, decision_date: x.decision_date })) }); } catch (e) { fail(res, e); } });
   app.get('/api/platform/caselaw/stats', SA, async (req, res) => { try { res.json(await sp('/stats' + (req.query.fresh === '1' ? '?fresh=1' : ''))); } catch (e) { fail(res, e); } });
   app.post('/api/platform/caselaw/engine/:action', SA, async (req, res) => {
     const a = req.params.action, b = req.body || {};
@@ -173,8 +178,7 @@ module.exports = (app) => {
   app.locals.caselawContext = async (q) => {
     if (!configured()) return '';
     try {
-      const r = await sf('/api/v1/search?' + new URLSearchParams({ q: String(q).replace(/["()*:^]/g, ' ').slice(0, 200), limit: '4', sort: 'rank' }), 5000); if (!r.ok) return '';
-      const j = await r.json(); const rs = (j.results || []).slice(0, 4); if (!rs.length) return '';
+      const j = await SC.search(new URLSearchParams({ q: String(q).replace(/["()*:^]/g, ' ').slice(0, 200), limit: '4', sort: 'rank' })); const rs = (j.results || []).slice(0, 4); if (!rs.length) return '';
       return '\n\nJudgments found in the firm\'s case-law database (these exist; read them before answering and cite them by court, case and date):\n' + rs.map((x, i) => `${i + 1}. ${x.kcl ? x.kcl + ' — ' : ''}${x.treat ? '[MARKED: ' + x.treat + '] ' : ''}${x.title} — ${x.court || x.folder || ''} — ${x.decision_date || x.year || ''} ${x.citation ? '— ' + x.citation : ''}\n   ${String(x.snip || '').replace(/<[^>]+>/g, '').slice(0, 500)}`).join('\n');
     } catch (e) { return ''; }
   };

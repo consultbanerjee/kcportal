@@ -200,7 +200,7 @@ async function syncAll() {
       if (AI.getS(f.id, 'ecourts_autosync', '1') === '1') {
         const cap = Math.min(200, L.int(AI.getS(f.id, 'ecourts_daily_cap', '40')) || 40);
         const rows = db.prepare(`SELECT m.*, e.fetched_at FROM matter_ecourt e JOIN matters m ON m.id=e.matter_id WHERE e.tenant_id=? AND m.status='open' AND e.fails<5
-          AND (e.fetched_at IS NULL OR e.fetched_at < datetime('now','-12 hours')) AND COALESCE(e.status,'') NOT LIKE '%dispos%' ORDER BY e.fetched_at LIMIT ?`).all(f.id, cap);
+          AND (e.fetched_at IS NULL OR e.fetched_at < datetime('now','-6 hours')) AND COALESCE(e.status,'') NOT LIKE '%dispos%' ORDER BY e.fetched_at LIMIT ?`).all(f.id, cap);
         for (const m of rows) { done.add(m.id); try { await syncMatter(f.id, m, budget); } catch (e) { if (e.status === 402 || e.status === 502) break; } await new Promise((r) => setTimeout(r, 400)); }
       }
       // anything saved earlier but not yet fully copied to Files (a failed download, a new order found by hand) is finished from the stored record

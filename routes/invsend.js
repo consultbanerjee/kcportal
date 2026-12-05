@@ -56,8 +56,13 @@ async function sendInvoice(t, invId, opts, userId, auto) {
       if (list.some((x) => !/^[^\s@<>",;]+@[^\s@<>",;]+\.[A-Za-z]{2,}$/.test(x))) throw new Error('Check the e-mail address. It does not look right.');
       if (!M.mailReady(t)) throw new Error('E-mail sending is not set up for your firm.');
       const note = L.str(opts.message, 1000);
+      const X = require('../exportdoc');
+      const its = db.prepare('SELECT description,qty,rate_paise FROM invoice_items WHERE invoice_id=? ORDER BY id').all(inv.id);
+      const pdfBuf = await X.build({ firm, title: 'Invoice ' + inv.inv_no, subtitle: 'Date: ' + inv.inv_date + (inv.due_date ? '   Due: ' + inv.due_date : '') + '   Bill to: ' + cl.name + (inv.subject ? '   Re: ' + inv.subject : ''), sections: [
+        { cols: [{ h: 'Description', w: 6 }, { h: 'Qty', w: 1 }, { h: 'Rate', w: 2 }, { h: 'Amount', w: 2 }], rows: its.map((i) => [i.description, String(i.qty), inrStr(i.rate_paise), inrStr(Math.round(i.qty * i.rate_paise))]) },
+        { heading: 'Total', kv: [['Invoice total', inrStr(inv.total_paise)], ['Received', inrStr(paid)], ['Balance due', inrStr(out)]] }] }, 'pdf');
       await M.sendMail(t, { to, subject: `Invoice ${inv.inv_no} from ${firm} — ${inrStr(inv.total_paise)}`,
-        text: `Dear ${who},\n\n${note ? note + '\n\n' : ''}Please find your invoice ${inv.inv_no} dated ${inv.inv_date}${inv.subject ? ' (' + inv.subject + ')' : ''}.\n\nAmount: ${inrStr(inv.total_paise)}${out !== inv.total_paise ? '\nBalance due: ' + inrStr(out) : ''}${inv.due_date ? '\nDue date: ' + inv.due_date : ''}\n\nView / download / print your invoice:\n${link}\n${pay ? '\nPay by Google Pay or any UPI app:\n' + pay + '\n' : ''}\nRegards,\n${firm}` });
+        text: `Dear ${who},\n\n${note ? note + '\n\n' : ''}Please find your invoice ${inv.inv_no} dated ${inv.inv_date}${inv.subject ? ' (' + inv.subject + ')' : ''}.\n\nAmount: ${inrStr(inv.total_paise)}${out !== inv.total_paise ? '\nBalance due: ' + inrStr(out) : ''}${inv.due_date ? '\nDue date: ' + inv.due_date : ''}\n\nThe invoice is attached to this e-mail as a PDF.\n${pay ? '\nPay by Google Pay or any UPI app:\n' + pay + '\n' : ''}\nRegards,\n${firm}`, attachments: [{ filename: 'Invoice-' + String(inv.inv_no).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf', content: pdfBuf }] });
       log(t, inv.id, 'email', 'sent', null, auto); res.sent.push('email');
     } catch (e) { log(t, inv.id, 'email', 'failed', e.message, auto); res.failed.push('email: ' + e.message); }
   }

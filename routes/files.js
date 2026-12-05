@@ -164,6 +164,65 @@ module.exports = (app) => {
   });
 
   // ---------- create / upload ----------
+  app.post('/api/books/ensure', L.requireLogin, (req, res) => {
+    const sc = scope(req, res, { write: 'edit' }); if (!sc) return;
+    if (sc.clientId) return res.status(400).json({ error: 'Firm library only.' });
+    const names = Array.isArray(req.body.names) ? req.body.names.slice(0, 300).map(tidy).filter(Boolean) : [];
+    const find = (parent, name) => db.prepare("SELECT id FROM fs_nodes WHERE tenant_id=? AND client_id IS NULL AND parent_id IS ? AND kind='folder' AND deleted_at IS NULL AND lower(name)=lower(?)").get(sc.t, parent, name);
+    let root = find(null, 'Books'); root = root ? root.id : mkFolder(sc.t, null, null, 'Books', req.user.id, {});
+    const out = {};
+    names.forEach((n) => { const ex = find(root, n); out[n] = ex ? ex.id : mkFolder(sc.t, null, root, n, req.user.id, {}); });
+    res.json({ root: root, folders: out });
+  });
+
+  app.post('/api/books/import', L.requireLogin, async (req, res) => {
+    try {
+      const sc = scope(req, res, { write: 'edit' }); if (!sc) return;
+      if (sc.clientId) return res.status(400).json({ error: 'Firm library only.' });
+      const D = '/data/books_dl/';
+      const items = JSON.parse(fs.readFileSync(D + 'results.json', 'utf8')).filter((x) => x.ok);
+      const find = (parent, name) => db.prepare("SELECT id FROM fs_nodes WHERE tenant_id=? AND client_id IS NULL AND parent_id IS ? AND kind='folder' AND deleted_at IS NULL AND lower(name)=lower(?)").get(sc.t, parent, name);
+      let root = find(null, 'Books'); root = root ? root.id : mkFolder(sc.t, null, null, 'Books', req.user.id, {});
+      let added = 0, skipped = 0; const per = {};
+      for (const it of items) {
+        const buf = fs.readFileSync(D + 'files/' + it.file);
+        const nm = tidy(it.name.replace(/_/g, ' ')).replace(BAD, '-').slice(0, 140);
+        for (const sub of it.subjects) {
+          const fn = tidy(sub); const f0 = find(root, fn);
+          const fid = f0 ? f0.id : mkFolder(sc.t, null, root, fn, req.user.id, {});
+          const dup = db.prepare("SELECT 1 FROM fs_nodes WHERE tenant_id=? AND client_id IS NULL AND parent_id=? AND deleted_at IS NULL AND lower(name)=lower(?)").get(sc.t, fid, nm);
+          if (dup) { skipped++; continue; }
+          await putFile(sc.t, { clientId: null, parent: fid, name: nm, mime: 'application/pdf', buffer: buf, visible: false, uid: req.user.id });
+          added++; per[sub] = (per[sub] || 0) + 1;
+        }
+      }
+      res.json({ added, skipped, subjects: Object.keys(per).length });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/books/import-statutes', L.requireLogin, async (req, res) => {
+    try {
+      const sc = scope(req, res, { write: 'edit' }); if (!sc) return;
+      if (sc.clientId) return res.status(400).json({ error: 'Firm library only.' });
+      const D = '/data/statutes/x/';
+      const find = (parent, name) => db.prepare("SELECT id FROM fs_nodes WHERE tenant_id=? AND client_id IS NULL AND parent_id IS ? AND kind='folder' AND deleted_at IS NULL AND lower(name)=lower(?)").get(sc.t, parent, name);
+      const root = find(null, 'Books'); if (!root) return res.status(400).json({ error: 'No Books folder' });
+      let added = 0, skipped = 0; const missing = [];
+      for (const f of fs.readdirSync(D).filter((x) => x.endsWith('.xlsx'))) {
+        const sub = f.replace(/ - Statutes Index\.xlsx$/, '');
+        const tgt = sub.startsWith('_') ? root : find(root.id, sub);
+        if (!tgt) { missing.push(sub); continue; }
+        const dup = db.prepare("SELECT 1 FROM fs_nodes WHERE tenant_id=? AND client_id IS NULL AND parent_id=? AND deleted_at IS NULL AND lower(name)=lower(?)").get(sc.t, tgt.id, f);
+        if (dup) { skipped++; continue; }
+        await putFile(sc.t, { clientId: null, parent: tgt.id, name: f, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: fs.readFileSync(D + f), visible: false, uid: req.user.id });
+        added++;
+      }
+      res.json({ added, skipped, missing });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/statutes/catalog', L.requireLogin, (req, res) => { try { res.json(JSON.parse(fs.readFileSync('/data/statutes/catalog.json', 'utf8'))); } catch (e) { res.status(500).json({ error: e.message }); } });
+
   app.post('/api/fs/folder', L.requireLogin, (req, res) => {
     const sc = scope(req, res, { write: 'edit' }); if (!sc) return;
     const name = tidy(req.body.name), parent = L.int(req.body.parent);
