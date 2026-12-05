@@ -4,7 +4,7 @@
 // The portal stores nothing here; if the engine is unreachable the tab says so and the old search is unaffected.
 const L = require('../lib');
 const SEED = require('./landmarks_seed.json');
-const BASE = () => String(process.env.KC_ENGINE_URL || 'http://kcengine:3200').replace(/\/+$/, '');
+const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://kcengine:3200').replace(/\/+$/, '');
 const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const STOP = new Set(['ltd', 'limited', 'union', 'india', 'state', 'of', 'and', 'the', 'others', 'ors', 'anr', 'co', 'v', 'vs', 'sc', 'in', 're', 'by']);
 const toks = (s) => norm(s).split(' ').filter((t) => t.length > 2 && !STOP.has(t));
@@ -21,7 +21,7 @@ async function engine(path, qs) {
   const u = BASE() + path + (qs ? '?' + new URLSearchParams(qs).toString() : '');
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
   try {
-    const r = await fetch(u, { signal: ac.signal, headers: { accept: 'application/json' } });
+    const r = await fetch(u, { signal: ac.signal, headers: { accept: 'application/json', 'x-api-key': process.env.KC_ENGINE_TOKEN || process.env.ENGINE_TOKEN || process.env.KC_API_KEY || '' } });
     if (!r.ok) { const e = new Error('The search engine answered ' + r.status + '.'); e.status = 502; throw e; }
     return await r.json();
   } catch (e) { if (e.status) throw e; const x = new Error('The judgment engine is not reachable right now. Please try again shortly.'); x.status = 503; throw x; }
