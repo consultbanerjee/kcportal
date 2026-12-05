@@ -8,7 +8,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 module.exports = (app) => {
   const T = (req) => req.user.tenant_id;
-  const client = (req) => db.prepare('SELECT id,name FROM clients WHERE id=? AND tenant_id=?').get(L.int(req.params.id || req.query.client_id || req.body.client_id), T(req));
+  const client = (req) => db.prepare('SELECT id,name FROM clients WHERE id=? AND tenant_id=?').get(L.int(req.params.id || req.query.client_id || (req.body || {}).client_id), T(req));
 
   app.get('/api/expenses', BILL, (req, res) => {
     const c = client(req); if (!c) return res.status(404).json({ error: 'Client not found.' });

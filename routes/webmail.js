@@ -194,6 +194,9 @@ function htmlDoc(p, base, imgs) {
 }
 
 module.exports = (app) => {
+  // The folder list (with counts) is the slowest call to the mail server; keep it for 20 s, and forget it on any change.
+  const FCACHE = new Map();
+  app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET') FCACHE.clear(); next(); });
   const T = (req) => req.user.tenant_id;
   const Ctl = () => require('./control');
   const allowed = (u) => u && ['admin', 'advocate', 'staff'].includes(u.role) && (u.role === 'admin' || Ctl().canUse(u, 'email') || Ctl().canUse(u, 'mailout'));
@@ -230,7 +233,9 @@ module.exports = (app) => {
 
   /* folders */
   app.get('/api/wm/folders', gate, W(async (req, res) => {
-    const tid = T(req), list = await withImap(tid, (cl) => folders(cl, true));
+    const tid = T(req), hit = FCACHE.get(tid), fresh = req.query.fresh === '1';
+    const list = !fresh && hit && Date.now() - hit.t < 20000 ? hit.list : await withImap(tid, (cl) => folders(cl, true));
+    if (!hit || hit.list !== list) FCACHE.set(tid, { t: Date.now(), list });
     const sched = db.prepare("SELECT COUNT(*) n FROM wm_outbox WHERE tenant_id=? AND status IN ('scheduled','failed')").get(tid).n + db.prepare("SELECT COUNT(*) n FROM mail_replies WHERE tenant_id=? AND status='scheduled'").get(tid).n;
     res.json({ folders: list, scheduled: sched });
   }));
@@ -323,6 +328,7 @@ module.exports = (app) => {
   }));
   app.get('/api/wm/html', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.query.folder, 300), uid = L.int(req.query.uid);
+    if (!folder || !uid) return res.status(400).json({ error: 'Choose a message first.' });
     const p = await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
     const imgs = req.query.img === '1';
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Frame-Options': 'SAMEORIGIN',
@@ -331,6 +337,7 @@ module.exports = (app) => {
   }));
   app.get('/api/wm/att', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.query.folder, 300), uid = L.int(req.query.uid);
+    if (!folder || !uid) return res.status(400).json({ error: 'Choose a message first.' });
     const p = await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
     const list = p.attachments || [], cid = L.str(req.query.cid, 300);
     const a = cid ? list.find((x) => x.cid === cid || (x.contentId || '').replace(/[<>]/g, '') === cid) : list[L.int(req.query.i, -1)];
@@ -342,6 +349,7 @@ module.exports = (app) => {
   }));
   app.get('/api/wm/raw', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.query.folder, 300), uid = L.int(req.query.uid);
+    if (!folder || !uid) return res.status(400).json({ error: 'Choose a message first.' });
     const p = await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
     const view = req.query.view === '1';
     res.set({ 'Content-Type': view ? 'text/plain; charset=utf-8' : 'message/rfc822', 'Content-Disposition': view ? 'inline' : `attachment; filename="${(p.subject || 'message').replace(/[^\w\- .]+/g, '_').slice(0, 80)}.eml"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" });
