@@ -10,6 +10,7 @@ const { db } = L;
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+require("./routes/ingest")(app);
 app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], frameAncestors: ["'none'"], formAction: ["'self'"] } },
@@ -23,6 +24,7 @@ app.use(require('./routes/activity').mw);
 app.use(require('./routes/team').gate);
 require('./routes/shield')(app);
 require('./routes/superadmin')(app);
+require('./routes/statupdates')(app);
 require('./routes/control')(app);
 require('./routes/journal')(app);
 require('./routes/wahub')(app);
