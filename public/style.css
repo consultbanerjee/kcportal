@@ -435,3 +435,16 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
 @media print{body.wm-printing .side,body.wm-printing .bottom,body.wm-printing .wm-top,body.wm-printing .wm-side,body.wm-printing .wm-list,body.wm-printing .wm-tb,body.wm-printing .wm-qr,body.wm-printing .wm-aib{display:none!important}
   body.wm-printing .wm,body.wm-printing .wm-body,body.wm-printing .wm-read,body.wm-printing .wm-msg{display:block!important;height:auto!important;overflow:visible!important}}
 body:has(.wm-cmp:not([hidden])) #kcvoice{display:none!important}
+
+/* AI tab (v6.9) */
+.lai-out h3{font-size:14px;margin:.8rem 0 .3rem}
+.lai-tag{font-size:11px;vertical-align:super;text-decoration:none}
+.lai-bad,.lai-red{color:#b91c1c}
+.lai-bad{text-decoration:underline wavy #b91c1c}
+.lai-ok{color:#15803d;font-size:12px}
+.lai-warn{border-left:3px solid #b91c1c}
+.lai-src{margin:.5rem 0}
+.lai-ovr{border-left:3px solid #b91c1c}
+.lai-para{font-size:12px;line-height:1.6;margin-top:.4rem;text-align:justify}
+.lai-tag{cursor:pointer;color:#1d4ed8}
+.lai-hl{outline:2px solid #f59e0b}

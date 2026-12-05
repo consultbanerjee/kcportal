@@ -159,12 +159,14 @@ function allNavItems() {
   if (pro && mod('letters')) n.push(['#/letters', 'Letters', LG]);
   if (pro && mod('register')) n.push(['#/register', 'In-Out Register', LG]);
   if (FEAT.drafting && pro && mod('draft')) n.push(['#/draft', 'AI Drafting', LG]);
+  if (pro && mod('legalai')) n.push(['#/ai', 'AI Assistant', 'AI']); // AI-TAB
   if (pro && mod('limitation')) n.push(['#/limitation', 'Limitation', LG]);
   if (pro) n.push(['#/pipeline', 'Pipeline', LG]);
   if (pro && mod('time')) n.push(['#/time', 'Time', LG]);
   if ((pro || r === 'telecaller') && mod('conflicts')) n.push(['#/conflicts', 'Conflict check', LG]);
   if (r !== 'accounts' && mod('messages')) n.push(['#/messages', 'Messages', LG]);
   if ((FEAT.email || FEAT.webmail) && pro && mod('mail')) n.push(['#/mail', 'Mail', 'CRM']);
+  if (FEAT.email && pro && mod('mail')) n.push(['#/mailai', 'AI mail replies', 'AI']); // AI-TAB
   if (FEAT.chat && mod('chats') && [...['admin', 'advocate', 'staff'], 'telecaller'].includes(r)) n.push(['#/chats', 'Chats', 'CRM']);
   if (mod('crm')) {
     if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/tickets', 'Tickets', 'CRM'], ['#/leads', 'Leads', 'CRM']);
@@ -179,13 +181,14 @@ function allNavItems() {
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
 }
-/* Left panel for office staff: Home, Clients, Accounts, Citations, Drafting, Folders, Email, CRM, Repository, Settings. Every other screen is a shortcut on the Home dashboard (homeBoxes). */
+/* Left panel for office staff: Home, Clients, Accounts, AI, Citations, Drafting, Folders, Email, CRM, Repository, Settings. AI holds every AI screen. Every other screen is a shortcut on the Home dashboard (homeBoxes). */
 function navItems() {
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
   const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']], one = (h, l) => { const x = has(h); if (x) out.push([h, l || x[1]]); }, grp = (g, list) => list.forEach(([h, l]) => { const x = has(h); if (x) out.push([h, l || x[1], g]); });
   one('#/clients', 'Clients'); one('#/accounts', 'Accounts');
-  grp('Citations', [['#/judgments', 'Judgments'], ['#/research', 'Research Desk']]);
-  grp('Drafting', [['#/draft', 'AI Drafting'], ['#/letters', 'Letters']]);
+  grp('AI', [['#/ai', 'AI Assistant'], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies']]);
+  grp('Citations', [['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements']]);
+  grp('Drafting', [['#/letters', 'Letters']]);
   one('#/files', 'Folders'); one('#/mail', 'Email');
   all.filter((x) => x[2] === 'CRM' && x[0] !== '#/mail').forEach((x) => out.push(x));
   all.filter((x) => x[2] === 'Repository' || x[2] === 'Settings').forEach((x) => out.push(x));
@@ -195,7 +198,7 @@ function navItems() {
 const HOME_BOXES = [
   ['Cases and court', ['#/matters', '#/ecourts', '#/causelist', '#/calendar', '#/tasks', '#/moves', '#/limitation', '#/forums']],
   ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
-  ['Research and judgments', ['#/research', '#/judgments', '#/land', '#/find', '#/conflicts']],
+  ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find', '#/conflicts']],
   ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
   ['Messages and mail', ['#/messages', '#/mail', '#/chats', '#/scheduled', '#/voicenotes']],
   ['Accounts and time', ['#/accounts', '#/time']],
