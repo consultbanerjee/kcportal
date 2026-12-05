@@ -66,7 +66,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
   </style><div class="card jp">
     <div class="row sp" style="align-items:flex-start;gap:.5rem"><div><b>${esc(d.title || 'Judgment')}</b>${d.kcl ? ` <span class="pill" style="background:#14213d;color:#fff;padding:.1rem .5rem;border-radius:999px;font-size:.8em">${esc(d.kcl)}</span>` : ''}${d.treat || redTr ? ' <span style="color:#b00020;font-weight:700">● Marked</span>' : ''}<div class="mute">${esc(meta)}</div>${redTr}</div>${opt.onClose ? '<button class="btn sm ghost" id="jx">Close</button>' : ''}</div>
     <div class="jtabs">
-      <a class="btn sm" href="${base}/docx">Download Word</a><a class="btn sm" href="${base}/pdf">Download PDF</a>
+      <a class="btn sm" href="${base}/pdf">Download PDF</a>
       <button class="btn sm" id="jaw" hidden>Marked Word</button><button class="btn sm" id="jap" hidden>Marked PDF</button>
       <button class="btn sm ghost" id="jb">Bookmark</button><button class="btn sm ghost" id="jc">Save to a case</button><button class="btn sm ghost" id="jcl">Save in client folder</button>
     </div>
@@ -76,7 +76,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
       <button type="button" class="btn ghost" id="ju">Undo</button><button type="button" class="btn ghost" id="jr">Redo</button><button type="button" class="btn ghost" id="jclr">Clear all</button></span>
       <span class="mute" id="jhint" style="font-size:12px">Choose a pen or highlighter, then select the words.</span>
     </div>
-    <div class="paper jtext" id="jt"></div>
+    ${jhead(d)}<div class="paper jtext" id="jt"></div>
     <p class="mute" style="margin:.3rem 0 0">${esc(r.credit || '')}</p>
     <div class="jnote"><div class="row sp"><b>Notes</b><label class="chk" style="display:flex;gap:.35rem;align-items:center;font-weight:400;margin:0"><input type="checkbox" id="jns"> Date and time stamp</label></div>
       <textarea id="jn" placeholder="Type your note on this judgment…"></textarea>
@@ -91,7 +91,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
     const cuts = new Set([0, body.length]); marks.forEach((m) => { cuts.add(Math.min(m.s, body.length)); cuts.add(Math.min(m.e, body.length)); });
     const pts = [...cuts].sort((a, b) => a - b); let out = '';
     for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1]; if (a === b) continue; const seg = esc(body.slice(a, b)), h = cover(marks, 'h', a), u = cover(marks, 'u', a);
+      const a = pts[i], b = pts[i + 1]; if (a === b) continue; const seg = ital(esc(body.slice(a, b))), h = cover(marks, 'h', a), u = cover(marks, 'u', a);
       out += h || u ? `<span style="${h ? 'background:' + h.c + ';color:#000;' : ''}${u ? 'text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;text-decoration-color:' + u.c + ';' : ''}">${seg}</span>` : seg;
     }
     tx.innerHTML = out;
@@ -179,7 +179,7 @@ async function caselawView(head, q0) {
   $('#cclr').onclick = () => { picked.clear(); $$('#cc input').forEach((c) => (c.checked = false)); cnt(); };
   $('#cf2').oninput = (e) => { const v = e.target.value.toLowerCase(); $$('#cc label').forEach((l) => (l.style.display = l.dataset.n.includes(v) ? 'flex' : 'none')); };
   $$('#cm2 a').forEach((a) => (a.onclick = () => { mode = a.dataset.m; $$('#cm2 a').forEach((x) => x.classList.toggle('on', x === a)); t.focus(); }));
-  const card = (x) => `<li style="align-items:flex-start"><span style="flex:1"><b>${x.treat ? '<span style="color:#b00020" title="Marked: overruled / per incuriam / wrongly decided">● </span>' : ''}${esc(x.title || 'Untitled')}</b>${x.kcl ? ` <span style="background:#14213d;color:#fff;padding:.05rem .45rem;border-radius:999px;font-size:.78em">${esc(x.kcl)}</span>` : ''}<div class="mute">${esc([x.folder, x.case_no, x.decision_date || x.year, x.judge].filter(Boolean).join(' · '))}</div>${x.snip ? `<div style="margin-top:.25rem">${x.snip}</div>` : ''}</span><button class="btn sm ghost" data-o="${esc(x.folder)}/${x.id}">Open</button></li>`;
+  const card = (x) => `<li style="align-items:flex-start"><span style="flex:1"><b>${x.treat ? '<span style="color:#b00020" title="Marked: overruled / per incuriam / wrongly decided">● </span>' : ''}${esc(x.title || 'Untitled')}</b>${x.kcl ? ` <span style="background:#14213d;color:#fff;padding:.05rem .45rem;border-radius:999px;font-size:.78em">${esc(x.kcl)}</span>` : ''}<div class="mute">${esc([String(x.folder || '').replace(/^kn/, ''), x.case_no, x.decision_date || x.year, x.judge].filter(Boolean).join(' · '))}</div>${x.snip ? `<div style="margin-top:.25rem">${x.snip}</div>` : ''}</span><button class="btn sm ghost" data-o="${esc(String(x.folder||"").replace(/^kn/,""))}/${x.id}">Open</button></li>`;
   const wire = () => $$('[data-o]').forEach((b) => (b.onclick = () => {
     const [f, i] = b.dataset.o.split('/'), pn = $('#jpanel'); $('#clg').classList.add('pv'); pn.hidden = false;
     $$('#cl li').forEach((li) => li.classList.toggle('cur', li.contains(b)));
@@ -191,7 +191,7 @@ async function caselawView(head, q0) {
     try {
       const pre = (MODES.find((m) => m[0] === mode) || [])[2] || '', qv = pre && !/^(title|judge|citation):/i.test(v) ? pre + (/\s/.test(v) ? '"' + v.replace(/"/g, '') + '"' : v) : v;
       const r = await GET('/api/research/caselaw/search?' + qs({ q: qv, courts: [...picked].join(','), year_from: $('#cy1').value, year_to: $('#cy2').value, sort: $('#cs').value, offset, limit: 20 }));
-      last = r; const items = r.results.map((x) => ({ ...x, folder: x.folder || (r.courts && r.courts.length === 1 ? r.courts[0] : x.folder) }));
+      last = r; const seen = new Set(); const items = r.results.map((x) => ({ ...x, folder: x.folder || (r.courts && r.courts.length === 1 ? r.courts[0] : x.folder) })).filter((x) => { const k = String(x.title || '').toLowerCase().replace(/\W+/g, '') + '|' + (x.decision_date || x.date || '') ; if (seen.has(k)) return false; seen.add(k); return true; });
       const list = items.map(card).join(''); offset += r.results.length;
       if (more) { $('#cl').insertAdjacentHTML('beforeend', list); } else $('#cr').innerHTML = `<div class="card"><h2>Judgments <span class="mute">${r.ms != null ? '· ' + r.ms + ' ms' : ''}${picked.size ? ' · ' + picked.size + ' court(s)' : ' · all courts'}</span></h2>${list ? `<ul class="list" id="cl">${list}</ul>` : '<p class="mute">No judgments matched. Try fewer words or another court.</p>'}<div id="cm"></div></div>`;
       $('#cm').innerHTML = r.more ? '<button class="btn sm ghost" id="cmore">Show more</button>' : ''; const mb = $('#cmore'); if (mb) mb.onclick = () => run(true); wire();
@@ -200,3 +200,18 @@ async function caselawView(head, q0) {
   $('#cf').onsubmit = (e) => { e.preventDefault(); run(false); };
   if (q0) run(false);
 }
+
+/* ===== Reader: italic foreign phrases, document header, close ===== */
+var ITAL_LIST = ['ab initio','ad hoc','ad idem','ad interim','amicus curiae','a fortiori','a priori','a posteriori','bona fide','bona fides','mala fide','mala fides','de facto','de jure','de novo','ex parte','ex post facto','ex debito justitiae','ex gratia','ex officio','inter alia','inter se','inter vivos','in limine','in personam','in rem','in toto','in camera','in situ','ipso facto','locus standi','locus poenitentiae','mens rea','actus reus','mutatis mutandis','nemo dat','obiter dicta','obiter dictum','per incuriam','per curiam','per se','prima facie','pro tanto','pro rata','pro forma','ratio decidendi','res judicata','res ipsa loquitur','sine qua non','sine die','sub judice','sub silentio','status quo','stare decisis','suo motu','sui generis','ultra vires','intra vires','vis-a-vis','vis-à-vis','viz.','vide','supra','infra','ibid','ibidem','id est','pari passu','habeas corpus','certiorari','mandamus','quo warranto','lis pendens','dominus litis','corpus delicti','de minimis','quid pro quo','functus officio','non obstante','ejusdem generis','noscitur a sociis','expressio unius','audi alteram partem','nemo judex in causa sua','cui bono','ad valorem','pendente lite','persona non grata','quantum meruit','nolle prosequi','volenti non fit injuria','force majeure','fait accompli','en bloc','en route','cause célèbre','de rigueur','raison d’être','bona vacantia','caveat emptor','res nullius','damnum sine injuria','injuria sine damno','dies non','lex loci','lex fori','ubi jus ibi remedium'];
+var ITAL_RE = new RegExp('(^|[^A-Za-z])(' + ITAL_LIST.sort(function (a, b) { return b.length - a.length; }).map(function (x) { return x.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'gi');
+function ital(h) { return String(h).replace(ITAL_RE, '$1<em>$2</em>'); }
+function jhead(d) {
+  var m = [d.case_no, d.decision_date, d.citation].filter(Boolean).join('  ·  ');
+  var b = d.bench || d.judge || '';
+  return '<div class="jhead"><div class="jh-top"><span class="jh-brand">KC LEGAL · Case Law</span></div><div class="jh-court">' + esc(d.court_name || d.court || '') + '</div><div class="jh-title">' + esc(d.title || '') + '</div><div class="jh-meta">' + esc(m) + '</div>' + (b ? '<div class="jh-bench">' + esc(b) + '</div>' : '') + '</div>';
+}
+document.addEventListener('click', function (e) {
+  var c = e.target.closest && e.target.closest('#jclose'); if (!c) return;
+  var jp = c.closest('.jp'); if (!jp) return;
+  if (location.hash.indexOf('#/judgment/') === 0) { location.hash = '#/landmarks'; } else { var h = jp.parentElement; if (h) h.innerHTML = ''; }
+});

@@ -25,12 +25,12 @@ route(/^\/landmarks$/, async () => {
 });
 route(/^\/judgment\/(\d+)$/, async ([id], prm) => {
   let r; try { r = await GET('/api/landmarks/' + id); } catch (e) { view(`<div class="card"><p>${esc(e.message)}</p><a class="btn ghost sm" href="#/landmarks">Back</a></div>`); return; }
-  const d = r.doc || {}; const body = d.text || d.body || ''; const hp = prm && +prm.get('p');
+  const d0 = r.doc || {}, d = Object.assign({}, d0.header || {}, d0); const body = d.text || d.body || ''; const hp = prm && +prm.get('p');
   // highlight paragraph hp (from the AI tab or search): from the line "hp." up to the line "hp+1."
   let html = esc(body);
   if (hp > 0) { const lines = body.split('\n'), st = lines.findIndex((l) => new RegExp('^\\s*' + hp + '\\s*\\.\\s').test(l)); if (st >= 0) { let en = lines.findIndex((l, i) => i > st && new RegExp('^\\s*' + (hp + 1) + '\\s*\\.\\s').test(l)); if (en < 0) en = Math.min(lines.length, st + 1);
     html = esc(lines.slice(0, st).join('\n')) + (st ? '\n' : '') + '<mark id="hpara">' + esc(lines.slice(st, en).join('\n')) + '</mark>\n' + esc(lines.slice(en).join('\n')); } }
-  view(`<div class="card"><a class="btn ghost sm" href="#/landmarks" id="jBack">‹ Back</a><h2>${esc(d.title || (d.header && d.header.title) || 'Judgment')}</h2>
+  view(`<div class="card"><a class="btn ghost sm" href="#/landmarks" id="jBack">‹ Back</a><h2>${esc(d.title || 'Judgment')}</h2><div class="row" style="gap:.5rem;margin:.4rem 0"><a class="btn ghost sm" href="/api/research/caselaw/doc/kn${esc(d.court || 'SC')}/${id}/pdf">Download PDF</a></div>
     <p class="mute">${esc([d.court || (d.header && d.header.court_name), d.case_no || (d.header && d.header.case_no), d.decision_date || (d.header && d.header.decision_date), d.bench || (d.header && d.header.judges)].filter(Boolean).join(' · '))}</p>
     ${d.status === 'overruled' ? '<p style="color:#9b1c1c"><b>Overruled</b>' + (d.status_ref ? ': ' + esc(typeof d.status_ref === 'string' ? d.status_ref : JSON.stringify(d.status_ref)) : '') + '</p>' : ''}
     <div style="white-space:pre-wrap;font-size:12px;line-height:1.6;margin-top:.8rem">${html}</div></div>`);

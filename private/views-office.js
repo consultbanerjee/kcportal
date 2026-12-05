@@ -144,8 +144,9 @@ view(`<div class="row sp"><div><h1 style="margin-bottom:.1rem">${esc(m.title)}</
 /* ===== tasks ===== */
 async function newTask(matterId) {
   ask('Assign task', [{ name: 'title', label: 'Task', required: true }, { name: 'details', label: 'Details', type: 'textarea' }, { name: 'assigned_to', label: 'Assign to', type: 'select', options: await teamOpts(), value: ME.id },
-    { name: 'due_date', label: 'Due date', type: 'date' }, { name: 'priority', label: 'Priority', type: 'select', options: [['normal', 'Normal'], ['high', 'High']] }], 'Assign',
-    async (v) => { await POST('/api/tasks', { ...v, matter_id: matterId || null }); go(); });
+    { name: 'due_date', label: 'Due date', type: 'date' }, { name: 'priority', label: 'Priority', type: 'select', options: [['normal', 'Normal'], ['high', 'High']] },
+    { name: 'remind_date', label: 'Remind me on', type: 'date' }, { name: 'remind_time', label: 'Reminder time (India)', type: 'time', value: '09:00' }, { name: 'remind_repeat', label: 'Repeat', type: 'select', options: [['', 'No repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']] }], 'Assign',
+    async (v) => { const r = await POST('/api/tasks', { ...v, matter_id: matterId || null }); if (v.remind_date) await PUT('/api/tasks/' + r.id + '/reminder', { date: v.remind_date, time: v.remind_time || '09:00', repeat: v.remind_repeat || '' }); go(); });
 }
 route(/^\/tasks$/, async (_, p) => {
   const vw = p.get('view') || 'mine';
@@ -153,9 +154,11 @@ route(/^\/tasks$/, async (_, p) => {
   view(`<div class="row sp"><h1>Tasks</h1><button class="btn" id="add">Assign task</button></div>
     <div class="tabs">${[['mine', 'Mine'], ['assigned', 'Assigned by me'], ['overdue', 'Overdue'], ['all', 'All']].map(([k, l]) => `<a href="#/tasks?view=${k}" class="${vw === k ? 'on' : ''}">${l}</a>`).join('')}</div>
     <div class="card">${rows.length ? `<ul class="list">${rows.map((t) => `<li><span><b>${esc(t.title)}</b> ${t.priority === 'high' ? pill('high', 'bad') : ''}<div class="mute">${esc(t.assignee || '')}${t.file_no ? ' · ' + esc(t.file_no) : ''} · due ${dt(t.due_date)}${t.assigner ? ' · by ' + esc(t.assigner) : ''}</div>${t.details ? `<div>${esc(t.details)}</div>` : ''}</span>
-      <select data-t="${t.id}" style="width:auto">${['todo', 'doing', 'review', 'done'].map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></li>`).join('')}</ul>` : '<p class="mute">Nothing here.</p>'}</div>`);
+      <button class="btn sm ghost" data-rm="${t.id}" style="margin-right:.4rem">${t.remind_at ? 'Reminder set' : 'Remind'}</button><select data-t="${t.id}" style="width:auto">${['todo', 'doing', 'review', 'done'].map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></li>`).join('')}</ul>` : '<p class="mute">Nothing here.</p>'}</div>`);
   $('#add').onclick = () => newTask();
+  if (p.get('new')) setTimeout(newTask, 300);
   $$('[data-t]').forEach((s) => (s.onchange = async () => { try { await PATCH('/api/tasks/' + s.dataset.t, { status: s.value }); toast('Updated.'); } catch (e) { toast(e.message, true); go(); } }));
+  $$('[data-rm]').forEach((b) => (b.onclick = () => ask('Set reminder', [{ name: 'date', label: 'Remind me on', type: 'date', required: true }, { name: 'time', label: 'Time (India)', type: 'time', value: '09:00' }, { name: 'repeat', label: 'Repeat', type: 'select', options: [['', 'No repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']] }], 'Save', async (v) => { await PUT('/api/tasks/' + b.dataset.rm + '/reminder', v); toast('Reminder set.'); go(); })));
 }, { office: true });
 
 /* ===== letters (eOffice outward) ===== */

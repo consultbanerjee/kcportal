@@ -23,7 +23,13 @@
     "views-forums",
     "views-find",
     "views-landmarks",
-    "views-legalai"
+    "views-legalai",
+    "views-wa",
+    "views-taskrem",
+    "views-hearboard",
+    "views-books",
+    "views-workspace",
+    "views-statutes"
   ],
   "sa": [
     "sa-core",

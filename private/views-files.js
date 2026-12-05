@@ -17,6 +17,7 @@ function explorer(host, o) {
   const S = { parent: null, path: [], items: [], sel: new Set(), last: null, clip: null, sort: ['name', 1], view: 'details', bin: false, search: '', can_edit: false, can_add: false, can_purge: false, tree: new Map(), open: new Set() };
   const api = (p, extra = '') => `${p}?${[q0, extra].filter(Boolean).join('&')}`;
   const body = (b) => ({ ...(o.client ? { client_id: o.client } : {}), ...b });
+  if (o.open) S.parent = parseInt(o.open, 10) || null;
   host.innerHTML = `<div class="fx"><div class="fx-bar noprint" id="fxbar"></div>
     <div class="fx-addr noprint"><button class="fxbtn" id="fxup" title="Up one level">↑</button><button class="fxbtn" id="fxref" title="Refresh">⟳</button><div class="fx-crumbs" id="fxcr"></div><input id="fxq" type="search" placeholder="Search files…" aria-label="Search files"></div>
     <div class="fx-body"><aside class="fx-nav" id="fxnav"></aside><section class="fx-main" id="fxmain" tabindex="0"></section></div><div class="fx-status" id="fxst"></div>
@@ -291,7 +292,7 @@ route(/^\/files(?:\/(\d+))?$/, async (cid) => {
     <p class="mute">${cur ? `All papers of <b>${title}</b> — Uploaded, Drafts, Judgements, Final and Shared. The same folder opens on the client's page under <b>Files</b>.` : `The firm's own library — templates, precedents and office records. Use <b>Open</b> above to browse any client's folders from here.`}</p><div id="fx"></div>`);
   $('#fxscope').onchange = (e) => { location.hash = '#/files' + (e.target.value ? '/' + e.target.value : ''); };
   if (cid && !cur) { toast('That client was not found, or you are not on a case for this client.', true); }
-  explorer($('#fx'), { client: cur ? cur.id : null, scopeName: cur ? cur.name : 'Firm files', cli: false });
+  explorer($('#fx'), { open: new URLSearchParams(location.hash.split('?')[1] || '').get('open'), client: cur ? cur.id : null, scopeName: cur ? cur.name : 'Firm files', cli: false });
 }, { office: true, roles: ['admin', 'advocate', 'staff', 'accounts'] });
 
 route(/^\/myfiles$/, async () => {
