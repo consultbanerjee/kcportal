@@ -1,5 +1,6 @@
 'use strict';
 // v6.6: scheduled sending (date and time) for e-mail and WhatsApp
+if (!process.env.DATA_DIR) process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'kct-')); // never touch real data
 const fs = require('fs'), os = require('os'), path = require('path');
 const app = require('../server'); const { db } = require('../db');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };

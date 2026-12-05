@@ -24,8 +24,10 @@ function client() { let cookie = ''; return async (method, url, body) => { const
   ok(db.prepare('SELECT status FROM invoices WHERE id=?').get(inv).status === 'sent', 'sending issues a draft');
   AI.setS(t, 'mail_smtp_host', 'smtp.x'); AI.setS(t, 'mail_smtp_user', 'info@kclegal.us'); AI.setSecret(t, 'mail_smtp_pass', 'pw');
   r = await admin('POST', `/api/invoices/${inv}/send`, { email: true, message: 'Thanks' }); ok(r.j.sent[0] === 'email', 'email sent');
-  const ml = mails[mails.length - 1]; const link = (ml.text.match(/https:\/\/portal\.kclegal\.us\/#\/inv\/([a-f0-9]+)/) || [])[1];
-  ok(ml.to === 'sita@example.com' && link && /10,000.00/.test(ml.subject) && /Thanks/.test(ml.text), 'mail has link, amount, note');
+  // since 01-Dec-2026 the invoice goes as a PDF attachment, never as a link
+  const ml = mails[mails.length - 1]; const att = (ml.attachments || [])[0];
+  ok(ml.to === 'sita@example.com' && att && /\.pdf$/.test(att.filename) && Buffer.from(att.content).subarray(0, 4).toString() === '%PDF' && !/#\/inv\//.test(ml.text) && /10,000.00/.test(ml.subject) && /Thanks/.test(ml.text), 'mail has PDF attached (no link), amount, note');
+  const link = db.prepare('SELECT share_token FROM invoices WHERE id=?').get(inv).share_token; // the public view still serves WhatsApp
   r = await anon('GET', '/api/public/invoice/' + link); ok(r.s === 200 && r.j.invoice.inv_no && r.j.invoice.items.length === 1 && !r.j.invoice.share_token && r.j.tpl.settings, 'public view works without login and hides internals');
   r = await anon('GET', '/api/public/invoice/deadbeef'); ok(r.s === 404, 'bad link 404');
   // whatsapp without API -> chat link

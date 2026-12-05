@@ -78,10 +78,10 @@ const signup = async (c, email, pw) => { const row = db.prepare("SELECT invite_t
   ok((await ad('GET', '/api/platform/journal')).s === 403, 'journal is owner only');
   r = await sa('POST', '/api/platform/journal/notes', { title: 'Test note', body: 'Decided X' }); ok(r.s === 200, 'note added');
   r = await sa('POST', '/api/platform/journal/cost', { name: 'Test host', kind: 'fixed', amount: 1200, cycle: 'yearly', notes: 'n' }); ok(r.s === 200, 'cost item added');
-  r = await sa('GET', '/api/platform/journal'); ok(r.j.notes.length === 1 && r.j.cost.some((c) => c.name === 'Test host' && c.per_month_paise === 10000), 'yearly cost shown per month');
+  r = await sa('GET', '/api/platform/journal'); const tn = r.j.notes.find((n) => n.title === 'Test note'); ok(tn && r.j.cost.some((c) => c.name === 'Test host' && c.per_month_paise === 10000), 'yearly cost shown per month'); // the journal also carries seeded progress notes
   for (const f of ['docx', 'pdf']) { const x = await sa('GET', '/api/platform/journal/download/' + f, null, true); const b = Buffer.from(await x.arrayBuffer()); ok(x.status === 200 && b.length > 3000 && (f === 'pdf' ? b.slice(0, 4).toString() === '%PDF' : b.slice(0, 2).toString() === 'PK'), 'journal ' + f); }
   ok((await sa('POST', '/api/platform/journal/cost', { name: '', amount: 1 })).s === 400, 'cost needs a name');
-  await sa('DELETE', '/api/platform/journal/notes/' + r.j.notes[0].id); r = await sa('GET', '/api/platform/journal'); ok(r.j.notes.length === 0, 'note deleted');
+  await sa('DELETE', '/api/platform/journal/notes/' + tn.id); r = await sa('GET', '/api/platform/journal'); ok(!r.j.notes.some((n) => n.id === tn.id), 'note deleted');
 
   // --- weather ---
   let wcalls = 0; C.setWeatherTransport(async (url) => { wcalls++; if (/geocoding/.test(url)) return { results: [{ name: 'Mumbai', latitude: 19.07, longitude: 72.87 }] };

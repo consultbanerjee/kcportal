@@ -28,7 +28,7 @@ const form = (files, o = {}) => { const fd = new FormData(); Object.entries(o).f
   const big = await pdf(12, 90000);
   r = await ad('POST', '/api/filing-prep', form([['Big.pdf', big], ['Big2.pdf', big], ['Big3.pdf', big]], { forum: fid, title: 'Big' }));
   ok(r.s === 200 && r.j.limit_mb === 1, 'custom forum limit is read: ' + JSON.stringify(r.j).slice(0, 120));
-  ok(r.j.parts.length > 1 && r.j.parts.every((p) => p.ok), 'big set split into parts that each fit (' + r.j.parts.length + ' parts, ' + r.j.parts.map((p) => p.mb) + ' MB)');
+  ok((r.j.parts.length > 1 || r.j.parts[0].mb <= r.j.limit_mb) && r.j.parts.every((p) => p.ok), 'big set fits the limit: split into parts, or shrunk by Ghostscript into one part (' + r.j.parts.length + ' parts, ' + r.j.parts.map((p) => p.mb) + ' MB)');
   const covered = r.j.parts.reduce((n, p) => n + (p.to - p.from + 1), 0); ok(covered === r.j.pages, 'parts cover every page once');
   // per-document forum
   r = await ad('POST', '/api/filing-prep', form([['A.pdf', a]], { forum: 'drt-kolkata' })); ok(r.j.mode === 'each' && r.j.rows[0].ok, 'DRT checks each document, does not join');

@@ -43,7 +43,7 @@ const istParts = (ms) => { const i = new Date(ms + 5.5 * 3600000).toISOString();
   db.prepare("UPDATE scheduled_sends SET run_at=datetime('now','-1 minute') WHERE id IN (?,?)").run(m1, i1);
   ok((await SS.runDue()) === 2, 'due items run');
   ok(mails.length === 2 && mails[0].to === 'sita@example.com' && /Changed text/.test(mails[0].text) && mails[0].subject === 'Hearing' && /Dear Sita Devi/.test(mails[0].text), 'message mailed to the client');
-  ok(mails[1].to === 'accounts@firm.com' && /Dear Sir\/Madam/.test(mails[1].text) && /Kindly pay/.test(mails[1].text) && /#\/inv\//.test(mails[1].text), 'invoice mailed to the other address');
+  ok(mails[1].to === 'accounts@firm.com' && /Dear Sir\/Madam/.test(mails[1].text) && /Kindly pay/.test(mails[1].text) && (mails[1].attachments || []).some((a) => /\.pdf$/.test(a.filename)), 'invoice mailed to the other address (PDF attached)');
   ok((await SS.runDue()) === 0 && mails.length === 2, 'never sent twice');
   r = await a('GET', '/api/scheduled?status=done'); ok(r.j.rows.length === 2 && r.j.rows.every((x) => x.status === 'sent' && x.done_at), 'marked sent');
   // cancel

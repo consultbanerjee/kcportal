@@ -595,7 +595,6 @@
  "SCREEN /ecourts",
  "SCREEN /engine",
  "SCREEN /fcfg/(\\d+)",
- "SCREEN /files",
  "SCREEN /files(?:/(\\d+))?",
  "SCREEN /find",
  "SCREEN /firms",

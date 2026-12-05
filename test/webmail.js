@@ -3,7 +3,9 @@
 // Run:  NODE_PATH=<dir with hoodiecrow-imap and smtp-server>/node_modules node test/webmail.js
 const fs = require('fs'), os = require('os'), path = require('path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'kcwm-')); process.env.PUBLIC_URL = 'https://portal.kclegal.us';
-const hoodiecrow = require('hoodiecrow-imap'), { SMTPServer } = require('smtp-server'), { simpleParser } = require('mailparser');
+let hoodiecrow, SMTPServer, simpleParser;
+try { hoodiecrow = require('hoodiecrow-imap'); ({ SMTPServer } = require('smtp-server')); ({ simpleParser } = require('mailparser')); }
+catch (e) { console.log('webmail: skipped (test IMAP/SMTP servers not installed: npm i --no-save hoodiecrow-imap smtp-server)'); process.exit(0); }
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL:', m); } };
 const CRLF = (s) => s.replace(/\r?\n/g, '\r\n');
 const plain = CRLF(`From: Ashok Mishra <amishra@himadri.com>\nTo: info@kclegal.us\nSubject: List of Documents for Lease Deed execution\nMessage-ID: <m1@himadri.com>\nDate: Wed, 02 Dec 2026 13:15:00 +0530\nContent-Type: text/plain; charset=utf-8\n\nDear Sir,\nLease rent agreement for falta will expire on 07/10/2029.\nRegards`);

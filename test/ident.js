@@ -1,4 +1,5 @@
 // Case identity as the court writes it (same for every firm)
+if (!process.env.DATA_DIR) process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'kct-')); // never touch real data
 const assert = require('assert'); const { identity, splitNo } = require('../routes/ecourts'); let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 const a = identity({ courtCaseData: { caseType: 'Complaint Case', caseNumber: '200700000442019', registrationNumber: '44/2019', registrationDate: '2019-02-11', filingDate: '2019-02-05', filingNumber: '330/2019' } });
 ok(a.case_no === 'Complaint Case No. 44 of 2019', 'case no'); ok(a.reg_no === 'Reg no. 44 of 2019', 'reg no'); ok(a.reg_date === '2019-02-11' && a.case_date === '2019-02-05', 'dates'); ok(a.filing_no === 'Filing No: 330/2019', 'filing');
