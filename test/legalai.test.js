@@ -8,8 +8,10 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
 // ---- stand-ins for the portal modules ----
 const mem = new DatabaseSync(':memory:');
 mem.exec(`CREATE TABLE tenants(id INTEGER PRIMARY KEY, name TEXT); INSERT INTO tenants VALUES(1,'Test Firm');
-  CREATE TABLE matters(id INTEGER PRIMARY KEY, tenant_id INT, file_no TEXT, title TEXT, forum TEXT, opposite_party TEXT, status TEXT);
-  INSERT INTO matters VALUES(5,1,'KC/1','A v. Bank','DRT-2 Kolkata','Bank','open');
+  CREATE TABLE matters(id INTEGER PRIMARY KEY, tenant_id INT, file_no TEXT, title TEXT, forum TEXT, opposite_party TEXT, status TEXT, client_id INT);
+  INSERT INTO matters VALUES(5,1,'KC/1','A v. Bank','DRT-2 Kolkata','Bank','open',9);
+  CREATE TABLE fs_nodes(id INTEGER PRIMARY KEY, tenant_id INT, client_id INT, parent_id INT, kind TEXT, name TEXT, size INT, deleted_at TEXT);
+  INSERT INTO fs_nodes VALUES(1,1,9,NULL,'folder','Uploaded',0,NULL),(2,1,9,1,'file','loan notice.txt',40,NULL),(3,1,9,1,'file','song.mp3',10,NULL),(4,1,8,NULL,'file','other client.txt',10,NULL);
   CREATE TABLE notings(id INTEGER PRIMARY KEY, tenant_id INT, matter_id INT, user_id INT, note TEXT);`);
 const db = { exec: (s) => mem.exec(s), prepare: (s) => { const p = mem.prepare(s); return { run: (...a) => { const r = p.run(...a); return { lastInsertRowid: Number(r.lastInsertRowid) }; }, get: (...a) => p.get(...a), all: (...a) => p.all(...a) }; } };
 const stub = (rel, exp) => { const f = require.resolve(path.join(__dirname, '..', rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports: exp }; };
@@ -39,6 +41,7 @@ const eng = http.createServer((req, res) => {
   process.env.KC_ENGINE_URL = 'http://127.0.0.1:' + eng.address().port; process.env.KC_ENGINE_TOKEN = 'secret-token-123456';
   const express = require('express'); const app = express(); app.use(express.json());
   app.locals.matterAtLeast = () => true;
+  app.locals.fsHelpers = { readBuffer: async (t, n) => Buffer.from('Notice under Section 13(2) dated 02.03.2024 for Rs 5 lakh. ' + n.name) };
   const LA = require('../routes/legalai'); LA(app);
   const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -86,7 +89,16 @@ const eng = http.createServer((req, res) => {
   const ex = await (await fetch(base + '/api/legalai/item/' + id + '/docx')).text(); ok(/NOT VERIFIED/.test(ex) && /Authorities/.test(ex), 'export marks unverified items');
   const bad = await fetch(base + '/api/legalai/item/' + id + '/exe'); ok(bad.status === 404, 'unknown export format refused');
 
-  // 5. switch off
+  // 5. the case's own papers from the client's folder
+  const cd = await (await fetch(base + '/api/legalai/case-docs?matter_id=5')).json();
+  ok(cd.length === 2 && cd.find((d) => d.name === 'loan notice.txt').ok && !cd.find((d) => d.name === 'song.mp3').ok && cd[0].path === 'Uploaded', 'case papers listed (only this client, unreadable marked)');
+  step2 = '## List of dates\n02.03.2024 — Section 13(2) notice — loan notice.txt'; calls = [];
+  r = await post('/api/legalai/run', { mode: 'dates', matter_id: '5', doc_ids: '2,4' });
+  const sent = JSON.stringify(calls[0] && calls[0].messages);
+  ok(r.s === 200 && /Section 13\(2\) dated 02.03.2024/.test(sent) && /loan notice.txt/.test(sent), 'ticked case paper read by the AI');
+  ok(!/other client/.test(sent), 'another client\'s file cannot be pulled in');
+
+  // 6. switch off
   settings.legalai_on = '0'; r = await post('/api/legalai/run', { mode: 'research', q: 'x' }); ok(r.s === 403, 'firm switch off blocks');
 
   srv.close(); eng.close();

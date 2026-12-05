@@ -129,6 +129,7 @@
  "GET /api/leads/:id",
  "GET /api/ledger/heads",
  "GET /api/ledger/payee/:id",
+ "GET /api/legalai/case-docs",
  "GET /api/legalai/history",
  "GET /api/legalai/item/:id",
  "GET /api/legalai/item/:id/:fmt",
