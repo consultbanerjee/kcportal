@@ -22,7 +22,8 @@
     "views-v6",
     "views-forums",
     "views-find",
-    "views-landmarks"
+    "views-landmarks",
+    "views-legalai"
   ],
   "sa": [
     "sa-core",
