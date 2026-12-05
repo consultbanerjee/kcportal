@@ -66,13 +66,24 @@ route(/^\/ai$/, async (_m, p) => {
       <label>${M.key === 'research' || M.key === 'ask' ? 'Your question or the legal point' : 'Instructions / facts'}</label>
       <textarea name="q" rows="${M.key === 'research' ? 2 : 4}" maxlength="6000" placeholder="${M.key === 'research' ? 'e.g. restoration of SARFAESI application dismissed for default, Section 17' : 'Write the facts and what you need.'}"></textarea>
       ${two ? '<label>Case of the petitioner / claimant</label><textarea name="case_a" rows="4" maxlength="20000"></textarea><label>Case of the respondent</label><textarea name="case_b" rows="4" maxlength="20000"></textarea>' : ''}
-      ${M.docs ? '<label>Case papers (PDF, Word, text or photos; up to 6)</label><input type="file" name="files" multiple accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp">' : ''}
+      ${M.key === 'research' ? '' : '<div id="laiDocs"></div>'}
+      ${M.docs ? '<label>Other papers to upload (PDF, Word, text or photos; up to 6)</label><input type="file" name="files" multiple accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp">' : ''}
       <div class="row" style="margin-top:.6rem"><button class="btn" id="laiGo">${M.ai === false ? 'Find' : 'Run'}</button>${M.ai && !st.ai ? '<span class="mute">AI is not switched on for your firm.</span>' : ''}</div>
     </form></div><div id="laiO"></div>`);
   wireOn();
   const q0 = p.get('q'); if (q0) $('#laiF').q.value = q0;
+  // ticking the case's own papers (from the client's folder) instead of uploading them again
+  const ms0 = $('#laiF').matter_id;
+  if (ms0) ms0.onchange = async () => {
+    const box = $('#laiDocs'); box.innerHTML = ''; if (!ms0.value) return;
+    box.innerHTML = '<p class="mute">Loading the case papers…</p>';
+    const docs = await GET('/api/legalai/case-docs?matter_id=' + ms0.value).catch(() => []);
+    box.innerHTML = docs.length ? `<label>Papers in this case's folder <span class="mute">(tick what the AI should read)</span></label>
+      <div style="max-height:220px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;padding:.3rem .6rem">${docs.map((d) => `<label class="row" style="gap:.5rem;margin:.15rem 0;font-weight:400"><input type="checkbox" class="laid" value="${d.id}" ${d.ok ? '' : 'disabled'}> <span>${esc(d.name)}${d.path ? ` <span class="mute">· ${esc(d.path)}</span>` : ''}${d.ok ? '' : ' <span class="mute">(cannot be read)</span>'}</span></label>`).join('')}</div>`
+      : '<p class="mute">No papers in this case\'s folder yet.</p>';
+  };
   $('#laiF').onsubmit = async (e) => {
-    e.preventDefault(); const fd = new FormData(e.target); fd.set('mode', M.key);
+    e.preventDefault(); const fd = new FormData(e.target); fd.set('mode', M.key); fd.set('doc_ids', $$('.laid:checked').map((x) => x.value).join(','));
     $('#laiGo').disabled = true; $('#laiO').innerHTML = `<p class="mute">${M.ai === false ? 'Searching the library…' : 'Working — reading, researching and checking. This can take a minute or two…'}</p>`;
     try { const r = await POST('/api/legalai/run', fd); LAI.last = r; $('#laiO').innerHTML = laiRender(r); laiWireOut(r); }
     catch (err) { $('#laiO').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
