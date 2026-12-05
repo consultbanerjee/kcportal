@@ -10,3 +10,20 @@ search.kclegal.us {
 	reverse_proxy search:3100
 	header Strict-Transport-Security "max-age=31536000"
 }
+
+# KC LEGAL website admin (kcadmin in /opt/kcadmin)
+admin.kclegal.us {
+	encode gzip
+	reverse_proxy kcadmin:3300
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+# KC LEGAL public website (new Astro site, static container kcsite)
+kclegal.us {
+	encode gzip
+	reverse_proxy kcsite:80
+	header Strict-Transport-Security "max-age=31536000"
+}
+www.kclegal.us {
+	redir https://kclegal.us{uri} permanent
+}

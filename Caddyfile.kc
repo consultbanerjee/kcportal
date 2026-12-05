@@ -1,0 +1,62 @@
+{$PORTAL_DOMAIN:portal.kclegal.us} {
+  encode gzip
+  header Strict-Transport-Security "max-age=31536000"
+  @home path /
+  handle @home {
+    root * /srv/mkt
+    rewrite * /index.html
+    file_server
+  }
+  redir /app /app/ 308
+  handle_path /app/* {
+    reverse_proxy portal:3000
+  }
+  handle {
+    reverse_proxy portal:3000
+  }
+}
+social.kclegal.us {
+  encode gzip
+  reverse_proxy social:8090
+  header Strict-Transport-Security "max-age=31536000"
+}
+
+repository.bharatiyamazdoorsangh.org {
+  encode gzip
+  request_body {
+    max_size 450MB
+  }
+  reverse_proxy bms-library:3100
+  header Strict-Transport-Security "max-age=31536000"
+}
+
+# KC Search (separate service)
+search.kclegal.us {
+	encode gzip
+	reverse_proxy kcsearch:3100
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+# BMS eOffice on .org
+eoffice.bharatiyamazdoorsangh.org {
+    encode gzip
+    reverse_proxy bmsoffice:3200
+    header Strict-Transport-Security "max-age=31536000"
+}
+
+# KC LEGAL public website (new Astro site, container kcsite)
+kclegal.us {
+	encode gzip
+	reverse_proxy kcsite:80
+	header Strict-Transport-Security "max-age=31536000"
+}
+www.kclegal.us {
+	redir https://kclegal.us{uri} permanent
+}
+
+# KC LEGAL website admin (container kcadmin)
+admin.kclegal.us {
+	encode gzip
+	reverse_proxy kcadmin:3300
+	header Strict-Transport-Security "max-age=31536000"
+}

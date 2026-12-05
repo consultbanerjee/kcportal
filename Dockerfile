@@ -20,6 +20,7 @@ COPY package*.json ./
 COPY *.js ./
 RUN rm -f build.js
 COPY routes ./routes
+COPY lib ./lib
 COPY assets ./assets
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000 COOKIE_SECURE=1
 VOLUME /data

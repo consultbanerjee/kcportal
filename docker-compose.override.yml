@@ -1,0 +1,17 @@
+services:
+  social:
+    image: python:3.12-slim
+    restart: unless-stopped
+    working_dir: /app
+    command: python3 app.py
+    environment:
+      - SOCIAL_DATA=/data
+      - PORT=8090
+    volumes:
+      - ./social/app.py:/app/app.py:ro
+      - ./social/data:/data
+    expose: ["8090"]
+  caddy:
+    volumes:
+      - ./Caddyfile.kc:/etc/caddy/Caddyfile:ro
+      - ./mkt:/srv/mkt:ro

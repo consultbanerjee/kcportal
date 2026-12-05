@@ -25,6 +25,9 @@ require('./routes/shield')(app);
 require('./routes/superadmin')(app);
 require('./routes/control')(app);
 require('./routes/journal')(app);
+require('./routes/wahub')(app);
+require('./routes/taskrem')(app);
+require('./routes/hearboard')(app);
 require('./routes/engineadmin')(app);
 require('./routes/practice')(app);
 require('./routes/efiling')(app);
@@ -190,5 +193,6 @@ if (require.main === module) {
   require('./routes/ecourts').startWorker();
   require('./routes/caseargs').startWorker();
   require('./routes/casehistory').startWorker();
+  require('./routes/wahub').startWorker();
 }
 module.exports = app;
