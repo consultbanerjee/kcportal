@@ -17,6 +17,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS legalai_log (id INTEGER PRIMARY KEY, tenant_
 
 const T = (req) => req.user.tenant_id;
 const firmOn = (t) => AI.getS(t, 'legalai_on', '1') !== '0';
+const AI_DEFAULT = 'Vakpati';
+const aiCustom = (t) => String(AI.getS(t, 'legalai_name', '') || '').trim().slice(0, 40);
+const aiName = (t) => aiCustom(t) || AI_DEFAULT;
 
 // ---------- modes ----------
 const MODES = {
@@ -159,14 +162,17 @@ async function paperBlocks(files) {
 const parseJson = (s) => { const m = String(s || '').match(/\{[\s\S]*\}/); try { return m ? JSON.parse(m[0]) : null; } catch (e) { return null; } };
 
 module.exports = (app) => {
-  const OFF = (req, res, next) => (firmOn(T(req)) ? next() : res.status(403).json({ error: 'The AI tab has been switched off by your firm.' }));
+  const OFF = (req, res, next) => (firmOn(T(req)) ? next() : res.status(403).json({ error: aiName(T(req)) + ' has been switched off by your firm.' }));
   const lim = rateLimit({ windowMs: 3600000, limit: 40, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => 'la' + req.user.id, message: { error: 'Many requests in the last hour. Please try again a little later.' } });
   const firmName = (t) => (db.prepare('SELECT name FROM tenants WHERE id=?').get(t) || {}).name || 'the firm';
   const matterOf = (req, id) => { const m = id ? db.prepare("SELECT * FROM matters WHERE id=? AND tenant_id=? AND status<>'deleted'").get(L.int(id), T(req)) : null; return m && app.locals.matterAtLeast(req, m, 'work') ? m : null; };
 
-  app.get('/api/legalai/status', L.office, (req, res) => res.json({ on: firmOn(T(req)), ai: AI.allowed(T(req)), modes: Object.entries(MODES).map(([k, v]) => ({ key: k, label: v.label, ai: v.ai, docs: v.docs })), arb: ARB }));
+  app.get('/api/legalai/status', L.office, (req, res) => res.json({ name: aiName(T(req)), name_custom: aiCustom(T(req)), tagline: 'Legal AI', on: firmOn(T(req)), ai: AI.allowed(T(req)), modes: Object.entries(MODES).map(([k, v]) => ({ key: k, label: v.label, ai: v.ai, docs: v.docs })), arb: ARB }));
   app.put('/api/legalai/settings', L.need('admin'), (req, res) => {
-    const on = !!(req.body || {}).on; AI.setS(T(req), 'legalai_on', on ? '1' : '0'); D.audit(T(req), req.user.id, 'legalai_switch', 'settings', 0, on ? 'on' : 'off', L.ip(req)); res.json({ ok: true, on });
+    const b = req.body || {};
+    if ('name' in b) { const nm = String(b.name || '').replace(/[<>"`]/g, '').trim().slice(0, 40); AI.setS(T(req), 'legalai_name', nm); D.audit(T(req), req.user.id, 'legalai_rename', 'settings', 0, nm || AI_DEFAULT, L.ip(req)); }
+    if ('on' in b) { const on = !!b.on; AI.setS(T(req), 'legalai_on', on ? '1' : '0'); D.audit(T(req), req.user.id, 'legalai_switch', 'settings', 0, on ? 'on' : 'off', L.ip(req)); }
+    res.json({ ok: true, on: firmOn(T(req)), name: aiName(T(req)) });
   });
 
   // the selected case's own papers, from the client's folder (same files the Files screen and Google Drive show)
@@ -256,7 +262,7 @@ module.exports = (app) => {
     const h = own(req); if (!h) return res.status(404).json({ error: 'Not found.' });
     const src = JSON.parse(h.sources || '[]'), flags = JSON.parse(h.flags || '[]');
     let body = h.output || ''; for (const f of flags) body = body.split(f.text).join(f.text + ' [NOT VERIFIED]');
-    const sections = [{ heading: MODES[h.mode] ? MODES[h.mode].label : 'AI', text: body.replace(/^## /gm, '') }];
+    const sections = [{ heading: aiName(T(req)) + ' — Legal AI · ' + (MODES[h.mode] ? MODES[h.mode].label : 'Answer'), text: body.replace(/^## /gm, '') }];
     if (src.length) sections.push({ heading: 'Authorities (from the firm\'s library)', text: src.map((s) => `[${s.tag}] ${s.title} — ${s.court}${s.date ? ', ' + s.date : ''}${s.citation ? ', ' + s.citation : ''}${s.status === 'overruled' ? ' — OVERRULED' : ''}\nPara ${s.para || '-'}: ${s.text}`).join('\n\n') });
     if (flags.length) sections.push({ heading: 'Not verified (check before use)', text: flags.map((f) => `${f.text} — ${f.why}`).join('\n') });
     const fmt = req.params.fmt; X.send(res, await X.build({ firm: firmName(T(req)), title: h.title, sections }, fmt), fmt, h.title.slice(0, 80));
