@@ -62,12 +62,12 @@ const apiKey = (tid) => secret(tid, 'ai_key') || secret(0, 'platform_key') || pr
 const model = (tid) => getS(tid, 'ai_model') || process.env.AI_MODEL || 'claude-sonnet-5-5';
 const configured = (tid) => !!transport || !!apiKey(tid);
 
-async function call(tid, feature, { system, messages, tools, tool_choice, max_tokens = 4000, model: useModel, timeoutMs = 170000 }) {
+async function call(tid, feature, { system, messages, tools, tool_choice, max_tokens = 4000, model: useModel, timeoutMs = 170000, onText }) {
   if (!allowed(tid)) throw Object.assign(new Error('AI (Claude) is switched off for this firm by the platform administrator.'), { status: 403 });
   const body = { model: useModel || model(tid), max_tokens, system, messages };
   if (tools) { body.tools = tools; if (tool_choice) body.tool_choice = tool_choice; }
   let res;
-  if (transport) res = await transport(body, { tid, feature });
+  if (transport) { res = await transport(body, { tid, feature }); if (onText) try { onText(textOf(res)); } catch (e) { /* ignore */ } }
   else {
     const key = apiKey(tid);
     if (!key) throw Object.assign(new Error('The AI service is not active yet. Please contact the portal provider.'), { status: 503 });
@@ -76,10 +76,31 @@ async function call(tid, feature, { system, messages, tools, tool_choice, max_to
     try {
       r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
         method: 'POST', signal: ctl.signal,
-        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(body),
+        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(onText ? { ...body, stream: true } : body),
       });
-    } catch (e) { throw Object.assign(new Error('Could not reach the AI service. Please try again.'), { status: 502 }); }
-    finally { clearTimeout(timer); }
+    } catch (e) { clearTimeout(timer); throw Object.assign(new Error('Could not reach the AI service. Please try again.'), { status: 502 }); }
+    if (onText && r.ok && r.body) {
+      // streamed answer: pass each piece of text on as it arrives, then return the same shape as a normal call
+      const out = { content: [{ type: 'text', text: '' }], usage: { input_tokens: 0, output_tokens: 0 }, stop_reason: null };
+      try {
+        const dec = new TextDecoder(); let buf = '';
+        for await (const chunk of r.body) {
+          buf += dec.decode(chunk, { stream: true }); let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!ln.startsWith('data:')) continue; let ev; try { ev = JSON.parse(ln.slice(5)); } catch (e) { continue; }
+            if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') { out.content[0].text += ev.delta.text; try { onText(ev.delta.text); } catch (e) { /* ignore */ } }
+            else if (ev.type === 'message_start' && ev.message && ev.message.usage) out.usage.input_tokens = ev.message.usage.input_tokens || 0;
+            else if (ev.type === 'message_delta') { if (ev.delta && ev.delta.stop_reason) out.stop_reason = ev.delta.stop_reason; if (ev.usage) out.usage.output_tokens = ev.usage.output_tokens || 0; }
+            else if (ev.type === 'error') throw Object.assign(new Error('The AI service could not complete this. Please try again.'), { status: 502 });
+          }
+        }
+      } catch (e) { clearTimeout(timer); throw e.status ? e : Object.assign(new Error('The AI answer was interrupted. Please try again.'), { status: 502 }); }
+      clearTimeout(timer);
+      try { db.prepare('INSERT INTO ai_usage(tenant_id,feature,in_tok,out_tok) VALUES (?,?,?,?)').run(tid, feature, out.usage.input_tokens, out.usage.output_tokens); } catch (e) {}
+      return out;
+    }
+    clearTimeout(timer);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       console.error('AI error', r.status, j && j.error && j.error.message);
