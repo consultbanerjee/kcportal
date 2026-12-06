@@ -186,17 +186,25 @@ function allNavItems() {
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
 }
-/* Left panel for office staff: Home, Clients, Accounts, AI, Citations, Drafting, Folders, Email, CRM, Repository, Settings. AI holds every AI screen. Every other screen is a shortcut on the Home dashboard (homeBoxes). */
+/* Left panel for office staff (v7): Home, Folders, eOffice, Case Diary, Vakpati, Accounts, Repository, WhatsApp, Email, Settings.
+   Each section holds its own screens; a section with a single screen shows as a plain link. Sections open one at a time. */
 function navItems() {
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
-  const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']], one = (h, l) => { const x = has(h); if (x) out.push([h, l || x[1]]); }, grp = (g, list) => list.forEach(([h, l]) => { const x = has(h); if (x) out.push([h, l || x[1], g]); });
-  one('#/clients', 'Clients'); one('#/accounts', 'Accounts');
-  grp(aiGrp(), [['#/ai', AINAME], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies']]);
-  grp('Citations', [['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements'], ['#/books', 'Books']]);
-  grp('Drafting', [['#/letters', 'Letters']]);
-  one('#/files', 'Folders'); one('#/mail', 'Email');
-  all.filter((x) => x[2] === 'CRM' && x[0] !== '#/mail').forEach((x) => out.push(x));
-  all.filter((x) => x[2] === 'Repository' || x[2] === 'Settings').forEach((x) => out.push(x));
+  const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']];
+  const sec = (g, list) => {
+    const xs = list.map(([h, l]) => { const x = has(h); return x ? [h, l || x[1]] : null; }).filter(Boolean);
+    if (!xs.length) return; if (xs.length === 1) { out.push([xs[0][0], g]); return; }
+    xs.forEach(([h, l]) => out.push([h, l, g]));
+  };
+  sec('Folders', [['#/files', 'Folders']]);
+  sec('eOffice', [['#/clients', 'Clients'], ['#/tasks', 'Tasks'], ['#/tasks?new=1', '+ Add Task'], ['#/calendar', 'Schedules'], ['#/appointments', 'Appointments'], ['#/letters', 'Letters'], ['#/register', 'In-Out Register'], ['#/messages', 'Client messages'], ['#/chats', 'Live chats'], ['#/followups', 'Follow-ups'], ['#/leads', 'Leads'], ['#/tickets', 'Tickets'], ['#/pipeline', 'Pipeline'], ['#/addressbook', 'Contacts'], ['#/consents', 'Consents'], ['#/voicenotes', 'Voice Notes'], ['#/time', 'Time'], ['#/find', 'Search everything']]);
+  sec('Case Diary', [['#/workspace', 'Case Diary'], ['#/matters', 'Cases'], ['#/hearings', 'Hearing board'], ['#/ecourts', 'Court search'], ['#/causelist', 'Cause list'], ['#/limitation', 'Limitation'], ['#/moves', 'File movement'], ['#/forums', 'Filing forums'], ['#/conflicts', 'Conflict check'], ['#/land', 'Land Records'], ['#/statutes', 'Statutes by subject']]);
+  sec(AINAME, [['#/ai', AINAME + ' — Legal AI'], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies'], ['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements'], ['#/books', 'Books']]);
+  sec('Accounts', [['#/accounts', 'Accounts']]);
+  all.filter((x) => x[2] === 'Repository').forEach((x) => out.push(x));
+  sec('WhatsApp', [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled Messages']]);
+  sec('Email', [['#/mail', 'Email']]);
+  all.filter((x) => x[2] === 'Settings').forEach((x) => out.push(x));
   return out;
 }
 /* The six boxes on the Home dashboard. Each lists shortcuts to screens this person may use; empty boxes are not shown. */
@@ -246,7 +254,7 @@ function layout() {
     <div style="flex:1;min-width:0"><div class="top"><b>${esc(FIRM)}</b>${isClient() || ME.role === 'superadmin' ? '' : '<button class="btn sm ghost" id="qf" type="button" title="Search everything (Ctrl+K)">Search</button>'}<span><a href="#/account">${esc(ME.name.split(' ')[0])}</a> · <a href="#/logout">Sign out</a></span></div>
     <main class="main" id="view"></main>${MODS.powered ? `<div class="mute noprint" style="text-align:center;padding:.6rem;font-size:10px">${esc(MODS.powered)}</div>` : ''}</div>
     <nav class="bottom">${items.slice(0, isClient() ? 6 : 14).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav></div>`;
-  $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
+  $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; if (o) $$('.side .tg').forEach((u) => { if (u !== t && !u.nextElementSibling.hidden) { u.nextElementSibling.hidden = true; u.setAttribute('aria-expanded', false); $('.car', u).textContent = '▸'; try { localStorage.setItem('kc-nav-' + u.dataset.g, '0'); } catch (e) {} } }); b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}
     if (!seen) { show('Notice: your access will end', `<p>None of your cases with ${esc(FIRM)} is open at present.</p><p><b>Your access to this portal will end on ${esc(ME.access_notice.date)}.</b> Please download any papers you need before that date.</p><p class="mute">If you have a new matter, please contact the office.</p>`); try { sessionStorage.setItem('kc-acc-notice', ME.access_notice.until); } catch (e) {} } }
   if (ME.role === 'admin') GET('/api/alerts/count').then((c) => { const a = $('.side a[href="#/alerts"]'); if (a && c.open && !$('.abadge', a)) a.insertAdjacentHTML('beforeend', ` <span class="abadge${c.high ? ' hi' : ''}">${c.open}</span>`); }).catch(() => {});
