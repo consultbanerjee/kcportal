@@ -21,7 +21,7 @@ stub('db.js', { db, audit: () => {} });
 const settings = {}; let calls = [];
 let step2 = '';
 stub('aicore.js', { allowed: () => true, getS: (t, k, d) => (settings[k] !== undefined ? settings[k] : d), setS: (t, k, v) => { settings[k] = v; }, textOf: (r) => r.text,
-  call: async (t, f, o) => { calls.push(o); return { text: calls.length % 2 === 1 && /JSON/.test(JSON.stringify(o.messages)) ? JSON.stringify({ digest: 'Loan account; SA dismissed for default on 01.02.2025.', issues: ['restoration'], queries: ['restoration securitisation application dismissed default'] }) : step2 }; } });
+  call: async (t, f, o) => { calls.push(o); const text = calls.length % 2 === 1 && /JSON/.test(JSON.stringify(o.messages)) ? JSON.stringify({ digest: 'Loan account; SA dismissed for default on 01.02.2025.', issues: ['restoration'], queries: ['restoration securitisation application dismissed default'] }) : step2; if (o.onText) o.onText(text); return { text }; } });
 stub('exportdoc.js', { build: async (spec, fmt) => Buffer.from(fmt + ':' + JSON.stringify(spec)), send: (res, buf) => res.end(buf) });
 
 // ---- fake engine ----
@@ -97,6 +97,29 @@ const eng = http.createServer((req, res) => {
   const sent = JSON.stringify(calls[0] && calls[0].messages);
   ok(r.s === 200 && /Section 13\(2\) dated 02.03.2024/.test(sent) && /loan notice.txt/.test(sent), 'ticked case paper read by the AI');
   ok(!/other client/.test(sent), 'another client\'s file cannot be pulled in');
+
+  // 5b. conversations: a follow-up carries the earlier turns; threads list, open and delete
+  const tid = r.j.thread; ok(tid === r.j.id, 'first turn starts its own thread');
+  calls = []; step2 = 'Follow-up answer.';
+  const r2 = await post('/api/legalai/run', { mode: 'ask', q: 'And what about limitation?', thread: String(tid) });
+  ok(r2.s === 200 && r2.j.thread === tid && r2.j.id !== tid, 'follow-up joins the same thread');
+  ok(/EARLIER IN THIS CONVERSATION/.test(JSON.stringify(calls)) && /Section 13\(2\) notice/.test(JSON.stringify(calls)), 'earlier turn given to the AI');
+  const ths = await (await fetch(base + '/api/legalai/threads')).json();
+  ok(ths.some((x) => x.thread === tid && x.turns === 2), 'thread listed with 2 turns');
+  const one = await (await fetch(base + '/api/legalai/thread/' + tid)).json();
+  ok(one.turns.length === 2 && one.turns[1].q === 'And what about limitation?', 'thread opens in order with the user\'s words');
+  const badT = await post('/api/legalai/run', { mode: 'ask', q: 'x', thread: '99999' }); ok(badT.s === 404, 'unknown thread refused');
+  const dl = await fetch(base + '/api/legalai/thread/' + tid, { method: 'DELETE' }); ok(dl.status === 200, 'thread deleted ' + dl.status + ' ' + (await dl.text()).slice(0, 200));
+  ok((await fetch(base + '/api/legalai/thread/' + tid)).status === 404, 'deleted thread gone');
+
+  // 5c. streamed answer (stream=1): status lines, text pieces and the final result
+  { calls = []; step2 = 'Streamed answer citing [S1].';
+    const fd = new FormData(); fd.append('mode', 'ask'); fd.append('q', 'Can a dismissed SA be restored?'); fd.append('stream', '1');
+    const sr = await fetch(base + '/api/legalai/run', { method: 'POST', body: fd }); const txt = await sr.text();
+    const evs = txt.split('\n\n').filter((x) => x.startsWith('data: ')).map((x) => JSON.parse(x.slice(6)));
+    ok(/event-stream/.test(sr.headers.get('content-type') || ''), 'stream content type');
+    ok(evs.some((e) => e.t === 'st') && evs.some((e) => e.t === 'd' && /Streamed answer/.test(e.x)), 'status and text pieces sent');
+    const dn = evs.find((e) => e.t === 'done'); ok(dn && dn.r.id && dn.r.output === step2 && Array.isArray(dn.r.sources), 'final result sent at the end'); }
 
   // 6. switch off
   settings.legalai_on = '0'; r = await post('/api/legalai/run', { mode: 'research', q: 'x' }); ok(r.s === 403, 'firm switch off blocks');
