@@ -44,11 +44,13 @@ route(/^\/ai$/, async (_m, p) => {
   const mode = p.get('mode') || LAI.mode, M = (st.modes || []).find((x) => x.key === mode) || (st.modes || [])[0] || { key: 'research' };
   LAI.mode = M.key;
   const other = [['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies']].filter(([h]) => allNavItems().some((x) => x[0] === h));
-  const head = `<div class="row sp"><h1>AI</h1>${can('admin') ? `<label class="chk mute"><input type="checkbox" id="laiOn" ${st.on ? 'checked' : ''}> On for this firm</label>` : ''}</div>
-    <div class="tabs">${(st.modes || []).map((x) => `<a href="#/ai?mode=${x.key}" class="${x.key === M.key ? 'on' : ''}">${esc(x.label)}</a>`).join('')}<a href="#/ai?mode=history" class="${mode === 'history' ? 'on' : ''}">My AI work</a></div>
-    ${other.length ? `<p class="mute" style="margin:.3rem 0">Also in AI: ${other.map(([h, l]) => `<a href="${h}">${l}</a>`).join(' · ')}</p>` : ''}`;
-  const wireOn = () => { const t = $('#laiOn'); if (t) t.onchange = async () => { await PUT('/api/legalai/settings', { on: t.checked }); toast(t.checked ? 'AI is on for the firm.' : 'AI is off for the firm.'); go(); }; };
-  if (!st.on) { view(head + '<div class="card"><p class="mute">The AI tab is switched off for this firm.</p></div>'); wireOn(); return; }
+  const nm = st.name || 'Vakpati'; if (st.name) AINAME = st.name;
+  const head = `<div class="row sp"><h1>${esc(nm)} <span class="mute" style="font-weight:400">— Legal AI</span></h1>${can('admin') ? `<span><button class="btn sm ghost" id="laiName">Rename</button> <label class="chk mute"><input type="checkbox" id="laiOn" ${st.on ? 'checked' : ''}> On for this firm</label></span>` : ''}</div>
+    <div class="tabs">${(st.modes || []).map((x) => `<a href="#/ai?mode=${x.key}" class="${x.key === M.key ? 'on' : ''}">${esc(x.label)}</a>`).join('')}<a href="#/ai?mode=history" class="${mode === 'history' ? 'on' : ''}">My ${esc(nm)} work</a></div>
+    ${other.length ? `<p class="mute" style="margin:.3rem 0">Also in ${esc(nm)}: ${other.map(([h, l]) => `<a href="${h}">${l}</a>`).join(' · ')}</p>` : ''}`;
+  const wireOn = () => { const t = $('#laiOn'); if (t) t.onchange = async () => { await PUT('/api/legalai/settings', { on: t.checked }); toast(nm + (t.checked ? ' is on for the firm.' : ' is off for the firm.')); go(); };
+    const rn = $('#laiName'); if (rn) rn.onclick = () => ask('Name of the AI', [{ name: 'name', label: 'Name shown in the left panel (leave empty for Vakpati)', value: st.name_custom || '' }], 'Save', async (v) => { const r = await PUT('/api/legalai/settings', { name: v.name || '' }); AINAME = r.name || 'Vakpati'; toast('Renamed to ' + AINAME + '.'); location.reload(); }); };
+  if (!st.on) { view(head + '<div class="card"><p class="mute">${esc(nm)} is switched off for this firm.</p></div>'); wireOn(); return; }
   if (mode === 'history') {
     const h = await GET('/api/legalai/history');
     view(`${head}<div class="card">${h.length ? `<ul class="list">${h.map((x) => `<li><span><b>${esc(x.title)}</b><div class="mute">${dtm(x.created_at)}</div></span><button class="btn sm ghost" data-h="${x.id}">Open</button></li>`).join('')}</ul>` : '<p class="mute">Nothing yet.</p>'}</div><div id="laiO"></div>`);
