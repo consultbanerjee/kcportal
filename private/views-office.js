@@ -42,14 +42,24 @@ route(/^\/$/, async () => {
   }
   const mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k), pro = ['admin', 'advocate', 'staff'].includes(ME.role);
   const stat = (href, n, label, alert) => `<a class="stat ${alert ? 'alert' : ''}" href="${href}"><b>${n}</b><span>${label}</span></a>`;
-  view(`${heroHtml(ME.name)}<div id="qod" class="qod"></div>
-    <form id="hsf" class="card noprint" style="display:flex;gap:.5rem;align-items:center;padding:.6rem .8rem"><input name="q" id="hsq" placeholder="Search cases, clients, phone, invoice no., notes, letters, files, judgments…" aria-label="Search" style="flex:1;min-width:0"><button class="btn">Search</button></form>
-    ${mod('research') ? researchBox() : ''}
-    <div class="hboxes">${homeBoxes({ '#/matters': { n: d.open_matters }, '#/tasks': { n: d.my_tasks, alert: d.overdue_tasks }, '#/leads': { n: d.new_leads }, '#/appointments': { n: d.appointments_today }, '#/messages': { n: d.unread_messages }, '#/letters': { n: d.drafts_to_approve } })}</div>
-    ${pro ? `<div class="card"><div class="row sp"><h2>Court dates — next 7 days</h2>${can('admin', 'advocate', 'staff', 'telecaller') ? '<button class="btn sm gold" id="qc">+ Add client</button>' : ''}</div>${d.dates.length ? `<ul class="list">${d.dates.map((x) => `<li><span><a href="#/matter/${x.matter_id}">${esc(x.title)}</a><div class="mute">${esc(x.file_no)} · ${esc(x.forum || '')}</div></span><b>${dt(x.date)}</b></li>`).join('')}</ul>` : '<p class="mute">Nothing listed for the coming week.</p>'}</div>` : ''}`);
+  const has = (h) => allNavItems().some((x) => x[0] === h);
+  const tile = (h, n, label, alert) => has(h) ? `<a class="hstat${alert ? ' alert' : ''}" href="${h}"><b>${n || 0}</b><span>${label}</span></a>` : '';
+  const qa = [
+    can('admin', 'advocate', 'staff', 'telecaller') && has('#/clients') ? '<button class="qa" id="qc" type="button">+ Add client</button>' : '',
+    has('#/tasks') ? '<a class="qa" href="#/tasks?new=1">+ Add task</a>' : '',
+    has('#/workspace') ? '<a class="qa" href="#/workspace">Case Diary</a>' : '',
+    has('#/letters') ? '<a class="qa" href="#/letters">New letter</a>' : '',
+    has('#/ai') ? `<a class="qa" href="#/ai">${esc(AINAME)}</a>` : '',
+    has('#/files') ? '<a class="qa" href="#/files">Folders</a>' : '',
+  ].filter(Boolean).join('');
+  const datesCard = `${pro ? `<div class="card"><div class="row sp"><h2>Court dates — next 7 days</h2><a class="btn sm ghost" href="#/hearings">Hearing board</a></div>${d.dates.length ? `<ul class="list">${d.dates.map((x) => `<li><span><a href="#/matter/${x.matter_id}">${esc(x.title)}</a><div class="mute">${esc(x.file_no)} · ${esc(x.forum || '')}</div></span><b>${dt(x.date)}</b></li>`).join('')}</ul>` : '<p class="mute">Nothing listed for the coming week.</p>'}</div>` : ''}`;
+  view(`${heroHtml(ME.name)}
+    <form id="hsf" class="hsearch noprint"><input name="q" id="hsq" placeholder="Search cases, clients, phone, invoice no., notes, letters, files, judgments…" aria-label="Search"><button class="btn">Search</button>${has('#/research') ? `<button class="btn ghost" type="button" id="hask">Ask ${esc(AINAME)}</button>` : ''}</form>
+    <div class="hstats">${tile('#/matters', d.open_matters, 'Open cases')}${tile('#/tasks', d.my_tasks, d.overdue_tasks ? d.overdue_tasks + ' overdue' : 'My tasks', d.overdue_tasks)}${tile('#/appointments', d.appointments_today, 'Appointments today')}${tile('#/messages', d.unread_messages, 'New messages')}${tile('#/letters', d.drafts_to_approve, 'Drafts to approve')}${tile('#/leads', d.new_leads, 'New leads')}</div>
+    <div class="hcols">${datesCard}${qa ? `<div class="card"><h2>Quick actions</h2><div class="qas">${qa}</div></div>` : ''}</div>`);
   const qc = $('#qc'); if (qc) qc.onclick = () => addClient();
-  researchBoxWire();
-  { const hf = $('#hsf'); if (hf) hf.onsubmit = (e) => { e.preventDefault(); const v = $('#hsq').value.trim(); location.hash = '#/find' + (v ? '?q=' + encodeURIComponent(v) : ''); }; } heroStart(); quoteStart();
+  { const hf = $('#hsf'); if (hf) hf.onsubmit = (e) => { e.preventDefault(); const v = $('#hsq').value.trim(); location.hash = '#/find' + (v ? '?q=' + encodeURIComponent(v) : ''); };
+    const ha = $('#hask'); if (ha) ha.onclick = () => { const v = $('#hsq').value.trim(); location.hash = '#/research?mode=ask' + (v ? '&q=' + encodeURIComponent(v) : ''); }; } heroStart();
   homeExtras();
 }, {});
 
