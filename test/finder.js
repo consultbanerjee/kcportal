@@ -84,6 +84,19 @@ const grp = (r, k) => (r.j.groups || []).find((g) => g.key === k);
   r = await find(t2, 'NCLAT'); ok(!grp(r, 'forums'), 'filing forums switched off: not searched');
   ok(!(await find(t2, 'x y')).j.types.some(([k]) => k === 'repository'), 'types list leaves out switched-off sources');
 
+  // ---- v7.0 statutes and sections (server index file, firm-scoped)
+  {
+    const t1 = db.prepare("SELECT tenant_id FROM users WHERE email='kclegal.in@gmail.com'").get().tenant_id;
+    const rootId = db.prepare("INSERT INTO fs_nodes(tenant_id,parent_id,kind,name) VALUES (?,?,?,?)").run(t1, null, 'folder', 'Central Statutes').lastInsertRowid;
+    const fileId = db.prepare("INSERT INTO fs_nodes(tenant_id,parent_id,kind,name) VALUES (?,?,?,?)").run(t1, rootId, 'file', 'The Minimum Wages Act, 1948.pdf').lastInsertRowid;
+    const dir = path.join(process.env.DATA_DIR, 'indexes'); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'central_statutes.json'), JSON.stringify({ root: rootId, files: [{ f: 'M14 - Minimum Wages Act', id: fileId, n: 'The Minimum Wages Act, 1948', t: fileId + 1, s: [['1', 'Short title and extent'], ['12', 'Payment of minimum rates of wages']] }] }));
+    r = await find(ad, 'minimum wages'); ok(grp(r, 'statutes') && grp(r, 'statutes').items.some((x) => x.title === 'The Minimum Wages Act, 1948' && x.ext === '/api/fs/' + fileId + '/download?inline=1'), 'statute found by its name, opens the PDF');
+    r = await find(ad, 'payment rates'); ok(grp(r, 'statutes') && grp(r, 'statutes').items.some((x) => /^Section 12\./.test(x.title)), 'section heading found');
+    r = await find(t2, 'minimum wages'); ok(!grp(r, 'statutes'), 'another firm does not see our statute index');
+    ok((await find(ad, 'x y')).j.types.some(([k]) => k === 'statutes'), 'statutes listed as a search type');
+  }
+
   // ---- saved searches
   r = await ad('POST', '/api/find/saved', { q: 'sukhobrishti', types: 'matters,clients' }); ok(r.s === 200 && r.j.id, 'save a search'); const sid = r.j.id;
   ok((await ad('POST', '/api/find/saved', { q: 'Sukhobrishti', types: 'matters,clients' })).j.dup === true, 'same search is not saved twice');
