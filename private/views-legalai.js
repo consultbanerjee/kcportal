@@ -172,16 +172,38 @@ async function laiSend(e) {
     <div class="lai-msg lai-bot" id="laiPend"><div class="lai-av lai-spin">${esc((AINAME || 'V')[0])}</div><div class="lai-body"><p class="mute lai-think">${LAI.mode === 'research' ? 'Searching the library' : 'Reading, researching the library and checking'}<span>.</span><span>.</span><span>.</span></p></div></div>`);
   const wel = $('.lai-welcome'); if (wel) wel.remove();
   $('#laiQ').value = ''; $('#laiGo').disabled = true; const s = $('#laiScroll'); s.scrollTop = s.scrollHeight;
-  try {
-    const r = await POST('/api/legalai/run', fd);
+  fd.set('stream', '1');
+  const think = (x) => { const e = $('#laiPend .lai-think'); if (e) e.firstChild.textContent = x; };
+  let txt = '', painted = 0, timer = null;
+  const paint = () => { timer = null; const pd = $('#laiPend .lai-body'); if (!pd) return; let live = pd.querySelector('.lai-ans'); if (!live) { live = document.createElement('div'); live.className = 'lai-ans lai-live'; pd.appendChild(live); }
+    live.innerHTML = laiMd({ output: txt, sources: [], flags: [] }, 'live') + '<span class="lai-caret"></span>'; painted = txt.length;
+    const sc = $('#laiScroll'); if (sc.scrollHeight - sc.scrollTop - sc.clientHeight < 160) sc.scrollTop = sc.scrollHeight; };
+  const fail = (msg) => { LAI.busy = false; const pd = $('#laiPend'); if (pd) pd.querySelector('.lai-body').innerHTML = `<p class="err">${esc(msg)}</p>`; const g = $('#laiGo'); if (g) g.disabled = false; if (!$('#laiQ').value) $('#laiQ').value = q; };
+  const finish = (r) => {
     const first = !LAI.thread; LAI.thread = r.thread; LAI.turns.push(r); LAI.files = []; LAI.docIds = []; LAI.caseA = ''; LAI.caseB = '';
     if (first) history.replaceState(null, '', '#/ai?c=' + r.thread);
-    LAI.busy = false; laiPaint(); laiSide();
-    const last = $$('.lai-user'); if (last.length) last[last.length - 1].scrollIntoView({ block: 'start', behavior: 'smooth' });
-  } catch (err) {
-    LAI.busy = false; const pd = $('#laiPend'); if (pd) pd.querySelector('.lai-body').innerHTML = `<p class="err">${esc(err.message)}</p>`;
-    $('#laiGo').disabled = false; $('#laiQ').value = q;
-  }
+    LAI.busy = false; const sc = $('#laiScroll'), keep = sc.scrollTop; laiPaint(false); sc.scrollTop = keep; laiSide();
+    const ttl = $('.lai-ttl'); if (ttl && !ttl.textContent) ttl.textContent = String(LAI.turns[0].q || '').slice(0, 80);
+  };
+  let resp;
+  try { resp = await fetch('/api/legalai/run', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'kcportal' } }); }
+  catch (e) { fail('No connection. Please check your internet and try again.'); return; }
+  if (!/event-stream/.test(resp.headers.get('content-type') || '')) { const j = await resp.json().catch(() => ({})); if (resp.status === 401) { location.hash = '#/login'; return; } fail(j.error || 'Something went wrong.'); return; }
+  const rd = resp.body.getReader(), dec = new TextDecoder(); let buf = '', done = false;
+  try {
+    while (!done) {
+      const c = await rd.read(); if (c.done) break; buf += dec.decode(c.value, { stream: true });
+      let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+        const ev = buf.slice(0, i); buf = buf.slice(i + 2); if (!ev.startsWith('data: ')) continue;
+        let o; try { o = JSON.parse(ev.slice(6)); } catch (e) { continue; }
+        if (o.t === 'st') think(o.x);
+        else if (o.t === 'd') { txt += o.x; if (!timer) timer = setTimeout(paint, painted ? 60 : 0); const th = $('#laiPend .lai-think'); if (th) th.remove(); const av = $('#laiPend .lai-av'); if (av) av.classList.remove('lai-spin'); }
+        else if (o.t === 'done') { done = true; if (timer) clearTimeout(timer); finish(o.r); }
+        else if (o.t === 'err') { done = true; if (timer) clearTimeout(timer); fail(o.error); }
+      }
+    }
+    if (!done) fail('The answer was interrupted. Please try again.');
+  } catch (e) { fail('The answer was interrupted. Please try again.'); }
 }
 route(/^\/ai$/, async (_m, p) => {
   const st = await GET('/api/legalai/status').catch(() => ({ on: false, modes: [] }));
