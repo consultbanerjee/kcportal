@@ -14,6 +14,9 @@ const L = require('../lib'); const D = require('../db'); const db = D.db; const 
 db.exec(`CREATE TABLE IF NOT EXISTS legalai_log (id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, user_id INTEGER NOT NULL, mode TEXT NOT NULL,
   title TEXT, input TEXT, output TEXT, sources TEXT, flags TEXT, matter_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
   CREATE INDEX IF NOT EXISTS ix_legalai_user ON legalai_log(tenant_id, user_id, id);`);
+// Conversations (v7.1): each run belongs to a thread (the id of its first turn); q keeps the user's own words for the chat view.
+for (const c of ['thread_id INTEGER', 'q TEXT']) { try { db.exec('ALTER TABLE legalai_log ADD COLUMN ' + c); } catch (e) { /* already there */ } }
+try { db.exec('CREATE INDEX IF NOT EXISTS ix_legalai_thread ON legalai_log(tenant_id, user_id, thread_id, id)'); } catch (e) { /* ignore */ }
 
 const T = (req) => req.user.tenant_id;
 const firmOn = (t) => AI.getS(t, 'legalai_on', '1') !== '0';
@@ -85,21 +88,23 @@ function scorePara(text, ts, phrases) {
   return s;
 }
 // Program-only research: queries -> engine hits -> best paragraphs. Returns numbered sources.
+const CACHE = { s: new Map(), d: new Map() };   // short-lived caches: the same search or judgment is not fetched twice in 10 minutes
+const cached = async (m, key, max, fn) => { const h = m.get(key); if (h && h.t > Date.now() - 600000) return h.v; const v = await fn(); m.set(key, { v, t: Date.now() }); if (m.size > max) m.delete(m.keys().next().value); return v; };
 async function research(queries, opt = {}) {
   const maxDocs = opt.maxDocs || 10, perDoc = opt.perDoc || 2, maxSrc = opt.maxSrc || 16;
   const order = [], seen = new Set(); let engineOk = true;
-  for (const q of queries.slice(0, 5)) {
-    try {
-      const r = await engine('/v1/search?limit=8&q=' + encodeURIComponent(q.slice(0, 280)));
-      for (const h of r.results || []) if (!seen.has(h.id)) { seen.add(h.id); order.push(h); }
-    } catch (e) { engineOk = false; }
-  }
+  // all searches at once (they used to run one after another)
+  const qs = [...new Set(queries.map((q) => String(q || '').slice(0, 280).trim()).filter(Boolean))].slice(0, 5);
+  const res = await Promise.all(qs.map((q) => cached(CACHE.s, q.toLowerCase(), 300, () => engine('/v1/search?limit=8&q=' + encodeURIComponent(q))).catch(() => { engineOk = false; return {}; })));
+  for (const r of res) for (const h of r.results || []) if (!seen.has(h.id)) { seen.add(h.id); order.push(h); }
   // Supreme Court first (binding), then the engine's own order
   order.sort((a, b) => (b.court === 'SC') - (a.court === 'SC'));
-  const ts = terms(queries.join(' ')), phrases = queries.map((q) => q.toLowerCase().trim());
+  const ts = terms(queries.join(' ')), phrases = queries.map((q) => String(q || '').toLowerCase().trim());
+  // all judgments at once, then pick paragraphs in the same order as before
+  const docs = await Promise.all(order.slice(0, maxDocs).map((h) => cached(CACHE.d, h.id, 120, () => engine('/v1/doc/' + h.id)).catch(() => null)));
   const sources = [];
-  for (const h of order.slice(0, maxDocs)) {
-    let d; try { d = await engine('/v1/doc/' + h.id); } catch (e) { continue; }
+  for (const d of docs) {
+    if (!d) continue;
     const paras = paragraphs(d.body).map((p) => ({ ...p, s: scorePara(p.text, ts, phrases) })).filter((p) => p.s >= 2).sort((a, b) => b.s - a.s).slice(0, perDoc);
     for (const p of paras) {
       sources.push({ id: d.id, court: d.header.court, court_name: d.header.court_name, title: d.header.title || d.header.parties, case_no: d.header.case_no,
@@ -189,12 +194,20 @@ module.exports = (app) => {
     const q = L.str(b.q, 6000).trim(), side = L.str(b.side, 60).trim(), arb = ARB[b.arb] ? b.arb : 'claim';
     const caseA = L.str(b.case_a, 20000).trim(), caseB = L.str(b.case_b, 20000).trim(), forum = L.str(b.forum, 200).trim();
     const m = matterOf(req, b.matter_id);
+    const th = L.int(b.thread) || 0;
+    const prev = th ? db.prepare('SELECT mode,q,output FROM legalai_log WHERE tenant_id=? AND user_id=? AND (thread_id=? OR id=?) ORDER BY id DESC LIMIT 6').all(t, req.user.id, th, th).reverse() : [];
+    if (th && !prev.length) return res.status(404).json({ error: 'This conversation was not found.' });
+    const history = prev.map((x, i) => `[Turn ${i + 1}] ${MODES[x.mode] ? MODES[x.mode].label : x.mode}\nUSER: ${String(x.q || '').slice(0, 2000)}\nANSWER: ${String(x.output || '').slice(0, 3500)}`).join('\n\n');
     if (!q && !(req.files || []).length && !caseA && !m && !b.doc_ids) return res.status(400).json({ error: 'Write the question or facts, or attach the case papers.' });
     if (M.ai && !AI.allowed(t)) return res.status(403).json({ error: 'AI is not switched on for your firm. Please contact the portal provider.' });
+    // stream=1: the answer is sent piece by piece as it is written (Server-Sent Events), like a chat
+    const live = b.stream === '1' || b.stream === true;
+    const emit = (o) => { if (live && !res.writableEnded) { res.write('data: ' + JSON.stringify(o) + '\n\n'); } };
+    if (live) { res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' }); emit({ t: 'st', x: mode === 'research' ? 'Searching the library' : 'Reading and searching the library' }); }
     try {
       const matterTxt = m ? `MATTER: ${m.file_no || ''} ${m.title || ''}${m.forum ? '\nForum: ' + m.forum : ''}${m.opposite_party ? '\nOpposite party: ' + m.opposite_party : ''}` : '';
       const forumTxt = forum || (m && m.forum) || '';
-      const facts = [matterTxt, forumTxt ? 'Forum: ' + forumTxt : '', q ? 'INSTRUCTIONS / QUESTION / FACTS:\n' + q : '', caseA ? 'CASE OF THE PETITIONER / CLAIMANT:\n' + caseA : '', caseB ? 'CASE OF THE RESPONDENT:\n' + caseB : ''].filter(Boolean).join('\n\n');
+      const facts = [matterTxt, forumTxt ? 'Forum: ' + forumTxt : '', history ? 'EARLIER IN THIS CONVERSATION (for context; answer the new message):\n' + history : '', q ? 'INSTRUCTIONS / QUESTION / FACTS:\n' + q : '', caseA ? 'CASE OF THE PETITIONER / CLAIMANT:\n' + caseA : '', caseB ? 'CASE OF THE RESPONDENT:\n' + caseB : ''].filter(Boolean).join('\n\n');
       const picked = [];
       const ids = [...new Set(String(b.doc_ids || '').split(',').map((x) => L.int(x)).filter(Boolean))].slice(0, 20);
       const caseNotes = [];
@@ -212,17 +225,27 @@ module.exports = (app) => {
       let digest = facts, queries = [], issues = [];
 
       // Step 1 (only when needed): read the papers once, return a digest + search queries. Keeps the papers out of step 2.
-      if (M.ai && (blocks.length || facts.length > 1500 || M.research)) {
+      const core = facts.length - (history ? history.length + 70 : 0);
+      if (M.ai && (blocks.length || core > 1500)) {
         const r1 = await AI.call(t, 'legalai', { max_tokens: 3000, system: 'You are an Indian advocate\'s research clerk. Read the material and return JSON only, no other text.',
           messages: [{ role: 'user', content: [...blocks, { type: 'text', text: `${facts}\n\nReturn JSON: {"digest": "a complete, neutral digest of the matter for a senior advocate: parties, forum, every material fact with its date and the document it comes from, each side's stand, reliefs sought (at most 1500 words)", "issues": ["the legal issues"], "queries": ["3 to 5 short search queries (4-10 words) to find Indian judgments on these issues, using legal terms and section numbers"]}` }] }] });
         const j = parseJson(AI.textOf(r1)) || {};
         if (blocks.length || facts.length > 1500) digest = (facts ? facts + '\n\n' : '') + 'DIGEST OF THE PAPERS:\n' + String(j.digest || '').slice(0, 14000);
         queries = (Array.isArray(j.queries) ? j.queries : []).map(String).filter(Boolean); issues = (Array.isArray(j.issues) ? j.issues : []).map(String);
       }
+      else if (M.ai && M.research && (q || caseA)) {
+        // short question, no papers: a small fast model only suggests search words (a second or two) instead of a full reading step
+        const prevQ = prev.length ? String(prev[0].q || '') : '';
+        const rq = await AI.call(t, 'legalai', { model: process.env.AI_FAST_MODEL || 'claude-haiku-5-5', max_tokens: 400, timeoutMs: 20000, system: 'You help an Indian advocate search a judgment database. Return JSON only.',
+          messages: [{ role: 'user', content: `${prevQ ? 'Earlier question in this conversation: ' + prevQ.slice(0, 800) + '\n' : ''}${forumTxt ? 'Forum: ' + forumTxt + '\n' : ''}Question: ${(q || caseA).slice(0, 3000)}\n\nReturn JSON: {"queries": ["3 short search queries (4-10 words) to find Indian judgments on this, using legal terms and section numbers"]}` }] }).catch(() => null);
+        const jq = rq ? (parseJson(AI.textOf(rq)) || {}) : {};
+        queries = [q || caseA, ...(Array.isArray(jq.queries) ? jq.queries : []).map(String)].filter(Boolean);
+      }
       if (!queries.length) queries = [q || caseA || (m && m.title) || ''].filter(Boolean);
 
       // Research by program (no AI cost)
       let R = { sources: [], engineOk: true, terms: [] };
+      if (M.research) emit({ t: 'st', x: 'Reading the judgments' });
       if (M.research) R = await research(mode === 'research' ? [q, ...queries.slice(1)] : queries, mode === 'research' ? { maxDocs: 15, perDoc: 2, maxSrc: 20 } : {});
 
       let output = '', check = { flags: [], used: [] };
@@ -231,7 +254,9 @@ module.exports = (app) => {
       } else {
         const sys = `You are the senior associate of ${firmName(t)}, a law firm in India. You prepare work product for the firm's advocates, who review and sign it. Think like an experienced Indian advocate: practical, strategic, aware of what the other side will say. Indian law only.\n\n${RULES}`;
         const user = `TASK: ${TASK(mode, { side, arb })}\n\n${forumTxt ? 'FORUM: ' + forumTxt + ' (look first to decisions binding on this forum).\n\n' : ''}MATTER:\n${digest}${issues.length ? '\n\nISSUES NOTED: ' + issues.join(' | ') : ''}\n\nSOURCES (paragraphs from the firm's verified judgment library${R.engineOk ? '' : '; the library could not be reached, so there are no sources'}):\n${R.sources.length ? srcBlock(R.sources) : '(none)'}`;
-        const r2 = await AI.call(t, 'legalai', { max_tokens: 16000, system: sys, messages: [{ role: 'user', content: user }] });
+        emit({ t: 'st', x: 'Writing the answer from ' + R.sources.length + ' paragraph(s)' }); emit({ t: 'src', n: R.sources.length });
+        const r2 = await AI.call(t, 'legalai', { max_tokens: 16000, system: sys, messages: [{ role: 'user', content: user }], onText: live ? (x) => emit({ t: 'd', x }) : undefined });
+        emit({ t: 'st', x: 'Checking every citation against the library' });
         output = AI.textOf(r2).trim();
         if (r2 && r2.stop_reason === 'max_tokens') output += '\n\n(This answer reached the length limit and was cut short. Ask a narrower question for the rest.)';
         check = verify(output, R.sources);
@@ -239,13 +264,31 @@ module.exports = (app) => {
       const shown = mode === 'research' ? R.sources : R.sources.filter((s) => check.used.includes(s.tag));
       const outSrc = shown.map(({ body, ...s }) => s);
       const title = (MODES[mode].label + ' — ' + (q || (m && m.title) || 'case papers')).slice(0, 200);
-      const id = db.prepare('INSERT INTO legalai_log(tenant_id,user_id,mode,title,input,output,sources,flags,matter_id) VALUES (?,?,?,?,?,?,?,?,?)')
-        .run(t, req.user.id, mode, title, facts.slice(0, 20000), output, JSON.stringify(outSrc), JSON.stringify(check.flags), m ? m.id : null).lastInsertRowid;
+      const id = db.prepare('INSERT INTO legalai_log(tenant_id,user_id,mode,title,input,output,sources,flags,matter_id,q,thread_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(t, req.user.id, mode, title, facts.slice(0, 20000), output, JSON.stringify(outSrc), JSON.stringify(check.flags), m ? m.id : null, (q || (caseA ? caseA.slice(0, 300) : '') || (picked.length || (req.files || []).length ? '(case papers)' : '')).slice(0, 6000), th || null).lastInsertRowid;
+      if (!th) db.prepare('UPDATE legalai_log SET thread_id=id WHERE id=?').run(id);
       D.audit(t, req.user.id, 'legalai_run', 'legalai', id, mode, L.ip(req));
-      res.json({ id, mode, title, output, sources: outSrc, flags: check.flags, notes, engine: R.engineOk, terms: R.terms, checked: M.ai });
-    } catch (e) { res.status(e.status && e.status < 600 ? e.status : 500).json({ error: e.message || 'The AI could not complete this.' }); }
+      const out = { id, thread: th || id, mode, title, q, output, sources: outSrc, flags: check.flags, notes, engine: R.engineOk, terms: R.terms, checked: M.ai };
+      if (live) { emit({ t: 'done', r: out }); res.end(); } else res.json(out);
+    } catch (e) {
+      if (live) { emit({ t: 'err', error: e.message || 'The AI could not complete this.' }); res.end(); }
+      else res.status(e.status && e.status < 600 ? e.status : 500).json({ error: e.message || 'The AI could not complete this.' });
+    }
   });
 
+  app.get('/api/legalai/threads', L.office, OFF, (req, res) => res.json(db.prepare(`SELECT COALESCE(thread_id,id) AS thread, MIN(title) AS t0, (SELECT title FROM legalai_log x WHERE x.id=COALESCE(l.thread_id,l.id)) AS title, MAX(created_at) AS updated_at, COUNT(*) AS turns
+    FROM legalai_log l WHERE tenant_id=? AND user_id=? GROUP BY COALESCE(thread_id,id) ORDER BY MAX(id) DESC LIMIT 200`).all(T(req), req.user.id).map(({ t0, ...x }) => ({ ...x, title: x.title || t0 }))));
+  app.get('/api/legalai/thread/:id', L.office, OFF, (req, res) => {
+    const id = L.int(req.params.id), rows = db.prepare('SELECT * FROM legalai_log WHERE tenant_id=? AND user_id=? AND (thread_id=? OR id=?) ORDER BY id').all(T(req), req.user.id, id, id);
+    if (!rows.length) return res.status(404).json({ error: 'Not found.' });
+    res.json({ thread: id, title: rows[0].title, turns: rows.map((h) => ({ id: h.id, mode: h.mode, q: h.q || h.title, output: h.output, sources: JSON.parse(h.sources || '[]'), flags: JSON.parse(h.flags || '[]'), checked: MODES[h.mode] ? MODES[h.mode].ai : true, created_at: h.created_at })) });
+  });
+  app.delete('/api/legalai/thread/:id', L.office, OFF, (req, res) => {
+    const id = L.int(req.params.id), n = (db.prepare('SELECT COUNT(*) AS c FROM legalai_log WHERE tenant_id=? AND user_id=? AND (thread_id=? OR id=?)').get(T(req), req.user.id, id, id) || {}).c || 0;
+    if (n) db.prepare('DELETE FROM legalai_log WHERE tenant_id=? AND user_id=? AND (thread_id=? OR id=?)').run(T(req), req.user.id, id, id);
+    if (!n) return res.status(404).json({ error: 'Not found.' });
+    D.audit(T(req), req.user.id, 'legalai_delete', 'legalai', id, String(n), L.ip(req)); res.json({ ok: true });
+  });
   app.get('/api/legalai/history', L.office, OFF, (req, res) => res.json(db.prepare('SELECT id,mode,title,matter_id,created_at FROM legalai_log WHERE tenant_id=? AND user_id=? ORDER BY id DESC LIMIT 100').all(T(req), req.user.id)));
   const own = (req) => db.prepare('SELECT * FROM legalai_log WHERE id=? AND tenant_id=? AND user_id=?').get(L.int(req.params.id), T(req), req.user.id);
   app.get('/api/legalai/item/:id', L.office, OFF, (req, res) => { const h = own(req); if (!h) return res.status(404).json({ error: 'Not found.' }); res.json({ id: h.id, mode: h.mode, title: h.title, output: h.output, sources: JSON.parse(h.sources || '[]'), flags: JSON.parse(h.flags || '[]'), checked: MODES[h.mode] ? MODES[h.mode].ai : true }); });
