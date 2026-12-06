@@ -11,6 +11,46 @@ const tokenize = (q) => [...new Set(L.str(q, 120).toLowerCase().replace(/[“”
 const PRO = ['admin', 'advocate', 'staff'], FIN = ['admin', 'advocate', 'staff', 'accounts'], CRM = ['admin', 'advocate', 'staff', 'telecaller'], ALL = ['admin', 'advocate', 'staff', 'accounts', 'telecaller'];
 const s1 = (v, n = 200) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
 
+
+// v7.0: statute quick-search. Small index files built on the server (DATA_DIR/indexes/*.json: each statute PDF with its
+// section headings, made from the .txt copies kept beside the PDFs in Firm files > Books). Read-only; a firm only ever
+// sees the index whose root folder belongs to it. Reloaded when a file changes.
+const fsx = require('fs'), pathx = require('path');
+const STAT = { sig: '', list: [] };
+const statIdx = () => {
+  try {
+    const dir = pathx.join(D.DATA_DIR, 'indexes'); if (!fsx.existsSync(dir)) return [];
+    const files = fsx.readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
+    const sig = files.map((f) => f + ':' + fsx.statSync(pathx.join(dir, f)).mtimeMs).join('|');
+    if (sig !== STAT.sig) {
+      STAT.list = [];
+      for (const f of files) {
+        try {
+          const j = JSON.parse(fsx.readFileSync(pathx.join(dir, f), 'utf8')); const root = db.prepare('SELECT tenant_id FROM fs_nodes WHERE id=?').get(j.root);
+          if (!root) continue;
+          STAT.list.push({ tenant: root.tenant_id, files: (j.files || []).map((x) => ({ ...x, low: (x.n + ' ' + x.f).toLowerCase(), sl: (x.s || []).map((s) => [s[0], s[1], s[1].toLowerCase()]) })) });
+        } catch (e) { console.error('statute index', f, e.message); }
+      }
+      STAT.sig = sig;
+    }
+    return STAT.list;
+  } catch (e) { return []; }
+};
+const statHits = (tenant, tokens, mode) => {
+  const ok = (h) => (mode === 'any' ? tokens.some((t) => h.includes(t)) : tokens.every((t) => h.includes(t)));
+  const rows = [];
+  for (const ix of statIdx()) {
+    if (ix.tenant !== tenant) continue;
+    for (const x of ix.files) {
+      const dl = '/api/fs/' + x.id + '/download?inline=1', folder = String(x.f || '').replace(/^[A-Z]\d+ - /, '');
+      if (ok(x.low)) rows.push({ id: 's' + x.id, title: x.n, sub: 'Statute · ' + folder + (x.t ? ' · text copy kept' : ''), body: x.sl.length ? x.sl.slice(0, 6).map((s) => s[0] + '. ' + s[1]).join(' · ') : '', ext: dl, href: '#/files' });
+      for (const s of x.sl) if (ok(s[2] + ' ' + x.low)) { rows.push({ id: 's' + x.id + '-' + s[0], title: 'Section ' + s[0] + '. ' + s[1], sub: x.n, body: folder, ext: dl, href: '#/files' }); if (rows.length > 400) break; }
+      if (rows.length > 400) break;
+    }
+  }
+  return rows;
+};
+
 module.exports = (app) => {
   const T = (req) => req.user.tenant_id;
   // SQL that keeps rows tied to a case to cases this person may reach (column = the row's matter id)
@@ -88,6 +128,7 @@ module.exports = (app) => {
         out.push({ key: 'repository', label: 'Repository links', rows });
       } catch (e) { /* repository unavailable */ }
     }
+    if (PRO.includes(req.user.role)) { try { const rows = statHits(T(req), tokens, mode); if (rows.length) out.push({ key: 'statutes', label: 'Statutes and sections', rows }); } catch (e) { /* index unavailable */ } }
     if (PRO.includes(req.user.role) && !AI.getS(T(req), 'sa_off', '').split(',').includes('efiling')) {
       try {
         const rows = [];
@@ -144,7 +185,7 @@ module.exports = (app) => {
     // loose fallback: only meaningful words (3+ letters, not filler), and never the link catalogues, which would match almost anything
     const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'vs', 'versus', 'case', 'matter', 'of', 'in', 'on', 'to', 'or', 'an']), loose = tokens.filter((t) => t.length >= 3 && !STOP.has(t));
     if (!groups.length && loose.length > 1) { groups = search(req, loose, 'any', only.length ? only : null, per, true); relaxed = groups.length > 0; }
-    res.json({ q: tokens.join(' '), tokens, total: groups.reduce((n, g) => n + g.count, 0), groups, took_ms: Date.now() - t0, relaxed, types: SOURCES.filter((s) => s.roles.includes(req.user.role) && !off(req, s)).map((s) => [s.key, s.label]).concat(off(req, { mod: 'repository' }) ? [] : [['repository', 'Repository links']]).concat(PRO.includes(req.user.role) && !off(req, { mod: 'efiling' }) ? [['forums', 'Filing forums']] : []) });
+    res.json({ q: tokens.join(' '), tokens, total: groups.reduce((n, g) => n + g.count, 0), groups, took_ms: Date.now() - t0, relaxed, types: SOURCES.filter((s) => s.roles.includes(req.user.role) && !off(req, s)).map((s) => [s.key, s.label]).concat(off(req, { mod: 'repository' }) ? [] : [['repository', 'Repository links']]).concat(PRO.includes(req.user.role) && !off(req, { mod: 'efiling' }) ? [['forums', 'Filing forums']] : []).concat(PRO.includes(req.user.role) ? [['statutes', 'Statutes and sections']] : []) });
   });
   app.get('/api/find/saved', L.requireLogin, noClient, (req, res) => res.json(db.prepare('SELECT id,q,types,created_at FROM saved_finds WHERE tenant_id=? AND user_id=? ORDER BY id DESC LIMIT 30').all(T(req), req.user.id)));
   app.post('/api/find/saved', L.requireLogin, noClient, (req, res) => {
