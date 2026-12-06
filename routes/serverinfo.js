@@ -151,7 +151,8 @@ module.exports = (app) => {
     const tok = L.str((req.body || {}).token, 400).trim();
     if (tok && !/^[A-Za-z0-9._|-]{20,400}$/.test(tok)) return res.status(400).json({ error: 'That does not look like a Hostinger API token.' });
     if (tok) { try { await hostingerSubs(tok); } catch (e) { return res.status(400).json({ error: e.message }); } }
-    AI.setSecret(0, 'hostinger_api', tok); L.audit && L.audit(req, 'hostinger_token', tok ? 'set' : 'removed');
+    AI.setSecret(0, 'hostinger_api', tok);
+    try { require('../db').audit(0, req.user.id, 'hostinger_token', 'settings', 0, tok ? 'set' : 'removed', L.ip(req)); } catch (e) { /* the record is optional */ }
     res.json({ ok: true, connected: !!tok, sync: tok ? await syncRenewals().catch((e) => ({ error: e.message })) : null });
   });
 };
