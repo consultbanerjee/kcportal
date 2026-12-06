@@ -21,6 +21,7 @@ function quoteStart() {
   const el = document.getElementById('qod'); if (!el) return;
   GET('/api/quote').then((q) => { const e = document.getElementById('qod'); if (e && q && q.text) e.innerHTML = `<span class="qt">“${esc(q.text)}”</span> <span class="qb">— ${esc(q.by)}</span>`; }).catch(() => {});
 }
+let AINAME = 'Vakpati'; const aiGrp = () => AINAME + ' — Legal AI';
 let ME = null, FIRM = 'Portal', FIRMQ = '', FEAT = {}, MODS = { off: [], powered: '', product: '' };
 const isClient = () => ME && ME.role === 'client';
 const can = (...roles) => ME && roles.includes(ME.role);
@@ -162,14 +163,14 @@ function allNavItems() {
   if (pro && mod('letters')) n.push(['#/letters', 'Letters', LG]);
   if (pro && mod('register')) n.push(['#/register', 'In-Out Register', LG]);
   if (FEAT.drafting && pro && mod('draft')) n.push(['#/draft', 'AI Drafting', LG]);
-  if (pro && mod('legalai')) n.push(['#/ai', 'AI Assistant', 'AI']); // AI-TAB
+  if (pro && mod('legalai')) n.push(['#/ai', AINAME, aiGrp()]); // AI-TAB
   if (pro && mod('limitation')) n.push(['#/limitation', 'Limitation', LG]);
   if (pro) n.push(['#/pipeline', 'Pipeline', LG]);
   if (pro && mod('time')) n.push(['#/time', 'Time', LG]);
   if ((pro || r === 'telecaller') && mod('conflicts')) n.push(['#/conflicts', 'Conflict check', LG]);
   if (r !== 'accounts' && mod('messages')) n.push(['#/messages', 'Messages', LG]);
   if ((FEAT.email || FEAT.webmail) && pro && mod('mail')) n.push(['#/mail', 'Mail', 'CRM']);
-  if (FEAT.email && pro && mod('mail')) n.push(['#/mailai', 'AI mail replies', 'AI']); // AI-TAB
+  if (FEAT.email && pro && mod('mail')) n.push(['#/mailai', 'AI mail replies', aiGrp()]); // AI-TAB
   if (FEAT.chat && mod('chats') && [...['admin', 'advocate', 'staff'], 'telecaller'].includes(r)) n.push(['#/chats', 'Chats', 'CRM']);
   if (mod('crm')) {
     if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/tickets', 'Tickets', 'CRM'], ['#/leads', 'Leads', 'CRM']);
@@ -190,7 +191,7 @@ function navItems() {
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
   const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']], one = (h, l) => { const x = has(h); if (x) out.push([h, l || x[1]]); }, grp = (g, list) => list.forEach(([h, l]) => { const x = has(h); if (x) out.push([h, l || x[1], g]); });
   one('#/clients', 'Clients'); one('#/accounts', 'Accounts');
-  grp('AI', [['#/ai', 'AI Assistant'], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies']]);
+  grp(aiGrp(), [['#/ai', AINAME], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies']]);
   grp('Citations', [['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements'], ['#/books', 'Books']]);
   grp('Drafting', [['#/letters', 'Letters']]);
   one('#/files', 'Folders'); one('#/mail', 'Email');
@@ -362,4 +363,4 @@ async function loadBundle() {
   await Promise.all(files.map((n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/' + n + '.js'; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Could not load the application.')); document.body.appendChild(s); })));
   BUNDLED = true;
 }
-async function loadMe() { const r = await GET('/api/me'); ME = r.user; FIRM = r.tenant.name; document.title = FIRM + ' — Client & Office Portal'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} } if (ME) await loadBundle(); }
+async function loadMe() { const r = await GET('/api/me'); ME = r.user; FIRM = r.tenant.name; document.title = FIRM + ' — Client & Office Portal'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
