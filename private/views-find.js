@@ -18,7 +18,7 @@ const findWire = (root) => on(root, 'click', '[data-open="judgment"]', (e, a) =>
 route(/^\/find$/, async (_m, p) => {
   const q = (p.get('q') || '').trim(), only = (p.get('types') || '').split(',').filter(Boolean);
   const saved = await GET('/api/find/saved').catch(() => []);
-  view(`<h1>Search</h1><p class="mute">One search for cases, clients, hearings, notes, tasks, letters, the register, leads, invoices, files, judgments, saved research, repository links and filing forums. It shows only what you are allowed to see. Press <b>Ctrl+K</b> from any page.</p>
+  view(`<h1>Search</h1><p class="mute">One search for cases, clients, hearings, notes, tasks, letters, the register, leads, invoices, files, judgments, saved research, statutes and their sections, repository links and filing forums. It shows only what you are allowed to see. Press <b>Ctrl+K</b> from any page.</p>
     <form class="row noprint" id="ff" style="margin-bottom:.6rem"><input id="q" type="search" placeholder="Name, case number, phone, invoice number, words from a note or letter…" value="${esc(q)}" style="flex:1;min-width:200px" autocomplete="off"><button class="btn">Search</button></form>
     <div id="chips" class="row noprint" style="flex-wrap:wrap;gap:.35rem;margin-bottom:.6rem"></div><div id="out"></div>
     ${saved.length ? `<div class="card noprint"><h3>Saved searches</h3><ul class="list">${saved.map((s) => `<li><a href="#/find?${qs({ q: s.q, types: s.types })}">${esc(s.q)}</a><span>${s.types ? '<span class="mute">' + esc(s.types.split(',').length + ' type(s)') + '</span> ' : ''}<button class="btn sm ghost" data-del="${s.id}">Remove</button></span></li>`).join('')}</ul></div>` : ''}
