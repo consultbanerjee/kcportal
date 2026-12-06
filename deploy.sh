@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# The one way to put portal changes live. Every chat uses it (see COLLAB.md).
+#   bash deploy.sh --status                 what is live, what is waiting, who is working on what, server-only edits
+#   bash deploy.sh --claim "Chat X: files"  say which files you are about to change (shown to every other chat)
+#   bash deploy.sh --release "Chat X"       drop your claim without deploying
+#   bash deploy.sh "Chat X: what changed"   pull GitHub, build, check, record (refuses if it would clash with another chat's work)
+#   bash deploy.sh --install                show the rules and the status whenever a terminal is opened on the server
+set -u
+cd /opt/kcportal || exit 1
+LOG=/var/log/kcportal-deploy.log; CLAIMS=/var/lib/kcportal/claims.txt
+mkdir -p /var/lib/kcportal; touch "$LOG" "$CLAIMS"
+now() { TZ=Asia/Kolkata date '+%d-%m-%Y %H:%M IST'; }
+
+status() {
+  echo "== Last deploys"; tail -n 8 "$LOG" | sed 's/^/  /'; [ -s "$LOG" ] || echo "  (none yet)"
+  echo "== Work in progress (claims)"; if [ -s "$CLAIMS" ]; then sed 's/^/  /' "$CLAIMS"; else echo "  (none)"; fi
+  echo "== Files changed on the server but not on GitHub"
+  local d; d=$(git status --porcelain --untracked-files=no); if [ -n "$d" ]; then echo "$d" | sed 's/^/  /'; else echo "  (none)"; fi
+  git fetch -q origin main 2>/dev/null
+  echo "== Live: $(git log --oneline -1 | cut -c1-90)"
+  local w; w=$(git log --oneline HEAD..origin/main | head -8); [ -n "$w" ] && echo "$w" | sed 's/^/  waiting on GitHub, not yet live: /'
+  return 0
+}
+
+case "${1:-}" in
+  ""|--status) status; exit 0 ;;
+  --claim) echo "$(now) | ${2:-unnamed}" >> "$CLAIMS"; status; exit 0 ;;
+  --release) [ -n "${2:-}" ] && { grep -v -F "| ${2}" "$CLAIMS" > "$CLAIMS.tmp"; mv "$CLAIMS.tmp" "$CLAIMS"; }; status; exit 0 ;;
+  --install)
+    grep -q 'kcportal-banner' /root/.bashrc 2>/dev/null || cat >> /root/.bashrc <<'EOB'
+# kcportal-banner: shown to every chat that opens a terminal on this server
+if [ -n "$PS1" ] && [ -f /opt/kcportal/deploy.sh ]; then
+  echo "==================================================================="
+  echo " KC portal: several chats work on this server. Read /opt/kcportal/COLLAB.md"
+  echo " GitHub is the master copy. Never edit portal files here directly."
+  echo " Before work:  cd /opt/kcportal && bash deploy.sh --claim \"<chat>: <files>\""
+  echo " To go live:   cd /opt/kcportal && bash deploy.sh \"<chat>: <what changed>\""
+  echo "==================================================================="
+  (cd /opt/kcportal && timeout 15 bash deploy.sh --status)
+fi
+EOB
+    echo "Banner installed."; exit 0 ;;
+esac
+
+MSG="$1"; WHO="${MSG%%:*}"
+exec 9>/var/lock/kcportal-deploy.lock
+flock -n 9 || { echo "Another chat is deploying right now. Wait a minute and run again."; exit 1; }
+git fetch -q origin main || { echo "Could not reach GitHub."; exit 1; }
+
+# 1. Edits made on the server that are not on GitHub belong to another chat: never overwrite them.
+DIRTY=$(git diff --name-only HEAD; git diff --name-only --cached)
+DIRTY=$(echo "$DIRTY" | sort -u | grep -v '^$' || true)
+INCOMING=$(git diff --name-only HEAD origin/main)
+CLASH=""
+for f in $DIRTY; do
+  case "$f" in public/index.html|public/sw.js) continue ;; esac   # version numbers only: GitHub's copy wins
+  echo "$INCOMING" | grep -qx "$f" && CLASH="$CLASH $f"
+done
+if [ -n "$CLASH" ]; then
+  echo "STOPPED. These files were edited on the server (not on GitHub) AND changed on GitHub:$CLASH"
+  echo "Nothing was changed. The chat that edited them on the server must upload them to GitHub first (or merge), then deploy again."
+  echo "$(now) | STOPPED (clash:$CLASH) | $MSG" >> "$LOG"; exit 1
+fi
+
+# 2. Bring in GitHub, keeping the other chat's server edits on top.
+STASHED=""
+if [ -n "$DIRTY" ]; then
+  echo "Keeping server-only edits of another chat in place:"; echo "$DIRTY" | sed 's/^/  /'
+  for f in public/index.html public/sw.js; do echo "$INCOMING" | grep -qx "$f" && git checkout -q HEAD -- "$f" 2>/dev/null; done
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then git stash push -q -m "deploy-keep $(date +%s)" && STASHED=1; fi
+fi
+if ! git merge -q --ff-only origin/main; then
+  echo "Could not bring in GitHub's changes."; [ -n "$STASHED" ] && git stash pop -q; exit 1
+fi
+if [ -n "$STASHED" ] && ! git stash pop -q; then
+  echo "The server-only edits could not be put back cleanly; they are safe in 'git stash list'. Nothing was built."
+  git checkout -q HEAD -- . ; echo "$(now) | STOPPED (stash) | $MSG" >> "$LOG"; exit 1
+fi
+
+# 3. Build, check, record.
+if ! docker compose up -d --build portal > /tmp/kc-build.txt 2>&1; then
+  tail -20 /tmp/kc-build.txt; echo "$(now) | BUILD FAILED | $MSG" >> "$LOG"; exit 1
+fi
+sleep 4
+CHK=$(docker run --rm --network none -v /opt/kcportal:/a -e NODE_PATH=/app/node_modules -w /a --entrypoint node kcportal-portal test/mustwork.js 2>&1 | tail -1)
+echo "$CHK"
+echo "$(now) | $(git log --oneline -1 | cut -c1-70) | $MSG | ${CHK:0:50}" >> "$LOG"
+[ -n "$WHO" ] && { grep -v -F "| ${WHO}" "$CLAIMS" > "$CLAIMS.tmp"; mv "$CLAIMS.tmp" "$CLAIMS"; }
+status
