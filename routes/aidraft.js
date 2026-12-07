@@ -50,8 +50,7 @@ const BUNDLE_FMT = `1. The complete SET of papers, each paper introduced by a li
    =====FILE: BackSheet===== : the one-page backing sheet (cause title, "WRIT PETITION", Advocate-on-Record block).
    =====FILE: Letter===== : the service letter to the Government Pleader and every respondent (numbered addressee list, Re: W.P.A. No., short cause title, "Sir / Madam", the paragraph about the petition being moved, "Please attend at the time of hearing", "Yours faithfully", "Enclo: As above").
    =====FILE: Vakalatnama===== : the vakalatnama for the petitioners (with the schedule of petitioners where there are several).
-   Then, only for each paper that WE must draft ourselves and that is an annexure or an affidavit (for example a schedule of properties, an affidavit recording an announcement, an affidavit of authority of a petitioner or a body), one more paper: "=====FILE: Annexure P-n - <short title>=====" for an annexure (use its real number in the petition) or "=====FILE: Affidavit - <short title>=====" for a stand-alone affidavit. Do NOT draft papers that are among the attached documents; those are annexed from the files.
-   Do not use @NUM or @NONUM; the portal numbers only the Writ-Body. Every paper has its own cause title where the court expects one.`;
+   Stop after the Vakalatnama: do not draft annexures, stand-alone affidavits or any other paper. Do not use @NUM or @NONUM; the portal numbers only the Writ-Body. Every paper has its own cause title where the court expects one.`;
 function system(tid, kind, fmt, hasDocs) {
   const f = AI.firmInfo(tid), K = KINDS[kind] || KINDS.other;
   let rules = AI.getS(tid, 'ai_drafting_rules');
