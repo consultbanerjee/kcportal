@@ -60,17 +60,42 @@
       if (!mine) $('.ty').textContent = '';
       if (!mine && !P.classList.contains('o')) $('.dot').style.display = 'block';
     }
-    function load() { sys(cfg.greeting, true); api('GET', 'convs/' + conv + '/msgs').then(function (j) { j.msgs.forEach(show); connect(); }).catch(function () {}); }
+    var firstId = 0;
+    function earlier() {
+      var b = document.createElement('div'); b.className = 'sys'; b.innerHTML = '<span style="cursor:pointer;text-decoration:underline">Show earlier messages</span>';
+      b.onclick = function () { b.firstChild.textContent = 'Loading…'; api('GET', 'convs/' + conv + '/msgs?before=' + firstId).then(function (j) {
+        var anchor = b.nextSibling; b.remove(); var frag = document.createDocumentFragment(), keep = M;
+        M = { appendChild: function (el) { frag.appendChild(el); }, scrollTop: 0, scrollHeight: 0 }; j.msgs.forEach(show); M = keep;
+        keep.insertBefore(frag, anchor); if (j.msgs.length) firstId = j.msgs[0].id; if (j.more && j.msgs.length) earlier();
+      }).catch(function () { b.firstChild.textContent = 'Show earlier messages'; }); };
+      var g = M.querySelector('.r'); M.insertBefore(b, g ? g.nextSibling : M.firstChild);
+    }
+    function load() { sys(cfg.greeting, true); api('GET', 'convs/' + conv + '/msgs').then(function (j) { j.msgs.forEach(show); if (j.msgs.length) firstId = j.msgs[0].id; if (j.more) earlier(); connect(); }).catch(function () {}); }
     $('.f').onsubmit = function (e) {
       e.preventDefault(); var t = IN.value.trim(); if (!t) return; IN.value = '';
       ensure().then(function () { return api('POST', 'convs/' + conv + '/msgs', { text: t }); }).then(function (m) { show(m); if (cfg.bot) $('.ty').textContent = cfg.title + ' is typing…'; }).catch(function (er) { sys(er.message || 'Could not send. Please try again.'); });
     };
     $('.i.a').onclick = function () { FI.click(); };
-    FI.onchange = function () { var f = FI.files[0]; FI.value = ''; if (!f) return; if (f.size > 15 * 1024 * 1024) return sys('Files up to 15 MB can be sent.'); $('.ty').textContent = 'Sending ' + f.name + '…'; ensure().then(function () { return api('POST', 'convs/' + conv + '/files', null, f); }).then(function (m) { $('.ty').textContent = ''; show(m); }).catch(function (er) { $('.ty').textContent = ''; sys(er.message); }); };
+    FI.onchange = function () {
+      var f = FI.files[0]; FI.value = ''; if (!f) return;
+      if (f.size > 1024 * 1024 * 1024) return sys('Files up to 1 GB can be sent.');
+      var T = $('.ty'); T.textContent = 'Sending ' + f.name + '…';
+      ensure().then(function () { return api('POST', 'convs/' + conv + '/uploads', { name: f.name, size: f.size, mime: f.type }); }).then(function (u) {
+        var off = 0, tries = 0;
+        function next() {
+          if (off >= f.size) { T.textContent = 'Saving ' + f.name + '…'; return; }
+          fetch(API + 'uploads/' + u.id + '?offset=' + off, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/octet-stream' }, body: f.slice(off, off + u.chunk) })
+            .then(function (r) { return r.json().then(function (j) { if (r.status === 409 && j.received != null) return j.received; if (!r.ok) throw new Error(j.error || 'Upload error'); return j.received; }); })
+            .then(function (got) { off = got; tries = 0; T.textContent = 'Sending ' + f.name + ' – ' + Math.floor(off * 100 / f.size) + '%'; next(); })
+            .catch(function (er) { if (++tries > 8) { T.textContent = ''; sys(er.message || 'Could not send the file.'); return; } T.textContent = 'Connection interrupted, retrying…'; setTimeout(function () { api('GET', 'uploads/' + u.id).then(function (g) { off = g.received; next(); }).catch(next); }, 1500 * tries); });
+        }
+        next();
+      }).catch(function (er) { T.textContent = ''; sys(er.message); });
+    };
     function connect() {
       if (!tok || ws) return;
       ws = new WebSocket(ORIGIN.replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(tok));
-      ws.onmessage = function (e) { var d; try { d = JSON.parse(e.data); } catch (x) { return; } if (d.t === 'msg' && d.m.conv === conv) show(d.m); else if (d.t === 'typing' && d.conv === conv && d.name) { $('.ty').textContent = d.name + ' is typing…'; setTimeout(function () { $('.ty').textContent = ''; }, 6000); } };
+      ws.onmessage = function (e) { var d; try { d = JSON.parse(e.data); } catch (x) { return; } if (d.t === 'msg' && d.m.conv === conv) show(d.m); else if (d.t === 'upload') $('.ty').textContent = d.state === 'error' ? d.error : ''; else if (d.t === 'typing' && d.conv === conv && d.name) { $('.ty').textContent = d.name + ' is typing…'; setTimeout(function () { $('.ty').textContent = ''; }, 6000); } };
       ws.onclose = function () { ws = null; setTimeout(connect, 4000); };
     }
     if (tok) connect();
