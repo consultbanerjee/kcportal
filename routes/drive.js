@@ -475,3 +475,4 @@ Object.assign(module.exports, { kick, canContacts, ensureDriveFolder: async (t, 
 module.exports.accessToken = accessToken;
 module.exports.uploadFile = uploadFile;
 module.exports.recordingFolder = async (t) => sysFolder(t, 'recordings', 'KcLegal_Recording');
+module.exports.samparkFolder = async (t) => sysFolder(t, 'sampark', 'KcLegal_Sampark');
