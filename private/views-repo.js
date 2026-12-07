@@ -179,7 +179,7 @@ function rpStrip() {
   const cur = (h.split('?')[0].split('/')[2]) || 'all';
   const d = document.createElement('div'); d.id = 'rpbtns';
   d.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin:0 0 .8rem';
-  d.innerHTML = REPO_CATS.map((c) => '<a href="#/repository/' + c[0] + '" style="padding:.22rem .6rem;font-size:.82rem;border:1px solid ' + (c[0] === cur ? '#1b2a5c' : '#d5d8e2') + ';border-radius:999px;text-decoration:none;font-size:.85rem;background:' + (c[0] === cur ? '#1b2a5c' : '#fff') + ';color:' + (c[0] === cur ? '#fff' : '#1b2a5c') + '">' + esc(c[1]) + '</a>').join('');
+  d.innerHTML = REPO_CATS.map((c) => '<a href="#/repository/' + c[0] + '" style="padding:.16rem .5rem;border:1px solid ' + (c[0] === cur ? '#1b2a5c' : '#d5d8e2') + ';border-radius:999px;text-decoration:none;font-size:.78rem;white-space:nowrap;background:' + (c[0] === cur ? '#1b2a5c' : '#fff') + ';color:' + (c[0] === cur ? '#fff' : '#1b2a5c') + '">' + esc(c[1]) + '</a>').join('');
   v.insertBefore(d, v.firstChild);
 }
 new MutationObserver(rpStrip).observe(document.documentElement, { childList: true, subtree: true });
