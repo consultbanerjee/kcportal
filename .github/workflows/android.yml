@@ -1,1 +1,37 @@
-{"name":"Build Android app","on":{"workflow_dispatch":{"inputs":{"portal_url":{"description":"Portal address","default":"https://portal.kclegal.us"},"app_name":{"description":"App name on the phone","default":"KC LEGAL Portal"}}},"push":{"paths":["android/**",".github/workflows/android.yml"]}},"jobs":{"apk":{"runs-on":"ubuntu-latest","steps":[{"uses":"actions/checkout@v4"},{"uses":"actions/setup-java@v4","with":{"distribution":"temurin","java-version":"17"}},{"uses":"gradle/actions/setup-gradle@v4","with":{"gradle-version":"8.7"}},{"name":"Build APK","working-directory":"android","run":"gradle assembleDebug -PportalUrl=\"${{ github.event.inputs.portal_url || 'https://portal.kclegal.us' }}\" -PappName=\"${{ github.event.inputs.app_name || 'KC LEGAL Portal' }}\""},{"uses":"actions/upload-artifact@v4","with":{"name":"portal-app-apk","path":"android/app/build/outputs/apk/debug/app-debug.apk"}}]}}}
+name: Build Android app
+on:
+  workflow_dispatch:
+    inputs:
+      portal_url: { description: "Portal address", default: "https://portal.kclegal.us" }
+      app_name: { description: "App name on the phone", default: "KC LEGAL Portal" }
+      app_id: { description: "Package name (permanent once on Play Store)", default: "us.kclegal.portal" }
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ github.event.inputs.portal_url || 'https://portal.kclegal.us' }}
+      NAME: ${{ github.event.inputs.app_name || 'KC LEGAL Portal' }}
+      APPID: ${{ github.event.inputs.app_id || 'us.kclegal.portal' }}
+      VCODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - name: Upload key (only if the repository secrets are set)
+        env: { KS: "${{ secrets.UPLOAD_KEYSTORE_B64 }}" }
+        run: if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"; echo "SIGN=1" >> "$GITHUB_ENV"; fi
+      - name: Build test APK and Play Store bundle
+        working-directory: android
+        env: { KSP: "${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}" }
+        run: |
+          P="-PportalUrl=$URL -PappName=\"$NAME\" -PappId=$APPID -PversionCode=$((600 + VCODE))"
+          if [ "$SIGN" = "1" ]; then P="$P -PkeyStore=$RUNNER_TEMP/upload.jks -PkeyStorePass=$KSP -PkeyAlias=upload"; fi
+          eval gradle assembleDebug bundleRelease $P
+      - uses: actions/upload-artifact@v4
+        with: { name: portal-app-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: play-store-bundle, path: android/app/build/outputs/bundle/release/app-release.aab }
