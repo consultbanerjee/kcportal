@@ -101,7 +101,7 @@ a{color:var(--blue)}
     <div class="ch hide" id="chh"><button class="back" id="back">‹</button><div class="av" id="cav"></div><div class="tx"><div class="nm" id="cnm"></div><div class="st" id="cst"></div></div><div id="cact"></div></div>
     <div id="msgs" class="hide"></div>
     <div class="typing hide" id="typing"></div>
-    <div class="comp hide" id="comp"><input type="file" id="fi" class="hide"><button class="ic att" id="att" title="Send a file (up to 15 MB)">📎</button><textarea id="ta" rows="1" placeholder="Type a message"></textarea><button class="ic" id="send" title="Send">➤</button></div>
+    <div class="comp hide" id="comp"><input type="file" id="fi" class="hide"><button class="ic att" id="att" title="Send a file (up to 1 GB)">📎</button><textarea id="ta" rows="1" placeholder="Type a message"></textarea><button class="ic" id="send" title="Send">➤</button></div>
   </section>
 </div>
 
@@ -178,7 +178,8 @@ a{color:var(--blue)}
       $('cav').textContent = ''; $('cav').innerHTML = ini(w.name); $('cav').className = 'av' + (w.site ? ' site' : '');
       $('cnm').textContent = w.name;
       head();
-      $('msgs').innerHTML = ''; j.msgs.forEach(addMsg); scrollEnd(); markRead(j.msgs);
+      $('msgs').innerHTML = ''; j.msgs.forEach(function (m) { addMsg(m); }); scrollEnd(); markRead(j.msgs);
+      firstId = j.msgs.length ? j.msgs[0].id : 0; more = !!j.more; loadingOld = false;
       var c = convs.find(function (x) { return x.id === id; }); if (c) c.unread = 0; render(); $('ta').focus();
     }).catch(function (e) { alert(e.message); });
   }
@@ -189,10 +190,22 @@ a{color:var(--blue)}
     if (cur.inbox) $('tgl').onclick = function () { req('POST', 'convs/' + cur.id + '/bot', { on: !cur.bot }).then(function () { cur.bot = !cur.bot; head(); loadConvs(); }); };
   }
   $('back').onclick = function () { $('main').classList.remove('open'); cur = null; render(); };
+  var firstId = 0, more = false, loadingOld = false;
+  $('msgs').addEventListener('scroll', function () {
+    if (!cur || !more || loadingOld || $('msgs').scrollTop > 60) return;
+    loadingOld = true; var box = $('msgs'), h = box.scrollHeight, id = cur.id, note = document.createElement('div');
+    note.className = 'sys'; note.innerHTML = '<span>Loading earlier messages…</span>'; box.insertBefore(note, box.firstChild);
+    req('GET', 'convs/' + id + '/msgs?before=' + firstId).then(function (j) {
+      note.remove(); if (!cur || cur.id !== id) return;
+      var anchor = box.firstChild; j.msgs.forEach(function (m) { addMsg(m, anchor || true); });
+      firstId = j.msgs.length ? j.msgs[0].id : firstId; more = !!j.more && j.msgs.length > 0;
+      box.scrollTop = box.scrollHeight - h; loadingOld = false;
+    }).catch(function () { note.remove(); loadingOld = false; });
+  });
   function scrollEnd() { var m = $('msgs'); m.scrollTop = m.scrollHeight; }
-  function addMsg(m) {
-    var box = $('msgs');
-    if (m.type === 'system') { var s = document.createElement('div'); s.className = 'sys'; s.innerHTML = '<span>' + esc(m.body) + '</span>'; box.appendChild(s); return; }
+  function addMsg(m, top) {
+    var box = $('msgs'), put = function (el) { if (top) box.insertBefore(el, top === true ? box.firstChild : top); else box.appendChild(el); };
+    if (m.type === 'system') { var s = document.createElement('div'); s.className = 'sys'; s.innerHTML = '<span>' + esc(m.body) + '</span>'; put(s); return; }
     var mine = m.sender === me.id, r = document.createElement('div'); r.className = 'r' + (mine ? ' me' : '');
     var who = !mine && (cur.kind === 'site') ? '<div class="who">' + esc(m.bot ? 'KC LEGAL Assistant' : m.sender_name) + '</div>' : '';
     var inner = '';
@@ -204,7 +217,7 @@ a{color:var(--blue)}
       else inner = '<a class="file" href="' + url + '" target="_blank" rel="noopener">📎 <span>' + esc(m.file.name) + '<br><small style="color:#6b7488">' + Math.max(1, Math.round(m.file.size / 1024)) + ' KB</small></span></a>';
     } else inner = esc(m.body);
     r.innerHTML = '<div class="bb">' + who + inner + '<div class="tm">' + tm(m.created) + '</div></div>';
-    box.appendChild(r);
+    put(r);
   }
   function markRead(list) { if (!cur || !list.length) return; req('POST', 'convs/' + cur.id + '/read', { last: list[list.length - 1].id }).catch(function () {}); }
 
@@ -218,7 +231,34 @@ a{color:var(--blue)}
   $('ta').oninput = function () { grow(); if (cur && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); req('POST', 'convs/' + cur.id + '/typing').catch(function () {}); } };
   function grow() { var t = $('ta'); t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
   $('att').onclick = function () { $('fi').click(); };
-  $('fi').onchange = function () { var f = $('fi').files[0]; $('fi').value = ''; if (!f || !cur) return; if (f.size > 15 * 1024 * 1024) return alert('Files up to 15 MB can be sent.'); $('typing').classList.remove('hide'); $('typing').textContent = 'Sending ' + f.name + '…'; req('POST', 'convs/' + cur.id + '/files', null, f).then(function () { $('typing').textContent = ''; }).catch(function (e) { $('typing').textContent = ''; alert(e.message); }); };
+  $('fi').onchange = function () { var f = $('fi').files[0]; $('fi').value = ''; if (!f || !cur) return; sendFile(f, cur.id); };
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function sendFile(f, convId) {
+    if (f.size > 1024 * 1024 * 1024) return alert('Files up to 1 GB can be sent.');
+    if (!f.size) return alert('This file is empty.');
+    var st = $('typing'); st.classList.remove('hide'); st.textContent = 'Sending ' + f.name + '…';
+    req('POST', 'convs/' + convId + '/uploads', { name: f.name, size: f.size, mime: f.type }).then(async function (u) {
+      var off = 0;
+      while (off < f.size) {
+        var part = f.slice(off, off + u.chunk), tries = 0;
+        for (;;) {
+          try {
+            var r = await fetch(API + 'uploads/' + u.id + '?offset=' + off, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/octet-stream' }, body: part });
+            var j = await r.json().catch(function () { return {}; });
+            if (r.status === 409 && j.received != null) { off = j.received; break; }
+            if (!r.ok) throw new Error(j.error || 'Upload error');
+            off = j.received; break;
+          } catch (e) {
+            if (++tries > 8) throw e;
+            st.textContent = 'Connection interrupted, retrying ' + f.name + '…'; await sleep(1500 * tries);
+            try { var g = await req('GET', 'uploads/' + u.id); off = g.received; } catch (x) {}
+          }
+        }
+        st.textContent = 'Sending ' + f.name + ' – ' + Math.floor(off * 100 / f.size) + '%';
+      }
+      st.textContent = 'Saving ' + f.name + ' to Google Drive…';
+    }).catch(function (e) { st.textContent = ''; alert(e.message); });
+  }
 
   function connect() {
     var p = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + '/ws?token=' + encodeURIComponent(tok);
@@ -233,6 +273,7 @@ a{color:var(--blue)}
       } else if (d.t === 'typing' && cur && cur.id === d.conv && d.uid !== me.id) {
         $('typing').classList.remove('hide'); $('typing').textContent = d.name + ' is typing…'; clearTimeout(typingT); typingT = setTimeout(function () { $('typing').textContent = ''; }, 5000);
       } else if (d.t === 'conv' && cur && cur.id === d.id) { cur.bot = d.bot; head(); }
+      else if (d.t === 'upload') { $('typing').textContent = d.state === 'error' ? d.error : ''; }
     };
     ws.onclose = function () { setTimeout(function () { if (tok) connect(); }, 3000); };
   }
