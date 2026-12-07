@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sampark — simple one-to-one chat by KC LEGAL</title>
+<meta name="description" content="Sampark is a simple, private one-to-one chat: messages, files, and a KC LEGAL assistant for first legal questions and appointment booking. Free.">
+<meta name="theme-color" content="#0b2a5b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--navy:#0b2a5b;--blue:#1d4f9c;--gold:#c9a227;--ink:#17202e;--mute:#5b6576;--line:#e3e8f0;--bg:#f4f6fa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--blue);text-decoration:none}
+.hero{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:56px 20px 70px;text-align:center}
+.hero img{width:84px;height:84px}
+.hero h1{font-family:Georgia,"Times New Roman",serif;font-size:44px;margin:10px 0 4px}
+.hero p{max-width:620px;margin:0 auto;opacity:.92;font-size:18px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:10px;font-weight:700;font-size:15.5px;border:0;cursor:pointer;background:var(--gold);color:var(--navy)}
+.btn.w{background:#fff;color:var(--navy)}.btn.o{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
+.wrap{max-width:1020px;margin:-36px auto 40px;padding:0 16px}
+.card{background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(11,42,91,.10);padding:30px}
+h2{color:var(--navy);font-size:24px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.f{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fbfcfe}
+.f .e{font-size:26px}.f b{display:block;margin:6px 0 4px;color:var(--navy)}.f p{color:var(--mute);font-size:14.5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.dl{border:1px solid var(--line);border-radius:12px;padding:20px}
+.dl h3{color:var(--navy);margin-bottom:6px}.dl p{color:var(--mute);font-size:14.5px;margin-bottom:12px}
+.soon{display:inline-block;background:#fff4d6;color:#7a5a00;border-radius:6px;padding:2px 8px;font-size:12.5px;font-weight:700}
+ul.no{list-style:none;color:var(--mute);font-size:14.5px}ul.no li{padding:3px 0}ul.no li:before{content:"✕ ";color:#b42318;font-weight:700}
+ul.yes{list-style:none;font-size:14.5px}ul.yes li{padding:3px 0}ul.yes li:before{content:"✓ ";color:#1f9d55;font-weight:700}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 34px}
+@media(max-width:700px){.two{grid-template-columns:1fr}.hero h1{font-size:34px}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <img src="icon.svg" alt="Sampark logo" width="84" height="84">
+  <h1>Sampark</h1>
+  <p>Simple, private one-to-one chat. Talk to people, send files, and ask KC LEGAL your first legal questions or book an appointment — all in one place. Free.</p>
+  <div class="cta">
+    <a class="btn" href="app/">Open Sampark</a>
+    <button class="btn w" id="chatKc" type="button">Chat with KC LEGAL</button>
+    <button class="btn o" id="install" type="button">Install on this device</button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="card">
+    <h2>What Sampark does</h2>
+    <div class="grid">
+      <div class="f"><div class="e">💬</div><b>One-to-one chat</b><p>Message anyone on Sampark by their mobile number. Live delivery, typing indicator and unread counts.</p></div>
+      <div class="f"><div class="e">📎</div><b>Send files</b><p>Photos, PDFs and documents up to 15 MB. Images open right in the chat.</p></div>
+      <div class="f"><div class="e">⚖️</div><b>KC LEGAL assistant</b><p>Ask first legal questions any time. The assistant replies at once; an advocate follows up where professional judgement is needed.</p></div>
+      <div class="f"><div class="e">📅</div><b>Book appointments</b><p>Book a paid online consultation from inside the chat: choose a slot, pay and get the receipt.</p></div>
+      <div class="f"><div class="e">🏛️</div><b>Built into our websites</b><p>On kclegal.us and our other sites, the chat bubble connects you only to that office, for that purpose.</p></div>
+      <div class="f"><div class="e">🖥️</div><b>Portal ready</b><p>Signed in to the KC LEGAL portal? Open Sampark from the top-right tab — no new password, like web WhatsApp.</p></div>
+    </div>
+    <div class="two">
+      <div class="dl"><h3>Kept simple on purpose</h3><ul class="yes"><li>One person to one person</li><li>Files and photos</li><li>Assistant for legal questions and booking</li><li>No ads</li></ul></div>
+      <div class="dl"><h3>Left out on purpose</h3><ul class="no"><li>Broadcasts and bulk lists</li><li>Shopping, catalogues and payments to strangers</li><li>Status stories and channels</li><li>Tracking for advertising</li></ul></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:20px">
+    <h2>Get Sampark</h2>
+    <div class="two">
+      <div class="dl"><h3>Web and installable app</h3><p>Works in any modern browser on computer or phone. Use “Install on this device” to add it to your home screen or desktop like an app.</p><a class="btn" style="color:var(--navy)" href="app/">Open Sampark Web</a></div>
+      <div class="dl"><h3>Android app <span class="soon">Coming soon</span></h3><p>A free Android app on the Google Play Store, with notifications. Until then, install the web app on your Android phone from Chrome.</p><button class="btn w" style="border:1px solid var(--line)" id="install2" type="button">Install from Chrome now</button></div>
+    </div>
+    <p style="color:var(--mute);font-size:13.5px;margin-top:16px">For law firms and organisations: Sampark can be added to your own website and portal, limited to chats with your office. Ask KC LEGAL in the chat for details.</p>
+  </section>
+</main>
+<footer>Sampark by KC LEGAL · Olisa House, 4 Government Place, Kolkata · <a href="https://kclegal.us">kclegal.us</a></footer>
+<script>
+(function () {
+  var base = location.pathname.indexOf('/sampark') === 0 ? '/sampark' : '';
+  var sc = document.createElement('script'); sc.src = base + '/widget.js?site=kclegal'; sc.defer = true; document.body.appendChild(sc);
+  document.getElementById('chatKc').onclick = function () { var t = setInterval(function () { var h = [].find.call(document.body.children, function (x) { return x.shadowRoot; }); if (h) { clearInterval(t); var b = h.shadowRoot.querySelector('.b'), p = h.shadowRoot.querySelector('.p'); if (!p.classList.contains('o')) b.click(); } }, 150); setTimeout(function () { clearInterval(t); }, 5000); };
+  var dp = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; });
+  function inst() { if (dp) { dp.prompt(); dp = null; } else alert('To install: open this page in Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen”. On iPhone: Share → Add to Home Screen.'); }
+  document.getElementById('install').onclick = inst; document.getElementById('install2').onclick = inst;
+})();
+</script>
+</body>
+</html>
