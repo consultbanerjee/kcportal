@@ -264,6 +264,21 @@ module.exports = (app) => {
     audit(T(req), req.user.id, 'mail_folder_delete', 'mail', null, p, L.ip(req)); res.json({ ok: true });
   }));
 
+  /* instant list: serve the last list at once, refresh it in the background */
+  const LC = (global.__wmLC = global.__wmLC || new Map());
+  app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET') { LC.clear(); res.on('finish', () => LC.clear()); } next(); });
+  app.get('/api/wm/list', gate, (req, res, next) => {
+    const key = T(req) + '|' + req.originalUrl, c = LC.get(key);
+    const cap = () => { const oj = res.json.bind(res); res.json = (o) => { if (res.statusCode === 200) { if (LC.size > 200) LC.clear(); LC.set(key, { t: Date.now(), o }); } return oj(o); }; };
+    if (req.headers['x-wm-bg'] || !c || Date.now() - c.t > 1800000) { cap(); return next(); }
+    res.json(c.o);
+    if (Date.now() - c.t > 3000 && !c.r) {
+      c.r = 1;
+      const rq = require('http').request({ host: '127.0.0.1', port: process.env.PORT || 3000, path: req.originalUrl, headers: { cookie: req.headers.cookie || '', 'x-wm-bg': '1' } }, (r) => { r.resume(); r.on('end', () => { c.r = 0; }); });
+      rq.on('error', () => { c.r = 0; }); rq.setTimeout(30000, () => rq.destroy()); rq.end();
+    }
+  });
+
   /* message list */
   app.get('/api/wm/list', gate, W(async (req, res) => {
     const tid = T(req), q = L.str(req.query.q, 200), f = L.str(req.query.f, 20), page = Math.max(1, L.int(req.query.page, 1)), per = Math.min(100, Math.max(10, L.int(req.query.per, 50)));
