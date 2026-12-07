@@ -13,6 +13,8 @@ const fontPath = (family, st) => {
   const n = bonum ? { r: 'regular', b: 'bold', i: 'italic', bi: 'bolditalic' }[st] : { r: 'Regular', b: 'Bold', i: 'Italic', bi: 'BoldItalic' }[st];
   return path.join(FONT_DIR, base + n + '.ttf');
 };
+// TeX Gyre Bonum (Bookman) is a CFF font: subsetting it drops glyphs in the PDF, so it is embedded whole
+const canSubset = (p) => p.endsWith('.ttf') && !/texgyre/i.test(p);
 const IN = 72;
 const geo = (fmt) => { const pg = PAGES[fmt.page] || PAGES.A4, m = fmt.m; return { w: pg.w, h: pg.h, top: m.top * IN, bottom: m.bottom * IN, left: m.left * IN, right: m.right * IN }; };
 
@@ -32,10 +34,11 @@ function parse(text) {
     if (/^@PB\s*$/.test(line)) { flushP(); flushT(); cur.blocks.push({ t: 'pb' }); continue; }
     if ((m = line.match(/^@(TH|T)\s+(.*)$/))) { flushP(); (tbl = tbl || []).push({ head: m[1] === 'TH', cells: m[2].split('|').map((s) => s.trim()) }); continue; }
     flushT();
-    if ((m = line.match(/^@(CB|C|R|B|L|I)\s?(.*)$/))) {
+    if ((m = line.match(/^@(CB|C|RHC|RH|R|B|L|I)\s?(.*)$/))) {
       flushP();
       const k = m[1], t = m[2];
-      cur.blocks.push({ t: 'p', text: t, align: k === 'C' || k === 'CB' ? 'c' : k === 'R' ? 'r' : k === 'I' ? 'j' : 'l', bold: k === 'CB' || k === 'B', indent: false, tight: k === 'L' || k === 'C' || k === 'CB' || k === 'R' || k === 'B' });
+      // RH / RHC: a block in the right half of the page (cause titles), left-aligned / centred within that half
+      cur.blocks.push({ t: 'p', text: t, align: k === 'C' || k === 'CB' || k === 'RHC' ? 'c' : k === 'R' ? 'r' : k === 'I' ? 'j' : 'l', bold: k === 'CB' || k === 'B', indent: false, tight: k !== 'I', lind: k === 'RH' || k === 'RHC' ? 2.75 : 0 });
       continue;
     }
     para.push(line.trim());
@@ -48,7 +51,7 @@ const clean = (s) => String(s || '').replace(/[\u2028\u2029]/g, ' ').replace(/\t
 // ---- PDF ----
 async function toPdf(text, fmt, opts = {}) {
   const g = geo(fmt), doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
-  const F = {}; for (const s of ['r', 'b', 'i']) F[s] = await doc.embedFont(fs.readFileSync(fontPath(fmt.font, s)), { subset: fontPath(fmt.font, s).endsWith('.ttf') });
+  const F = {}; for (const s of ['r', 'b', 'i']) F[s] = await doc.embedFont(fs.readFileSync(fontPath(fmt.font, s)), { subset: canSubset(fontPath(fmt.font, s)) });
   const size = fmt.size, lh = size * 1.15 * (fmt.spacing || 1), tw = g.w - g.left - g.right;
   const width = (t, f) => f.widthOfTextAtSize(clean(t), size);
   let letterhead = null;
@@ -59,7 +62,7 @@ async function toPdf(text, fmt, opts = {}) {
     page = doc.addPage([g.w, g.h]); pageNo++;
     if (letterhead && first) page.drawImage(letterhead, { x: 0, y: 0, width: g.w, height: g.h });
     y = g.h - (letterhead && first ? (opts.letterhead.topMm || 50) / 25.4 * IN : g.top); first = false;
-    if (secNum) { const n = pageNo - secOffset; lastNumber = n; const t = 'Page ' + n; page.drawText(t, { x: (g.w - width(t, F.r)) / 2, y: g.bottom / 2 - size / 3, size, font: F.r }); }
+    if (secNum) { const n = pageNo - secOffset; lastNumber = n; const t = fmt.topnum ? String(n) : 'Page ' + n; page.drawText(t, { x: (g.w - width(t, F.r)) / 2, y: fmt.topnum ? g.h - g.top / 2 : g.bottom / 2 - size / 3, size, font: F.r }); }
   };
   const need = (h) => { if (y - h < g.bottom) newPage(); };
   const wrap = (t, f, maxW) => { const words = clean(t).split(' '), out = []; let l = ''; for (const w of words) { const c = l ? l + ' ' + w : w; if (width(c, f) <= maxW || !l) l = c; else { out.push(l); l = w; } } if (l) out.push(l); return out; };
@@ -77,12 +80,12 @@ async function toPdf(text, fmt, opts = {}) {
     for (const b of s.blocks) {
       if (b.t === 'pb') { newPage(); continue; }
       if (b.t === 'p') {
-        const f = b.bold ? F.b : F.r, ind = b.indent ? 0.5 * IN : 0, lines = wrap(b.text, f, tw - ind);
-        const gap = b.tight ? lh * 0.15 : lh * 0.35;
+        const f = b.bold ? F.b : F.r, ind = b.indent ? 0.5 * IN : 0, li = (b.lind || 0) * IN, bw = tw - li, lines = wrap(b.text, f, bw - ind);
+        const blh = b.tight && fmt.tightSpacing ? size * 1.15 * fmt.tightSpacing : lh, gap = b.tight ? blh * 0.15 : lh * (fmt.paraGap != null ? fmt.paraGap : 0.35);
         for (let i = 0; i < lines.length; i++) {
-          need(lh); y -= lh;
+          need(blh); y -= blh;
           const last = i === lines.length - 1;
-          drawLine(lines[i], f, g.left + (i === 0 ? ind : 0), tw - (i === 0 ? ind : 0), b.align, b.align === 'j' && !last);
+          drawLine(lines[i], f, g.left + li + (i === 0 ? ind : 0), bw - (i === 0 ? ind : 0), b.align, b.align === 'j' && !last);
         }
         y -= gap; continue;
       }
@@ -116,7 +119,7 @@ async function toDocx(text, fmt, opts = {}) {
     const kids = [];
     for (const b of s.blocks) {
       if (b.t === 'pb') { kids.push(new D.Paragraph({ children: [new D.PageBreak()] })); continue; }
-      if (b.t === 'p') kids.push(new D.Paragraph({ alignment: A[b.align], spacing: { line, after: b.tight ? 40 : 120 }, indent: b.indent ? { firstLine: 720 } : undefined, children: [run(b.text, b.bold)] }));
+      if (b.t === 'p') kids.push(new D.Paragraph({ alignment: A[b.align], spacing: { line, after: b.tight ? 40 : 120 }, indent: b.indent ? { firstLine: 720 } : b.lind ? { left: Math.round(b.lind * 1440) } : undefined, children: [run(b.text, b.bold)] }));
       else {
         const nc = Math.max(...b.rows.map((r) => r.cells.length));
         kids.push(new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE }, rows: b.rows.map((r) => new D.TableRow({ tableHeader: r.head, children: Array.from({ length: nc }, (_, i) => new D.TableCell({ children: [new D.Paragraph({ spacing: { line: 276 }, children: [run(r.cells[i] || '', r.head)] })] })) })) }));
@@ -131,9 +134,9 @@ async function toDocx(text, fmt, opts = {}) {
 }
 
 // ---- annexures: one stamped PDF per annexure; page numbers continue from the petition ----
-async function annexurePdf({ buf, name, mime }, label, startNo, fmt) {
+async function annexurePdf({ buf, name, mime }, label, startNo, fmt, opts = {}) {
   const g = geo(fmt), out = await PDFDocument.create(); out.registerFontkit(fontkit);
-  const fb = await out.embedFont(fs.readFileSync(fontPath(fmt.font, 'b')), { subset: fontPath(fmt.font, 'b').endsWith('.ttf') }), fr = await out.embedFont(fs.readFileSync(fontPath(fmt.font, 'r')), { subset: fontPath(fmt.font, 'r').endsWith('.ttf') });
+  const fb = await out.embedFont(fs.readFileSync(fontPath(fmt.font, 'b')), { subset: canSubset(fontPath(fmt.font, 'b')) }), fr = await out.embedFont(fs.readFileSync(fontPath(fmt.font, 'r')), { subset: canSubset(fontPath(fmt.font, 'r')) });
   const ext = (name.match(/\.[A-Za-z0-9]+$/) || [''])[0].toLowerCase();
   if (ext === '.pdf') { const src = await PDFDocument.load(buf, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); }
   else if (['.jpg', '.jpeg', '.png'].includes(ext)) {
@@ -147,7 +150,7 @@ async function annexurePdf({ buf, name, mime }, label, startNo, fmt) {
     const { width, height } = p.getSize(), t = label, sz = 11, w = fb.widthOfTextAtSize(t, sz) + 14;
     p.drawRectangle({ x: width - w - 24, y: height - 40, width: w, height: 22, borderColor: rgb(0, 0, 0), borderWidth: 1, color: rgb(1, 1, 1) });
     p.drawText(t, { x: width - w - 17, y: height - 33, size: sz, font: fb });
-    if (startNo) { const n = 'Page ' + (startNo + i); p.drawText(n, { x: (width - fr.widthOfTextAtSize(n, 11)) / 2, y: 18, size: 11, font: fr }); }
+    if (startNo) { const n = opts.topnum ? String(startNo + i) : 'Page ' + (startNo + i); p.drawText(n, { x: (width - fr.widthOfTextAtSize(n, 11)) / 2, y: opts.topnum ? height - 34 : 18, size: 11, font: fr }); }
   });
   return { bytes: Buffer.from(await out.save()), pages: out.getPageCount() };
 }
