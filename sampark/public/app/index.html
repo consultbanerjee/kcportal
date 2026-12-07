@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sampark</title>
+<meta name="theme-color" content="#0b2a5b">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icon.svg">
+<style>
+:root{--navy:#0b2a5b;--blue:#1d4f9c;--gold:#c9a227;--ink:#17202e;--mute:#6b7488;--line:#e3e8f0;--bg:#eef2f7;--me:#dbe7f8;--green:#1f9d55}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:15px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,textarea{font:inherit}
+a{color:var(--blue)}
+.hide{display:none!important}
+#auth{max-width:380px;margin:8vh auto;background:#fff;border-radius:14px;padding:28px;box-shadow:0 8px 30px rgba(11,42,91,.12)}
+#auth h1{color:var(--navy);font-size:26px;margin-bottom:4px}
+#auth p.s{color:var(--mute);margin-bottom:18px}
+#auth input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.btn{border:0;border-radius:8px;padding:10px 16px;background:var(--navy);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.err{color:#b42318;font-size:13px;min-height:18px;margin-bottom:6px}
+#main{display:flex;height:100vh;height:100dvh;max-width:1400px;margin:0 auto;background:#fff;box-shadow:0 0 30px rgba(11,42,91,.08)}
+#side{width:360px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.sh{background:var(--navy);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.sh b{font-size:18px;flex:1}.sh small{display:block;font-weight:400;opacity:.75;font-size:12px}
+.sh button{background:none;border:0;color:#fff;cursor:pointer;font-size:13px;opacity:.9}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:10px;cursor:pointer;color:var(--mute);font-weight:600;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--navy);border-color:var(--gold)}
+.newc{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.newc input{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
+#list{flex:1;overflow:auto}
+.it{display:flex;gap:10px;padding:11px 12px;border-bottom:1px solid #f1f3f8;cursor:pointer;align-items:center}
+.it:hover,.it.on{background:#f4f7fc}
+.av{width:42px;height:42px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.av.site{background:var(--gold);color:var(--navy)}
+.it .tx{flex:1;min-width:0}.it .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .ls{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .rt{text-align:right;font-size:11px;color:var(--mute)}
+.badge{display:inline-block;background:var(--green);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;margin-top:3px}
+.tag{display:inline-block;font-size:10.5px;background:#fff4d6;color:#7a5a00;border-radius:4px;padding:0 5px;margin-left:4px;font-weight:600}
+.sec{padding:8px 12px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;background:#fafbfd}
+#chat{flex:1;display:flex;flex-direction:column;min-width:0;background:#e9eef5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23d6dde8'/%3E%3C/svg%3E")}
+.ch{background:#f7f9fc;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.ch .tx{flex:1;min-width:0}.ch .nm{font-weight:700}.ch .st{font-size:12px;color:var(--mute)}
+.back{display:none;background:none;border:0;font-size:22px;cursor:pointer;color:var(--navy)}
+#msgs{flex:1;overflow:auto;padding:14px 6%}
+.r{display:flex;margin:4px 0}.r.me{justify-content:flex-end}
+.bb{max-width:72%;background:#fff;border-radius:10px;padding:7px 10px 4px;box-shadow:0 1px 1px rgba(0,0,0,.06);white-space:pre-wrap;word-wrap:break-word}
+.me .bb{background:var(--me)}
+.bb .who{font-size:12px;font-weight:700;color:var(--blue);margin-bottom:2px}
+.bb .tm{font-size:10.5px;color:var(--mute);text-align:right;margin-top:2px}
+.bb img{max-width:260px;max-height:260px;border-radius:6px;display:block;margin-bottom:3px}
+.file{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);background:#f1f4f9;border-radius:6px;padding:8px}
+.sys{text-align:center;margin:8px 0}.sys span{background:#fff8e1;color:#6b5200;font-size:12.5px;padding:4px 10px;border-radius:8px}
+.book{display:inline-block;background:var(--gold);color:var(--navy);font-weight:700;text-decoration:none;padding:9px 14px;border-radius:8px;margin:2px 0}
+.typing{font-size:12px;color:var(--mute);padding:0 6% 4px;height:18px}
+.comp{display:flex;gap:8px;padding:10px;background:#f7f9fc;border-top:1px solid var(--line);align-items:flex-end}
+.comp textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:20px;padding:9px 14px;max-height:120px;outline:0}
+.ic{width:42px;height:42px;border-radius:50%;border:0;background:var(--navy);color:#fff;cursor:pointer;font-size:18px;flex-shrink:0}
+.ic.att{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
+.empty h2{color:var(--navy);margin-bottom:8px}
+.toggle{font-size:12px}
+@media(max-width:760px){#side{width:100%}#main.open #side{display:none}#main:not(.open) #chat{display:none}.back{display:block}#msgs{padding:12px 3%}.bb{max-width:86%}}
+</style>
+</head>
+<body>
+<div id="auth" class="hide">
+  <h1>Sampark</h1>
+  <p class="s">Simple one-to-one chat. Sign in with your mobile number.</p>
+  <div id="fIn">
+    <input id="lp" inputmode="tel" placeholder="Mobile number with country code, e.g. 9198XXXXXXXX" autocomplete="tel">
+    <input id="lw" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="err" id="le"></div>
+    <button class="btn" id="lb">Sign in</button> <button class="btn ghost" id="toReg">Create account</button>
+  </div>
+  <div id="fReg" class="hide">
+    <input id="rn" placeholder="Your name" autocomplete="name">
+    <input id="rp" inputmode="tel" placeholder="Mobile number with country code" autocomplete="tel">
+    <input id="rw" type="password" placeholder="Choose a password (8+ characters)" autocomplete="new-password">
+    <div class="err" id="re"></div>
+    <button class="btn" id="rb">Create account</button> <button class="btn ghost" id="toIn">I have an account</button>
+  </div>
+  <p class="s" style="margin-top:16px;font-size:13px">KC LEGAL portal users: open Sampark from the portal and you are signed in automatically.</p>
+</div>
+
+<div id="main" class="hide">
+  <aside id="side">
+    <div class="sh"><b>Sampark<small id="meName"></small></b><button id="out" title="Sign out">Sign out</button></div>
+    <div class="tabs"><button data-t="chats" class="on">Chats</button><button data-t="people">People</button></div>
+    <div class="newc"><input id="np" inputmode="tel" placeholder="New chat: mobile number"><button class="btn sm" id="nb">Chat</button></div>
+    <div id="list"></div>
+  </aside>
+  <section id="chat">
+    <div class="empty" id="welcome"><h2>Sampark</h2><p>Choose a chat, start a new one with a mobile number,<br>or talk to KC LEGAL from the People tab.</p></div>
+    <div class="ch hide" id="chh"><button class="back" id="back">‹</button><div class="av" id="cav"></div><div class="tx"><div class="nm" id="cnm"></div><div class="st" id="cst"></div></div><div id="cact"></div></div>
+    <div id="msgs" class="hide"></div>
+    <div class="typing hide" id="typing"></div>
+    <div class="comp hide" id="comp"><input type="file" id="fi" class="hide"><button class="ic att" id="att" title="Send a file (up to 15 MB)">📎</button><textarea id="ta" rows="1" placeholder="Type a message"></textarea><button class="ic" id="send" title="Send">➤</button></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var BASE = location.pathname.indexOf('/sampark/') === 0 ? '/sampark' : '';
+  var API = BASE + '/api/', KEY = 'sampark_tok' + (BASE ? '_p' : ''), tok = null, me = null, cur = null, convs = [], ws = null, tab = 'chats', typingT = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var ini = function (n) { return esc(String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase()); };
+  var tm = function (iso) { if (!iso) return ''; var d = new Date(iso), t = new Date(); return d.toDateString() === t.toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+  function req(method, p, body, raw) {
+    var h = { Authorization: 'Bearer ' + (tok || '') };
+    if (body && !raw) h['Content-Type'] = 'application/json';
+    if (raw) { h['Content-Type'] = raw.type || 'application/octet-stream'; h['X-File-Name'] = encodeURIComponent(raw.name); }
+    return fetch(API + p, { method: method, headers: h, body: raw ? raw : body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401 && p !== 'login') { signOut(true); } if (!r.ok) throw new Error(j.error || 'Error'); return j; });
+    });
+  }
+  function signOut(silent) { try { localStorage.removeItem(KEY); } catch (e) {} tok = null; if (ws) { ws.onclose = null; ws.close(); } if (!silent) location.reload(); else showAuth(); }
+  function showAuth() { if (BASE) { $('auth').classList.remove('hide'); $('fIn').innerHTML = '<p>Please sign in to the KC LEGAL portal first, then open Sampark again from the portal.</p><p style="margin-top:12px"><a class="btn" href="/#/login" style="text-decoration:none">Open portal sign-in</a></p>'; $('fReg').classList.add('hide'); return; } $('auth').classList.remove('hide'); $('main').classList.add('hide'); }
+  function start(t, u) { tok = t; me = u; try { localStorage.setItem(KEY, t); } catch (e) {} $('auth').classList.add('hide'); $('main').classList.remove('hide'); $('meName').textContent = me.name + (me.phone ? ' · +' + me.phone : ''); if (BASE) $('out').classList.add('hide'); loadConvs(); connect(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); var q = new URLSearchParams(location.search); if (q.get('chat') === 'kclegal') openSite('kclegal'); }
+
+  // boot
+  try { tok = localStorage.getItem(KEY); } catch (e) {}
+  function boot() {
+    if (BASE) return fetch(API + 'portal-session', { method: 'POST', credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); start(j.token, j.user); }); }).catch(function () { showAuth(); });
+    if (tok) return req('GET', 'me').then(function (j) { start(tok, j.user); }).catch(function () { showAuth(); });
+    showAuth();
+  }
+  boot();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  $('toReg').onclick = function () { $('fIn').classList.add('hide'); $('fReg').classList.remove('hide'); };
+  $('toIn').onclick = function () { $('fReg').classList.add('hide'); $('fIn').classList.remove('hide'); };
+  $('lb').onclick = function () { $('le').textContent = ''; req('POST', 'login', { phone: $('lp').value, password: $('lw').value }).then(function (j) { start(j.token, j.user); }).catch(function (e) { $('le').textContent = e.message; }); };
+  $('rb').onclick = function () { $('re').textContent = ''; req('POST', 'register', { name: $('rn').value, phone: $('rp').value, password: $('rw').value }).then(function (j) { start(j.token, j.user); }).catch(function (e) { $('re').textContent = e.message; }); };
+  $('out').onclick = function () { req('POST', 'logout').catch(function () {}).then(function () { signOut(); }); };
+  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { tab = b.dataset.t; [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.classList.toggle('on', x === b); }); render(); }; });
+  $('nb').onclick = function () { var p = $('np').value.trim(); if (!p) return; req('POST', 'convs', { phone: p }).then(function (j) { $('np').value = ''; tab = 'chats'; return loadConvs().then(function () { openConv(j.id); }); }).catch(function (e) { alert(e.message); }); };
+  $('np').onkeydown = function (e) { if (e.key === 'Enter') $('nb').click(); };
+
+  function loadConvs() { return req('GET', 'convs').then(function (j) { convs = j; render(); }); }
+  var people = null;
+  function render() {
+    var L = $('list');
+    if (tab === 'people') {
+      (people ? Promise.resolve(people) : req('GET', 'contacts')).then(function (p) {
+        people = p; var h = '<div class="sec">Chat with</div>';
+        h += p.sites.map(function (s) { return '<div class="it" data-site="' + esc(s.key) + '"><div class="av site">' + ini(s.title) + '</div><div class="tx"><div class="nm">' + esc(s.title) + '</div><div class="ls">' + esc(s.subtitle || 'Legal assistance and appointments') + '</div></div></div>'; }).join('');
+        if (p.colleagues.length) h += '<div class="sec">Your office</div>' + p.colleagues.map(function (c) { return '<div class="it" data-uid="' + c.id + '"><div class="av">' + ini(c.name) + '</div><div class="tx"><div class="nm">' + esc(c.name) + '</div><div class="ls">' + esc(c.role) + '</div></div></div>'; }).join('');
+        h += '<div class="sec">Others</div><div style="padding:12px;color:#6b7488;font-size:13px">Anyone else on Sampark: type their mobile number in the box above.</div>';
+        L.innerHTML = h;
+        [].forEach.call(L.querySelectorAll('[data-site]'), function (x) { x.onclick = function () { openSite(x.dataset.site); }; });
+        [].forEach.call(L.querySelectorAll('[data-uid]'), function (x) { x.onclick = function () { req('POST', 'convs', { user_id: +x.dataset.uid }).then(function (j) { tab = 'chats'; document.querySelector('.tabs [data-t=chats]').click(); return loadConvs().then(function () { openConv(j.id); }); }); }; });
+      });
+      return;
+    }
+    var mine = convs.filter(function (c) { return !c.inbox; }), inbox = convs.filter(function (c) { return c.inbox; });
+    var row = function (c) { var w = c.with || {}; return '<div class="it' + (cur && cur.id === c.id ? ' on' : '') + '" data-id="' + c.id + '"><div class="av' + (w.site ? ' site' : '') + '">' + ini(w.name) + '</div><div class="tx"><div class="nm">' + esc(w.name) + (c.inbox ? '<span class="tag">' + esc(w.siteTitle || 'Website') + '</span>' : '') + (c.inbox && c.bot ? '<span class="tag" style="background:#e6f4ea;color:#1e6b3a">assistant</span>' : '') + '</div><div class="ls">' + esc(c.last || '') + '</div></div><div class="rt">' + tm(c.updated) + (c.unread ? '<br><span class="badge">' + c.unread + '</span>' : '') + '</div></div>'; };
+    var h = mine.map(row).join('') || '<div style="padding:16px;color:#6b7488">No chats yet.</div>';
+    if (inbox.length) h += '<div class="sec">Website chats with your firm</div>' + inbox.map(row).join('');
+    L.innerHTML = h;
+    [].forEach.call(L.querySelectorAll('[data-id]'), function (x) { x.onclick = function () { openConv(+x.dataset.id); }; });
+  }
+  function openSite(k) { req('POST', 'convs/site/' + k).then(function (j) { document.querySelector('.tabs [data-t=chats]').click(); return loadConvs().then(function () { openConv(j.id); }); }).catch(function (e) { alert(e.message); }); }
+
+  function openConv(id) {
+    return req('GET', 'convs/' + id + '/msgs').then(function (j) {
+      cur = j.conv; $('main').classList.add('open');
+      ['chh', 'msgs', 'comp'].forEach(function (x) { $(x).classList.remove('hide'); }); $('welcome').classList.add('hide');
+      var w = cur.with || {};
+      $('cav').textContent = ''; $('cav').innerHTML = ini(w.name); $('cav').className = 'av' + (w.site ? ' site' : '');
+      $('cnm').textContent = w.name;
+      head();
+      $('msgs').innerHTML = ''; j.msgs.forEach(addMsg); scrollEnd(); markRead(j.msgs);
+      var c = convs.find(function (x) { return x.id === id; }); if (c) c.unread = 0; render(); $('ta').focus();
+    }).catch(function (e) { alert(e.message); });
+  }
+  function head() {
+    var w = cur.with || {};
+    $('cst').textContent = cur.inbox ? 'Website chat · ' + (w.siteTitle || '') + (w.phone ? ' · +' + w.phone : '') : cur.kind === 'site' ? (cur.bot ? 'Assistant replies first; an advocate follows up' : 'KC LEGAL office') : (w.phone ? '+' + w.phone : '');
+    $('cact').innerHTML = cur.inbox ? '<button class="btn sm ghost toggle" id="tgl">' + (cur.bot ? 'Take over from assistant' : 'Hand back to assistant') + '</button>' : '';
+    if (cur.inbox) $('tgl').onclick = function () { req('POST', 'convs/' + cur.id + '/bot', { on: !cur.bot }).then(function () { cur.bot = !cur.bot; head(); loadConvs(); }); };
+  }
+  $('back').onclick = function () { $('main').classList.remove('open'); cur = null; render(); };
+  function scrollEnd() { var m = $('msgs'); m.scrollTop = m.scrollHeight; }
+  function addMsg(m) {
+    var box = $('msgs');
+    if (m.type === 'system') { var s = document.createElement('div'); s.className = 'sys'; s.innerHTML = '<span>' + esc(m.body) + '</span>'; box.appendChild(s); return; }
+    var mine = m.sender === me.id, r = document.createElement('div'); r.className = 'r' + (mine ? ' me' : '');
+    var who = !mine && (cur.kind === 'site') ? '<div class="who">' + esc(m.bot ? 'KC LEGAL Assistant' : m.sender_name) + '</div>' : '';
+    var inner = '';
+    if (m.type === 'booking') inner = '<a class="book" target="_blank" rel="noopener" href="' + esc(m.meta && m.meta.url) + '">📅 ' + esc(m.body) + '</a>';
+    else if (m.type === 'file' && m.file) {
+      var url = m.file.url ? BASE + '/' + m.file.url : null;
+      if (!url) inner = '<div class="file">📎 ' + esc(m.file.name) + ' (no longer available)</div>';
+      else if (/^image\//.test(m.file.mime)) inner = '<a href="' + url + '" target="_blank" rel="noopener"><img src="' + url + '" alt="' + esc(m.file.name) + '" loading="lazy"></a>';
+      else inner = '<a class="file" href="' + url + '" target="_blank" rel="noopener">📎 <span>' + esc(m.file.name) + '<br><small style="color:#6b7488">' + Math.max(1, Math.round(m.file.size / 1024)) + ' KB</small></span></a>';
+    } else inner = esc(m.body);
+    r.innerHTML = '<div class="bb">' + who + inner + '<div class="tm">' + tm(m.created) + '</div></div>';
+    box.appendChild(r);
+  }
+  function markRead(list) { if (!cur || !list.length) return; req('POST', 'convs/' + cur.id + '/read', { last: list[list.length - 1].id }).catch(function () {}); }
+
+  function send() {
+    var t = $('ta').value.trim(); if (!t || !cur) return; $('ta').value = ''; grow();
+    req('POST', 'convs/' + cur.id + '/msgs', { text: t }).catch(function (e) { alert(e.message); });
+  }
+  $('send').onclick = send;
+  $('ta').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 760) { e.preventDefault(); send(); } };
+  var lastTyping = 0;
+  $('ta').oninput = function () { grow(); if (cur && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); req('POST', 'convs/' + cur.id + '/typing').catch(function () {}); } };
+  function grow() { var t = $('ta'); t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
+  $('att').onclick = function () { $('fi').click(); };
+  $('fi').onchange = function () { var f = $('fi').files[0]; $('fi').value = ''; if (!f || !cur) return; if (f.size > 15 * 1024 * 1024) return alert('Files up to 15 MB can be sent.'); $('typing').classList.remove('hide'); $('typing').textContent = 'Sending ' + f.name + '…'; req('POST', 'convs/' + cur.id + '/files', null, f).then(function () { $('typing').textContent = ''; }).catch(function (e) { $('typing').textContent = ''; alert(e.message); }); };
+
+  function connect() {
+    var p = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BASE + '/ws?token=' + encodeURIComponent(tok);
+    ws = new WebSocket(p);
+    ws.onmessage = function (e) {
+      var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+      if (d.t === 'msg') {
+        var m = d.m;
+        if (cur && cur.id === m.conv) { addMsg(m); scrollEnd(); $('typing').textContent = ''; if (!document.hidden) markRead([m]); }
+        if (m.sender !== me.id && (document.hidden || !cur || cur.id !== m.conv) && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(m.bot ? 'KC LEGAL Assistant' : m.sender_name || 'Sampark', { body: m.type === 'file' ? '📎 ' + m.body : m.body || '', tag: 'sampark' + m.conv }); } catch (x) {} }
+        loadConvs();
+      } else if (d.t === 'typing' && cur && cur.id === d.conv && d.uid !== me.id) {
+        $('typing').classList.remove('hide'); $('typing').textContent = d.name + ' is typing…'; clearTimeout(typingT); typingT = setTimeout(function () { $('typing').textContent = ''; }, 5000);
+      } else if (d.t === 'conv' && cur && cur.id === d.id) { cur.bot = d.bot; head(); }
+    };
+    ws.onclose = function () { setTimeout(function () { if (tok) connect(); }, 3000); };
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && cur) loadConvs(); });
+})();
+</script>
+</body>
+</html>
