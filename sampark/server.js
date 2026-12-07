@@ -8,14 +8,20 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const Database = require('better-sqlite3');
 const bcrypt = require('bcryptjs');
+const zlib = require('zlib');
+const { Readable } = require('stream');
+const makeStore = require('./store');
 
 const PORT = +process.env.PORT || 3400;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PORTAL = (process.env.PORTAL_URL || 'http://portal:3000').replace(/\/$/, '');
 const PORTAL_PUBLIC = (process.env.PORTAL_PUBLIC_URL || 'https://portal.kclegal.us').replace(/\/$/, '');
 const FIRM_SLUG = process.env.FIRM_SLUG || '';
-const MAX_FILE = 15 * 1024 * 1024;
-const FILE_DAYS = 60;
+const MAX_FILE = 1024 * 1024 * 1024;          // 1 GB per file
+const CHUNK = 8 * 1024 * 1024;               // browser sends files in 8 MB pieces
+const DAY_QUOTA = 3 * 1024 * 1024 * 1024;    // per person per day
+const ARCHIVE_DAYS = 30;                     // chats older than this go to Google Drive
+const DRIVE_FIRM = process.env.DRIVE_FIRM || 'KC LEGAL';
 const OFFICE_ROLES = ['admin', 'advocate', 'staff', 'telecaller', 'accounts'];
 fs.mkdirSync(path.join(DATA, 'files'), { recursive: true });
 
@@ -39,7 +45,14 @@ CREATE INDEX IF NOT EXISTS msgs_conv ON msgs(conv,id);
 CREATE TABLE IF NOT EXISTS reads (conv INTEGER NOT NULL, user_id INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY(conv,user_id));
 CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, token TEXT NOT NULL, name TEXT, mime TEXT, size INTEGER, conv INTEGER, uploader INTEGER,
   created TEXT DEFAULT CURRENT_TIMESTAMP, gone INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, conv INTEGER NOT NULL, user_id INTEGER NOT NULL, name TEXT, mime TEXT, size INTEGER,
+  received INTEGER DEFAULT 0, state TEXT DEFAULT 'open', error TEXT, tries INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS archives (id INTEGER PRIMARY KEY, conv INTEGER NOT NULL, first_id INTEGER, last_id INTEGER, n INTEGER, month TEXT,
+  drive_id TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS arch_conv ON archives(conv,last_id);
 `);
+if (!db.prepare('PRAGMA table_info(files)').all().some((c) => c.name === 'drive_id')) db.exec('ALTER TABLE files ADD COLUMN drive_id TEXT');
+const store = makeStore(db, { DATA, PORTAL, FIRM: DRIVE_FIRM, KEYFILE: path.join(DATA, 'bridge.key') });
 
 const now = () => new Date().toISOString();
 const rand = (n = 24) => crypto.randomBytes(n).toString('hex');
@@ -103,6 +116,7 @@ function addMsg(conv, sender, type, body, fileId, meta) {
 
 // ---------- realtime ----------
 const sockets = new Map(); // ws -> user id
+function pushUser(uid, payload) { const d = JSON.stringify(payload); for (const [ws, u] of sockets) if (u === uid && ws.readyState === 1) ws.send(d); }
 function push(conv, payload) {
   const c = db.prepare('SELECT * FROM convs WHERE id=?').get(conv.id || conv);
   const data = JSON.stringify(payload);
@@ -274,11 +288,31 @@ const convFor = (req, res) => {
   if (!canSee(req.u, c)) { res.status(404).json({ error: 'Chat not found.' }); return null; }
   return c;
 };
-app.get('/api/convs/:id/msgs', auth, (req, res) => {
+// Older messages: first from the server, then (for chats moved to Google Drive) from the monthly archives.
+const archCache = new Map();
+async function archRows(a) {
+  if (archCache.has(a.id)) return archCache.get(a.id);
+  const rows = JSON.parse(zlib.gunzipSync(await store.getBuffer(a.drive_id)).toString('utf8'));
+  archCache.set(a.id, rows); if (archCache.size > 40) archCache.delete(archCache.keys().next().value);
+  return rows;
+}
+app.get('/api/convs/:id/msgs', auth, async (req, res) => {
   const c = convFor(req, res); if (!c) return;
-  const before = +req.query.before || 1e15;
-  const rows = db.prepare('SELECT * FROM msgs WHERE conv=? AND id<? ORDER BY id DESC LIMIT 60').all(c.id, before).reverse();
-  res.json({ conv: { id: c.id, kind: c.kind, site: c.site, bot: !!c.bot, inbox: c.kind === 'site' && c.a !== req.u.id, with: otherParty(req.u, c) }, msgs: rows.map(msgOut) });
+  const before = +req.query.before || 1e15, want = 60;
+  let rows = db.prepare('SELECT * FROM msgs WHERE conv=? AND id<? ORDER BY id DESC LIMIT ?').all(c.id, before, want).reverse();
+  try {
+    let edge = rows.length ? rows[0].id : before;
+    while (rows.length < want) {
+      const a = db.prepare('SELECT * FROM archives WHERE conv=? AND first_id<? ORDER BY last_id DESC LIMIT 1').get(c.id, edge);
+      if (!a) break;
+      const older = (await archRows(a)).filter((m) => m.id < edge);
+      rows = older.slice(-(want - rows.length)).concat(rows);
+      edge = a.first_id;
+    }
+  } catch (e) { console.error('archive read', e.message); }
+  const first = rows.length ? rows[0].id : before;
+  const more = !!(db.prepare('SELECT 1 FROM msgs WHERE conv=? AND id<?').get(c.id, first) || db.prepare('SELECT 1 FROM archives WHERE conv=? AND first_id<?').get(c.id, first));
+  res.json({ conv: { id: c.id, kind: c.kind, site: c.site, bot: !!c.bot, inbox: c.kind === 'site' && c.a !== req.u.id, with: otherParty(req.u, c) }, msgs: rows.map(msgOut), more });
 });
 app.post('/api/convs/:id/msgs', auth, json, limit('msg', 40, 60000), (req, res) => {
   const c = convFor(req, res); if (!c) return;
@@ -312,41 +346,132 @@ app.post('/api/convs/:id/typing', auth, (req, res) => {
   push(c, { t: 'typing', conv: c.id, name: req.u.name, uid: req.u.id }); res.json({ ok: true });
 });
 
-// Files
-app.post('/api/convs/:id/files', auth, limit('file', 20, 600000), express.raw({ type: () => true, limit: MAX_FILE }), (req, res) => {
+// Files: the browser sends a file in 8 MB pieces (resumable); when complete it goes to Google Drive and the server copy is deleted.
+const tmpOf = (id) => path.join(store.TMP, 'u' + id);
+function freeBytes() { try { const s = fs.statfsSync(store.TMP); return s.bavail * s.bsize; } catch (e) { return Infinity; } }
+app.post('/api/convs/:id/uploads', auth, json, limit('upstart', 30, 600000), (req, res) => {
   const c = convFor(req, res); if (!c) return;
-  if (!req.body || !req.body.length) return res.status(400).json({ error: 'Empty file.' });
-  const name = str(decodeURIComponent(req.headers['x-file-name'] || 'file'), 180).replace(/[\\/]/g, '_') || 'file';
-  const mime = str(req.headers['content-type'], 100) || 'application/octet-stream';
-  const tok = rand(16);
-  const fid = db.prepare('INSERT INTO files(token,name,mime,size,conv,uploader) VALUES (?,?,?,?,?,?)').run(tok, name, mime, req.body.length, c.id, req.u.id).lastInsertRowid;
-  fs.writeFileSync(path.join(DATA, 'files', String(fid)), req.body);
-  if (c.kind === 'site' && c.a !== req.u.id && c.bot) db.prepare('UPDATE convs SET bot=0 WHERE id=?').run(c.id);
-  const m = addMsg(c, req.u.id, 'file', name, fid);
-  if (c.kind === 'site' && c.bot && c.a === req.u.id) addMsg(c, botUser().id, 'text', 'Thank you, the file has reached KC LEGAL. An advocate will look at it.');
-  res.json(m);
+  const size = Math.floor(+req.body.size || 0), name = str(req.body.name, 180).replace(/[\\/]/g, '_') || 'file', mime = str(req.body.mime, 100) || 'application/octet-stream';
+  if (size < 1) return res.status(400).json({ error: 'Empty file.' });
+  if (size > MAX_FILE) return res.status(413).json({ error: 'Files up to 1 GB can be sent.' });
+  const today = db.prepare("SELECT COALESCE(SUM(size),0) s FROM uploads WHERE user_id=? AND created > datetime('now','-1 day')").get(req.u.id).s;
+  if (today + size > DAY_QUOTA) return res.status(429).json({ error: 'Daily limit of 3 GB reached. Please try tomorrow.' });
+  if (db.prepare("SELECT COUNT(*) n FROM uploads WHERE user_id=? AND state IN ('open','saving')").get(req.u.id).n >= 3) return res.status(429).json({ error: 'Please wait for your other files to finish.' });
+  if (freeBytes() < size + 3 * 1024 ** 3) return res.status(507).json({ error: 'The server is busy. Please try again in a while.' });
+  const id = rand(16);
+  db.prepare('INSERT INTO uploads(id,conv,user_id,name,mime,size) VALUES (?,?,?,?,?,?)').run(id, c.id, req.u.id, name, mime, size);
+  fs.writeFileSync(tmpOf(id), '');
+  res.json({ id, chunk: CHUNK, received: 0 });
 });
-app.get('/api/files/:id/:tok', (req, res) => {
+const upFor = (req, res) => { const u = db.prepare('SELECT * FROM uploads WHERE id=?').get(String(req.params.uid).slice(0, 40)); if (!u || u.user_id !== req.u.id) { res.status(404).json({ error: 'Upload not found.' }); return null; } return u; };
+app.get('/api/uploads/:uid', auth, (req, res) => { const u = upFor(req, res); if (u) res.json({ received: u.received, size: u.size, state: u.state, error: u.error }); });
+app.put('/api/uploads/:uid', auth, limit('piece', 600, 600000), express.raw({ type: () => true, limit: CHUNK + 1024 }), (req, res) => {
+  const u = upFor(req, res); if (!u) return;
+  if (u.state !== 'open') return res.status(409).json({ received: u.received, state: u.state });
+  const off = +req.query.offset || 0, buf = req.body;
+  if (off !== u.received) return res.status(409).json({ received: u.received, state: u.state });
+  if (!buf || !buf.length || u.received + buf.length > u.size) return res.status(400).json({ error: 'Bad piece.' });
+  fs.appendFileSync(tmpOf(u.id), buf);
+  const got = u.received + buf.length;
+  db.prepare('UPDATE uploads SET received=? WHERE id=?').run(got, u.id);
+  if (got === u.size) { db.prepare("UPDATE uploads SET state='saving' WHERE id=?").run(u.id); saveUpload(u.id); }
+  res.json({ received: got, saving: got === u.size });
+});
+async function saveUpload(uid) {
+  const u = db.prepare('SELECT * FROM uploads WHERE id=?').get(uid); if (!u) return;
+  try {
+    const driveId = await store.putFile(tmpOf(u.id), u.name, u.mime, ['Files', store.month()]);
+    const c = db.prepare('SELECT * FROM convs WHERE id=?').get(u.conv);
+    const fid = db.prepare('INSERT INTO files(token,name,mime,size,conv,uploader,drive_id) VALUES (?,?,?,?,?,?,?)').run(rand(16), u.name, u.mime, u.size, u.conv, u.user_id, driveId).lastInsertRowid;
+    fs.rmSync(tmpOf(u.id), { force: true });
+    db.prepare("UPDATE uploads SET state='done', error=NULL WHERE id=?").run(u.id);
+    if (c.kind === 'site' && c.a !== u.user_id && c.bot) db.prepare('UPDATE convs SET bot=0 WHERE id=?').run(c.id);
+    addMsg(c, u.user_id, 'file', u.name, fid);
+    pushUser(u.user_id, { t: 'upload', id: u.id, state: 'done' });
+    const fresh = db.prepare('SELECT * FROM convs WHERE id=?').get(c.id);
+    if (fresh.kind === 'site' && fresh.bot && fresh.a === u.user_id) addMsg(fresh, botUser().id, 'text', 'Thank you, the file has reached ' + ((siteOf(fresh.site) || {}).title || 'the office') + '. An advocate will look at it.');
+  } catch (e) {
+    console.error('save upload', e.message);
+    db.prepare("UPDATE uploads SET state='error', error=?, tries=tries+1 WHERE id=?").run(String(e.message).slice(0, 200), u.id);
+    pushUser(u.user_id, { t: 'upload', id: u.id, state: 'error', error: 'Could not save the file to Google Drive yet. It will be retried automatically.' });
+  }
+}
+// Download: streamed straight from Google Drive (supports resume / seeking).
+app.get('/api/files/:id/:tok', async (req, res) => {
   const f = db.prepare('SELECT * FROM files WHERE id=? AND token=? AND gone=0').get(+req.params.id, String(req.params.tok));
   if (!f) return res.status(404).send('This file is no longer available.');
-  const inline = /^image\/(png|jpeg|gif|webp)$|^application\/pdf$|^audio\//.test(f.mime);
-  res.set({ 'Content-Type': inline ? f.mime : 'application/octet-stream', 'Content-Disposition': (inline ? 'inline' : 'attachment') + '; filename*=UTF-8\'\'' + encodeURIComponent(f.name), 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
-  fs.createReadStream(path.join(DATA, 'files', String(f.id))).on('error', () => res.status(404).end()).pipe(res);
+  const inline = /^image\/(png|jpeg|gif|webp)$|^application\/pdf$|^audio\/|^video\/(mp4|webm)$/.test(f.mime);
+  res.set({ 'Content-Type': inline ? f.mime : 'application/octet-stream', 'Content-Disposition': (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(f.name), 'Cache-Control': 'private, max-age=86400', 'Accept-Ranges': 'bytes', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" });
+  if (!f.drive_id) { const p = path.join(DATA, 'files', String(f.id)); if (!fs.existsSync(p)) return res.status(404).end(); return fs.createReadStream(p).pipe(res); }
+  try {
+    const r = await store.get(f.drive_id, req.headers.range);
+    if (!r.ok && r.status !== 206) return res.status(502).send('Could not fetch the file from Google Drive. Please try again.');
+    res.status(r.status === 206 ? 206 : 200);
+    for (const h of ['content-length', 'content-range']) { const v = r.headers.get(h); if (v) res.set(h, v); }
+    Readable.fromWeb(r.body).on('error', () => res.destroy()).pipe(res);
+  } catch (e) { res.status(502).send('Could not fetch the file from Google Drive. Please try again.'); }
 });
-// Remove old files to keep the server small
-function sweep() {
-  const old = db.prepare("SELECT id FROM files WHERE gone=0 AND created < datetime('now', ?)").all(`-${FILE_DAYS} days`);
-  for (const f of old) { try { fs.unlinkSync(path.join(DATA, 'files', String(f.id))); } catch (e) {} db.prepare('UPDATE files SET gone=1 WHERE id=?').run(f.id); }
-  db.prepare('DELETE FROM sessions WHERE expires<?').run(now());
+// Small single-request upload kept for older clients; goes the same way (Drive, then deleted here).
+app.post('/api/convs/:id/files', auth, limit('file', 20, 600000), express.raw({ type: () => true, limit: CHUNK }), (req, res) => {
+  const c = convFor(req, res); if (!c) return;
+  if (!req.body || !req.body.length) return res.status(400).json({ error: 'Empty file.' });
+  const id = rand(16), name = str(decodeURIComponent(req.headers['x-file-name'] || 'file'), 180).replace(/[\\/]/g, '_') || 'file';
+  db.prepare("INSERT INTO uploads(id,conv,user_id,name,mime,size,received,state) VALUES (?,?,?,?,?,?,?,'saving')").run(id, c.id, req.u.id, name, str(req.headers['content-type'], 100) || 'application/octet-stream', req.body.length, req.body.length);
+  fs.writeFileSync(tmpOf(id), req.body);
+  saveUpload(id);
+  res.json({ ok: true, saving: true });
+});
+
+// Chats older than 30 days: compressed per chat per month into Google Drive, then removed from the server.
+let archiving = false;
+async function archiveOld() {
+  if (archiving) return; archiving = true; let moved = 0;
+  try {
+    const cutoff = new Date(Date.now() - ARCHIVE_DAYS * 864e5).toISOString();
+    for (const { conv } of db.prepare('SELECT DISTINCT conv FROM msgs WHERE created < ?').all(cutoff)) {
+      const rows = db.prepare('SELECT * FROM msgs WHERE conv=? AND created < ? ORDER BY id').all(conv, cutoff);
+      const byMonth = new Map();
+      for (const r of rows) { const m = String(r.created).slice(0, 7); if (!byMonth.has(m)) byMonth.set(m, []); byMonth.get(m).push(r); }
+      for (const [m, list] of byMonth) {
+        const gz = zlib.gzipSync(Buffer.from(JSON.stringify(list)), { level: 9 });
+        const driveId = await store.putBuffer(gz, `chat-${conv}-${m}-${list[0].id}.json.gz`, 'application/gzip', ['Chats', m]);
+        const ids = list.map((r) => r.id);
+        db.transaction(() => {
+          db.prepare('INSERT INTO archives(conv,first_id,last_id,n,month,drive_id) VALUES (?,?,?,?,?,?)').run(conv, ids[0], ids[ids.length - 1], ids.length, m, driveId);
+          const del = db.prepare('DELETE FROM msgs WHERE id=?'); for (const i of ids) del.run(i);
+        })();
+        moved += ids.length;
+      }
+    }
+    if (moved) { db.pragma('wal_checkpoint(TRUNCATE)'); db.exec('VACUUM'); console.log('archived', moved, 'messages to Google Drive'); }
+  } catch (e) { console.error('archive', e.message); } finally { archiving = false; }
 }
-setInterval(sweep, 6 * 3600000).unref(); sweep();
+// Housekeeping: retry unsaved files, move any old server copies to Drive, clear leftovers.
+async function sweep() {
+  db.prepare('DELETE FROM sessions WHERE expires<?').run(now());
+  for (const u of db.prepare("SELECT * FROM uploads WHERE state='error' AND tries < 20").all()) await saveUpload(u.id);
+  for (const u of db.prepare("SELECT id FROM uploads WHERE (state='open' AND created < datetime('now','-1 day')) OR (state='error' AND tries >= 20)").all()) { fs.rmSync(tmpOf(u.id), { force: true }); db.prepare("UPDATE uploads SET state='dropped' WHERE id=?").run(u.id); }
+  for (const f of db.prepare('SELECT * FROM files WHERE drive_id IS NULL AND gone=0').all()) {
+    const p = path.join(DATA, 'files', String(f.id));
+    if (!fs.existsSync(p)) { db.prepare('UPDATE files SET gone=1 WHERE id=?').run(f.id); continue; }
+    try { const d = await store.putFile(p, f.name, f.mime, ['Files', String(f.created).slice(0, 7)]); db.prepare('UPDATE files SET drive_id=? WHERE id=?').run(d, f.id); fs.rmSync(p, { force: true }); } catch (e) { console.error('move file', e.message); break; }
+  }
+  for (const n of fs.readdirSync(store.TMP)) { const p = path.join(store.TMP, n); try { if (Date.now() - fs.statSync(p).mtimeMs > 2 * 864e5 && !db.prepare("SELECT 1 FROM uploads WHERE 'u'||id=? AND state IN ('open','saving','error')").get(n)) fs.rmSync(p, { force: true }); } catch (e) {} }
+}
+setInterval(() => sweep().catch((e) => console.error('sweep', e.message)), 3 * 3600000).unref();
+setTimeout(() => sweep().catch((e) => console.error('sweep', e.message)), 20000).unref();
+setInterval(() => archiveOld(), 24 * 3600000).unref();
+setTimeout(() => archiveOld(), 5 * 60000).unref();
+if (process.env.ARCHIVE_NOW) setTimeout(() => archiveOld(), 1500);
+// "saving" uploads interrupted by a restart are retried
+for (const u of db.prepare("SELECT id FROM uploads WHERE state='saving'").all()) setTimeout(() => saveUpload(u.id), 15000);
 
 // Static: product page, web app, widget
 const pub_ = path.join(__dirname, 'public');
 app.get('/widget.js', (req, res) => { res.set('Cache-Control', 'public, max-age=600'); res.sendFile(path.join(pub_, 'widget.js')); });
 app.use(express.static(pub_, { maxAge: '10m', index: 'index.html' }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
-app.use((err, req, res, _n) => { if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File is larger than 15 MB.' }); console.error(err); res.status(500).json({ error: 'Something went wrong.' }); });
+app.use((err, req, res, _n) => { if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Piece too large.' }); console.error(err); res.status(500).json({ error: 'Something went wrong.' }); });
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });

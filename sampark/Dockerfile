@@ -7,7 +7,7 @@ RUN npm install --omit=dev --no-audit --no-fund
 FROM node:22-bookworm-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
-COPY package*.json server.js sites.json ./
+COPY package*.json server.js store.js sites.json ./
 COPY public ./public
 ENV NODE_ENV=production DATA_DIR=/data PORT=3400
 VOLUME /data
