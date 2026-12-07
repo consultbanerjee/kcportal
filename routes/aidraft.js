@@ -11,6 +11,7 @@ const L = require('../lib');
 const AI = require('../aicore');
 const H = require('../drafthouse');
 const DOC = require('../draftdoc');
+const WRIT = require('../writdoc');
 const { db, audit } = L;
 const { DATA_DIR } = require('../db');
 
@@ -60,7 +61,7 @@ function system(tid, kind, fmt, hasDocs) {
 Task: prepare ${K.what}.
 ${H.HOUSE}
 
-${H.MARKUP}
+${K.bundle ? 'The writ set is laid out by the portal from the firm\'s sample writ; write it in the writ sheet format at the end of these instructions (no @ markup).' : H.MARKUP}
 
 PAGE SET-UP (applied automatically by the portal, do not describe it): ${fmt.page} paper, ${fmt.font} ${fmt.size} pt, line spacing ${fmt.spacing}, margins top ${m.top}", bottom ${m.bottom}", left ${m.left}", right ${m.right}", justified.
 
@@ -74,7 +75,7 @@ ANNEXURES
 ${K.annexures ? `- Annexures are marked "ANNEXURE ${ann}-1", "ANNEXURE ${ann}-2" ... Include only documents that are among the attached ones and genuinely needed. Number them in the order of first mention in the draft, which must also be strict chronological order of the documents.` : '- This document normally has no annexures; return an empty list unless the instruction says otherwise.'}
 
 OUTPUT FORMAT (exactly this order)
-${K.bundle ? BUNDLE_FMT : '1. The complete draft in the markup above, nothing else before it.'}
+${K.bundle ? '1. The complete writ sheet, nothing before the first "## DETAILS" line.\n' + WRIT.SHEET_FMT : '1. The complete draft in the markup above, nothing else before it.'}
 2. A line exactly "=====ANNEXURES=====" followed by a JSON array only, e.g. [{"n":1,"doc_id":12,"title":"Order dated 12.03.2026 passed by the Collector","date":"2026-03-12"}]. Use [] if none. doc_id must be one of the attached DOCUMENT IDs.
 3. A line exactly "=====NOTES FOR ADVOCATE=====" followed by a short list: placeholders to fill, facts assumed, conflicts between documents, points to verify (limitation, jurisdiction, authorities), and any attached document you could not read.`;
 }
@@ -169,6 +170,8 @@ module.exports = (app) => {
       if (!o.output) throw Object.assign(new Error('The AI returned nothing. Please try again.'), { status: 502 });
       const ann = o.ann.filter((a) => allowed.has(Number(a.doc_id))).map((a, i) => ({ n: Number(a.n) || i + 1, doc_id: Number(a.doc_id), title: String(a.title || '').slice(0, 200), date: String(a.date || '').slice(0, 20) }));
       db.prepare("UPDATE ai_drafts SET status='ready', error=NULL, output=?, notes=?, files=?, annexures=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").run(o.output, [o.notes, ...notes].filter(Boolean).join('\n'), JSON.stringify(names), JSON.stringify(ann), id);
+      // a writ comes out as the whole set at one go: the five papers, the combined set, the petition PDF and the annexure PDFs
+      if (WRIT.isSheet(o.output)) { try { await build(db.prepare('SELECT * FROM ai_drafts WHERE id=?').get(id), req.user.id); } catch (e) { console.error('writ auto-build:', e.message); } }
     });
   });
 
@@ -189,6 +192,7 @@ module.exports = (app) => {
       let old = []; try { old = JSON.parse(ann); } catch (e) {}
       const keep = new Set(old.map((a) => a.doc_id)), na = o.ann.filter((a) => keep.has(Number(a.doc_id))).map((a, i) => ({ n: Number(a.n) || i + 1, doc_id: Number(a.doc_id), title: String(a.title || '').slice(0, 200), date: String(a.date || '').slice(0, 20) }));
       db.prepare("UPDATE ai_drafts SET status='ready', error=NULL, output=?, notes=?, annexures=?, built=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").run(o.output, o.notes, JSON.stringify(na.length || !o.ann.length ? na : old), d.id);
+      if (WRIT.isSheet(o.output)) { try { await build(db.prepare('SELECT * FROM ai_drafts WHERE id=?').get(d.id), req.user.id); } catch (e) { console.error('writ auto-build:', e.message); } }
     });
   });
   app.patch('/api/ai/drafts/:id', gate, (req, res) => {
@@ -205,6 +209,7 @@ module.exports = (app) => {
     for (const f of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir, f));
     let lh = null;
     if (fmt.letterhead) { try { const p = require('./template').publicAsset(t, 'letterhead'); const tpl = db.prepare('SELECT settings FROM tenant_templates WHERE tenant_id=?').get(t); const top = Number(JSON.parse((tpl && tpl.settings) || '{}').top_mm) || 50; if (p) lh = { path: p, topMm: top }; } catch (e) {} }
+    if (WRIT.isSheet(d.output)) return buildWrit(d, userId, dir, title);
     const parts = splitFiles(d.output), body = parts ? (parts.find((x) => /^writ-?\s*body/i.test(x.name)) || parts[0]) : null;
     const mainText = body ? noNum(body.text) : d.output;
     const pdf = await DOC.toPdf(mainText, fmt, { letterhead: lh });
@@ -242,10 +247,49 @@ module.exports = (app) => {
     }
     return files;
   }
+  // writ set from the writ sheet: laid out exactly like the firm's sample (writdoc.js)
+  async function buildWrit(d, userId, dir, title) {
+    const t = d.tenant_id, files = [], wf = WRIT.BODY_FMT;
+    const put = (name, buf, kind, extra = {}) => { fs.writeFileSync(path.join(dir, files.length + '.bin'), buf); files.push({ n: files.length, name, kind, size: buf.length, ...extra }); };
+    const pdf = await DOC.toPdf(WRIT.bodyMarkup(d.output), wf);
+    const ann = (d.annexures ? JSON.parse(d.annexures) : []).sort((x, y) => x.n - y.n), pages = { body: pdf.lastNumber || 0, annex: {} }, annPdfs = [];
+    let no = pdf.lastNumber ? pdf.lastNumber + 1 : 0;
+    for (const a of ann) {
+      const node = db.prepare("SELECT * FROM fs_nodes WHERE id=? AND tenant_id=? AND kind='file'").get(a.doc_id, t), label = `ANNEXURE P-${a.n}`;
+      try {
+        if (!node) throw new Error('document no longer in the folder');
+        const r = await DOC.annexurePdf({ buf: await fsH().readBuffer(t, node), name: node.name }, label, no, wf, { topnum: true });
+        pages.annex[a.n] = r.pages > 1 ? `${no}–${no + r.pages - 1}` : String(no);
+        annPdfs.push({ name: `Annexure P-${a.n} - ${safeName(a.title || node.name)}.pdf`, bytes: r.bytes, pages: r.pages, label }); no += r.pages;
+      } catch (e) { annPdfs.push({ name: `${label} - ${a.title}`, error: String(e.message).slice(0, 160) }); }
+    }
+    const set = await WRIT.buildSet(d.output, { annexures: ann, pages });
+    for (const x of set) put(x.key === 'combined' ? title + ' - complete set.docx' : x.name, x.buf, 'word');
+    put(title + ' - Petition.pdf', pdf.bytes, 'main', { pages: pdf.pages });
+    for (const a of annPdfs) { if (a.error) files.push({ n: files.length, name: a.name, kind: 'annexure', size: 0, error: a.error }); else put(a.name, a.bytes, 'annexure', { pages: a.pages, label: a.label }); }
+    db.prepare('UPDATE ai_drafts SET built=?, last_number=?, updated_at=CURRENT_TIMESTAMP WHERE id=?').run(JSON.stringify(files), pdf.lastNumber || 0, d.id);
+    if (d.client_id && fsH()) {
+      try {
+        const h = fsH(); h.seed(t, d.client_id, userId);
+        const parent = h.ensurePath(t, d.client_id, ['Drafts', title.slice(0, 60)], userId, false);
+        for (const f of files) if (!f.error) await h.putFile(t, { clientId: d.client_id, parent, name: f.name, buffer: fs.readFileSync(path.join(dir, f.n + '.bin')), mime: f.name.endsWith('.pdf') ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', uid: userId });
+      } catch (e) { console.error('draft filing:', e.message); }
+    }
+    return files;
+  }
   // instant single-file download (Word or PDF) of the draft as it stands now; no annexures, nothing saved
   app.get('/api/ai/drafts/:id/download/:fmt', gate, async (req, res) => {
     const d = own(req, req.params.id); if (!d) return res.status(404).json({ error: 'Not found.' });
     if (d.status !== 'ready' || !d.output) return res.status(409).json({ error: 'The draft is not ready yet.' });
+    if (WRIT.isSheet(d.output)) {
+      const f = req.params.fmt; if (!['docx', 'pdf'].includes(f)) return res.status(400).json({ error: 'Choose docx or pdf.' });
+      try {
+        const title = safeName(d.title), buf = f === 'pdf' ? (await DOC.toPdf(WRIT.bodyMarkup(d.output), WRIT.BODY_FMT)).bytes : (await WRIT.buildSet(d.output, { annexures: d.annexures ? JSON.parse(d.annexures) : [] })).pop().buf;
+        audit(d.tenant_id, req.user.id, 'ai_draft_download', 'ai_draft', d.id, f, L.ip(req));
+        res.set({ 'Content-Type': f === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(title + (f === 'pdf' ? ' - Petition.pdf' : ' - complete set.docx'))}` });
+        return res.end(Buffer.from(buf));
+      } catch (e) { console.error(e); return res.status(500).json({ error: 'Could not make the file: ' + String(e.message).slice(0, 150) }); }
+    }
     if (splitFiles(d.output)) return res.status(409).json({ error: 'This is a set of papers. Press "Prepare files" to get each paper as a separate Word file.' });
     const f = req.params.fmt; if (!['docx', 'pdf'].includes(f)) return res.status(400).json({ error: 'Choose docx or pdf.' });
     try {
