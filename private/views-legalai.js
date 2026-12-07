@@ -159,6 +159,7 @@ async function laiSend(e) {
   e.preventDefault(); if (LAI.busy) return;
   const q = $('#laiQ').value.trim();
   if (!q && !LAI.files.length && !LAI.docIds.length && !LAI.caseA) { $('#laiQ').focus(); return; }
+  if (LAI.mode === 'ask' && /\b(draft|prepare|make)\b[^.]{0,40}\b(writ|w\.?p\.?a?)\b/i.test(q)) { try { sessionStorage.setItem('kcDraftPre', JSON.stringify({ kind: 'writ_petition', instruction: q })); } catch (x) {} location.hash = '#/draft'; return; }
   const fd = new FormData(); fd.set('mode', LAI.mode); fd.set('q', q);
   if (LAI.thread) fd.set('thread', LAI.thread);
   if (LAI.matter) fd.set('matter_id', LAI.matter); if (LAI.forum) fd.set('forum', LAI.forum);

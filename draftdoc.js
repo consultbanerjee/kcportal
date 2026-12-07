@@ -123,7 +123,7 @@ async function toDocx(text, fmt, opts = {}) {
         kids.push(new D.Paragraph({ children: [] }));
       }
     }
-    const footer = s.num ? new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ text: 'Page ', font: fmt.font, size: half }), new D.TextRun({ children: [D.PageNumber.CURRENT], font: fmt.font, size: half })] })] }) : new D.Footer({ children: [new D.Paragraph({})] });
+    const footer = s.num && !opts.nonum ? new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ text: 'Page ', font: fmt.font, size: half }), new D.TextRun({ children: [D.PageNumber.CURRENT], font: fmt.font, size: half })] })] }) : new D.Footer({ children: [new D.Paragraph({})] });
     return { properties: { page: { size: { width: tw(pg.w / 72), height: tw(pg.h / 72) }, margin: { top: tw(fmt.m.top), bottom: tw(fmt.m.bottom), left: tw(fmt.m.left), right: tw(fmt.m.right) }, pageNumbers: s.num && s.restart ? { start: 1 } : undefined } }, footers: { default: footer }, children: kids };
   });
   const doc = new D.Document({ creator: opts.author || 'KC Portal', title: opts.title || 'Draft', styles: { default: { document: { run: { font: fmt.font, size: half } } } }, sections: out });

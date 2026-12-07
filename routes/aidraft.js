@@ -44,6 +44,14 @@ function fmtOf(row) {
   return { ...H.PROFILES[prof], page, profile: prof };
 }
 
+const BUNDLE_FMT = `1. The complete SET of papers, each paper introduced by a line exactly "=====FILE: <name>=====" (nothing before the first such line), in this order:
+   =====FILE: Writ-Index===== : the cover page (district line, court heading, W.P.A. No., "Subject matter relating to: Group __ of the Classification List", cause title, Advocate-on-Record block), then the INDEX table (Sl. No. | Particulars | Annexure | Pages), the LIST OF DATES table, the SYNOPSIS and the POINTS OF LAW. Put "@PB" between these parts. No page numbers.
+   =====FILE: Writ-Body===== : the writ petition proper from the cause title through the prayers, the signature block, the AFFIDAVIT and the verification. This is the only paper that carries "Page N" numbers.
+   =====FILE: BackSheet===== : the one-page backing sheet (cause title, "WRIT PETITION", Advocate-on-Record block).
+   =====FILE: Letter===== : the service letter to the Government Pleader and every respondent (numbered addressee list, Re: W.P.A. No., short cause title, "Sir / Madam", the paragraph about the petition being moved, "Please attend at the time of hearing", "Yours faithfully", "Enclo: As above").
+   =====FILE: Vakalatnama===== : the vakalatnama for the petitioners (with the schedule of petitioners where there are several).
+   Then, only for each paper that WE must draft ourselves and that is an annexure or an affidavit (for example a schedule of properties, an affidavit recording an announcement, an affidavit of authority of a petitioner or a body), one more paper: "=====FILE: Annexure P-n - <short title>=====" for an annexure (use its real number in the petition) or "=====FILE: Affidavit - <short title>=====" for a stand-alone affidavit. Do NOT draft papers that are among the attached documents; those are annexed from the files.
+   Do not use @NUM or @NONUM; the portal numbers only the Writ-Body. Every paper has its own cause title where the court expects one.`;
 function system(tid, kind, fmt, hasDocs) {
   const f = AI.firmInfo(tid), K = KINDS[kind] || KINDS.other;
   let rules = AI.getS(tid, 'ai_drafting_rules');
@@ -67,11 +75,18 @@ ANNEXURES
 ${K.annexures ? `- Annexures are marked "ANNEXURE ${ann}-1", "ANNEXURE ${ann}-2" ... Include only documents that are among the attached ones and genuinely needed. Number them in the order of first mention in the draft, which must also be strict chronological order of the documents.` : '- This document normally has no annexures; return an empty list unless the instruction says otherwise.'}
 
 OUTPUT FORMAT (exactly this order)
-1. The complete draft in the markup above, nothing else before it.
+${K.bundle ? BUNDLE_FMT : '1. The complete draft in the markup above, nothing else before it.'}
 2. A line exactly "=====ANNEXURES=====" followed by a JSON array only, e.g. [{"n":1,"doc_id":12,"title":"Order dated 12.03.2026 passed by the Collector","date":"2026-03-12"}]. Use [] if none. doc_id must be one of the attached DOCUMENT IDs.
 3. A line exactly "=====NOTES FOR ADVOCATE=====" followed by a short list: placeholders to fill, facts assumed, conflicts between documents, points to verify (limitation, jurisdiction, authorities), and any attached document you could not read.`;
 }
 const S_ANN = '=====ANNEXURES=====', S_NOTES = '=====NOTES FOR ADVOCATE=====';
+function splitFiles(text) {
+  const re = /^=====FILE:\s*(.+?)\s*=====\s*$/gm, hits = []; let m;
+  while ((m = re.exec(String(text || '')))) hits.push({ name: m[1], at: m.index, end: re.lastIndex });
+  if (!hits.length) return null;
+  return hits.map((h, i) => ({ name: h.name, text: String(text).slice(h.end, i + 1 < hits.length ? hits[i + 1].at : undefined).trim() })).filter((x) => x.text);
+}
+const noNum = (t) => String(t || '').replace(/^@(NONUM|NUM)\s*$/gm, '');
 function splitOut(t) {
   let out = String(t || ''), notes = '', ann = [];
   const ni = out.indexOf(S_NOTES); if (ni >= 0) { notes = out.slice(ni + S_NOTES.length).trim(); out = out.slice(0, ni); }
@@ -191,10 +206,21 @@ module.exports = (app) => {
     for (const f of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir, f));
     let lh = null;
     if (fmt.letterhead) { try { const p = require('./template').publicAsset(t, 'letterhead'); const tpl = db.prepare('SELECT settings FROM tenant_templates WHERE tenant_id=?').get(t); const top = Number(JSON.parse((tpl && tpl.settings) || '{}').top_mm) || 50; if (p) lh = { path: p, topMm: top }; } catch (e) {} }
-    const pdf = await DOC.toPdf(d.output, fmt, { letterhead: lh });
+    const parts = splitFiles(d.output), body = parts ? (parts.find((x) => /^writ-?\s*body/i.test(x.name)) || parts[0]) : null;
+    const mainText = body ? noNum(body.text) : d.output;
+    const pdf = await DOC.toPdf(mainText, fmt, { letterhead: lh });
     const put = (name, buf, kind, extra = {}) => { fs.writeFileSync(path.join(dir, files.length + '.bin'), buf); files.push({ n: files.length, name, kind, size: buf.length, ...extra }); };
-    put(title + (fmt.letterhead ? '.pdf' : ' - Petition.pdf'), pdf.bytes, 'main', { pages: pdf.pages });
-    put(title + '.docx', await DOC.toDocx(d.output, fmt, { title: d.title, author: AI.firmInfo(t).name }), 'word');
+    if (parts) {
+      const one = { ...fmt, m: { top: 1, bottom: 1, left: 1, right: 1 } };
+      for (const x of parts) {
+        const isBody = x === body, small = /^(letter|vakalatnama)/i.test(x.name);
+        put(safeName(x.name) + '.docx', await DOC.toDocx(isBody ? mainText : noNum(x.text), small ? one : fmt, { title: x.name, author: '', nonum: !isBody }), 'word');
+      }
+      put(title + ' - Petition.pdf', pdf.bytes, 'main', { pages: pdf.pages });
+    } else {
+      put(title + (fmt.letterhead ? '.pdf' : ' - Petition.pdf'), pdf.bytes, 'main', { pages: pdf.pages });
+      put(title + '.docx', await DOC.toDocx(d.output, fmt, { title: d.title, author: AI.firmInfo(t).name }), 'word');
+    }
     const ann = d.annexures ? JSON.parse(d.annexures) : [];
     let no = pdf.lastNumber ? pdf.lastNumber + 1 : 0;
     for (const a of ann.sort((x, y) => x.n - y.n)) {
@@ -221,6 +247,7 @@ module.exports = (app) => {
   app.get('/api/ai/drafts/:id/download/:fmt', gate, async (req, res) => {
     const d = own(req, req.params.id); if (!d) return res.status(404).json({ error: 'Not found.' });
     if (d.status !== 'ready' || !d.output) return res.status(409).json({ error: 'The draft is not ready yet.' });
+    if (splitFiles(d.output)) return res.status(409).json({ error: 'This is a set of papers. Press "Prepare files" to get each paper as a separate Word file.' });
     const f = req.params.fmt; if (!['docx', 'pdf'].includes(f)) return res.status(400).json({ error: 'Choose docx or pdf.' });
     try {
       const t = d.tenant_id, fmt = fmtOf(d), title = safeName(d.title); let lh = null;

@@ -20,6 +20,7 @@ route(/^\/draft$/, async (_, q) => {
   const K = Object.fromEntries(kinds.map((k) => [k.id, k]));
   const sync = () => { const k = K[$('#dk').value]; const sel = $('#dp'); if (k.page) { sel.value = k.page; sel.disabled = true; $('#dpn').textContent = k.page === 'A4' ? 'Writ petitions are always on A4.' : 'Suits are always on Legal paper.'; } else { sel.disabled = false; $('#dpn').textContent = 'Choose A4 or Legal for this document.'; } };
   $('#dk').onchange = sync; sync();
+  try { const pre = JSON.parse(sessionStorage.getItem('kcDraftPre') || 'null'); if (pre) { sessionStorage.removeItem('kcDraftPre'); if (K[pre.kind]) { $('#dk').value = pre.kind; sync(); } $('#df').instruction.value = pre.instruction || ''; } } catch (x) {}
   const loadDocs = async () => {
     const cid = $('#dc').value, box = $('#dd'); if (!cid) { box.innerHTML = ''; return; }
     box.innerHTML = '<p class="mute">Loading the client’s documents…</p>';
