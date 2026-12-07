@@ -44,7 +44,7 @@ function jtStrip() {
   const h = location.hash || '';
   if (!JT.some((x) => x[2].test(h))) return;
   const v = document.getElementById('view');
-  if (!v || (v.firstElementChild && v.firstElementChild.id === 'jtabs')) return;
+  if (!v || document.getElementById('jtabs')) return;
   const d = document.createElement('div'); d.id = 'jtabs';
   d.style.cssText = 'display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .8rem;border-bottom:1px solid #ddd';
   d.innerHTML = JT.map((x) => '<a href="' + x[0] + '" style="padding:.55rem .9rem;text-decoration:none;font-weight:600;color:' + (x[2].test(h) ? '#1b2a5c' : '#667') + ';border-bottom:3px solid ' + (x[2].test(h) ? '#c9a227' : 'transparent') + '">' + x[1] + '</a>').join('');

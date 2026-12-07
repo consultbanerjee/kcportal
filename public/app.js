@@ -203,7 +203,7 @@ function navItems() {
   const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']];
   const sec = (g, list) => {
     const xs = list.map(([h, l]) => { const x = has(h); return x ? [h, l || x[1]] : null; }).filter(Boolean);
-    if (!xs.length) return; if (xs.length === 1) { out.push([xs[0][0], g]); return; }
+    if (!xs.length) return; if (g === 'eOffice' || g === 'Case Diary' || g === AINAME) { (window.__GT = window.__GT || {})[g] = xs; out.push([xs[0][0], g]); return; } if (xs.length === 1) { out.push([xs[0][0], g]); return; }
     xs.forEach(([h, l]) => out.push([h, l, g]));
   };
   sec('Folders', [['#/files', 'Folders']]);
@@ -256,7 +256,8 @@ function navHtml(items, active) {
 function layout() {
   const items = navItems(), cur = location.hash.split('?')[0] || '#/';
   const full = location.hash, onCl = ME.role === 'superadmin' && /^#\/firms\?(.*&)?tab=caselaw/.test(full);
-  const active = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
+  const active0 = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
+  const active = (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
   $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand">${TPLC && TPLC.has_logo ? `<img class="blogo" src="/api/template/logo?v=${TPLC.lv}" alt="">` : ''}${esc(FIRM)}<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : 'OFFICE PORTAL'}</small></div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
     ${navHtml(items, active)}

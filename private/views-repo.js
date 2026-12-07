@@ -179,7 +179,7 @@ function rpStrip() {
   const cur = (h.split('?')[0].split('/')[2]) || 'all';
   const d = document.createElement('div'); d.id = 'rpbtns';
   d.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin:0 0 .8rem';
-  d.innerHTML = REPO_CATS.map((c) => '<a href="#/repository/' + c[0] + '" style="padding:.35rem .8rem;border:1px solid ' + (c[0] === cur ? '#1b2a5c' : '#d5d8e2') + ';border-radius:999px;text-decoration:none;font-size:.85rem;background:' + (c[0] === cur ? '#1b2a5c' : '#fff') + ';color:' + (c[0] === cur ? '#fff' : '#1b2a5c') + '">' + esc(c[1]) + '</a>').join('');
+  d.innerHTML = REPO_CATS.map((c) => '<a href="#/repository/' + c[0] + '" style="padding:.22rem .6rem;font-size:.82rem;border:1px solid ' + (c[0] === cur ? '#1b2a5c' : '#d5d8e2') + ';border-radius:999px;text-decoration:none;font-size:.85rem;background:' + (c[0] === cur ? '#1b2a5c' : '#fff') + ';color:' + (c[0] === cur ? '#fff' : '#1b2a5c') + '">' + esc(c[1]) + '</a>').join('');
   v.insertBefore(d, v.firstChild);
 }
 new MutationObserver(rpStrip).observe(document.documentElement, { childList: true, subtree: true });
@@ -200,3 +200,22 @@ function waStrip() {
 }
 new MutationObserver(waStrip).observe(document.documentElement, { childList: true, subtree: true });
 window.addEventListener('hashchange', () => setTimeout(waStrip, 50));
+
+
+/* ===== eOffice, Case Diary, Vakpati: the screens of each section as tabs at the top right (replaces the left-menu drop-downs) ===== */
+function gtStrip() {
+  const h = (location.hash || '').split('?')[0], GT = window.__GT || {};
+  let grp = null;
+  for (const g in GT) { if (GT[g].length > 1 && GT[g].some((x) => h === x[0] || h.startsWith(x[0] + '/'))) { grp = g; break; } }
+  const v = document.getElementById('view'); if (!v) return;
+  const ex = document.getElementById('gtabs');
+  if (!grp) { if (ex) ex.remove(); return; }
+  if (ex && ex.dataset.g === grp && ex.dataset.h === h) return;
+  if (ex) ex.remove();
+  const d = document.createElement('div'); d.id = 'gtabs'; d.dataset.g = grp; d.dataset.h = h;
+  d.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.3rem;margin:0 0 .6rem';
+  d.innerHTML = GT[grp].map((x) => { const on = h === x[0] || h.startsWith(x[0] + '/'); return '<a href="' + x[0] + '" style="padding:.22rem .65rem;font-size:.82rem;border:1px solid ' + (on ? '#1b2a5c' : '#d5d8e2') + ';border-radius:999px;text-decoration:none;background:' + (on ? '#1b2a5c' : '#fff') + ';color:' + (on ? '#fff' : '#1b2a5c') + '">' + esc(x[1]) + '</a>'; }).join('');
+  v.insertBefore(d, v.firstChild);
+}
+new MutationObserver(gtStrip).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('hashchange', () => setTimeout(gtStrip, 50));
