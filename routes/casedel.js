@@ -6,6 +6,7 @@ const L = require('../lib'); const D = require('../db'); const db = D.db;
 for (const c of ['deleted_at TEXT', 'deleted_by INTEGER', 'prev_status TEXT']) { try { db.exec('ALTER TABLE matters ADD COLUMN ' + c); } catch (e) { /* already there */ } }
 const T = (req) => req.user.tenant_id;
 module.exports = (app) => {
+  require('./acctdel')(app); // DELETE MY ACCOUNT (Google Play): registered here so server.js stays untouched
   const get = (req, res, wantDeleted) => { const m = db.prepare('SELECT * FROM matters WHERE id=? AND tenant_id=?').get(L.int(req.params.id), T(req)); if (!m || (wantDeleted ? m.status !== 'deleted' : m.status === 'deleted')) { res.status(404).json({ error: 'Not found.' }); return null; } return m; };
   app.delete('/api/matters/:id', L.need('admin', 'advocate'), (req, res) => {
     const m = get(req, res, false); if (!m) return;
