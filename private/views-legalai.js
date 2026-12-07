@@ -95,7 +95,7 @@ function laiComposer() {
       </div>
       <div class="lai-right">
         <select id="laiMode" class="lai-modesel" title="Task">${(LAI.st.modes || []).map((x) => `<option value="${x.key}" ${x.key === LAI.mode ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
-        <button class="lai-send" id="laiGo" title="Send (Enter)" ${LAI.busy ? 'disabled' : ''}>↑</button>
+        <button class="lai-send" id="laiGo" title="Send (Enter)" ${LAI.busy ? 'disabled' : ''}>↑</button><button type="button" id="laiMic" title="Voice typing (switch on / off)" style="width:34px;height:34px;border-radius:50%;border:1px solid #d9d4c5;background:#fff;cursor:pointer;margin-left:.4rem;font-size:16px;line-height:1">&#127908;</button>
       </div>
     </div></form>
     <p class="lai-foot mute">${esc(LAI_HINT[LAI.mode] || M.label)} ${esc(AINAME)} can make mistakes; anything not found in the library is marked in red.</p>`;
@@ -119,6 +119,7 @@ function laiWire() {
   const f = $('#laiF'), q = $('#laiQ');
   const grow = () => { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 260) + 'px'; };
   q.oninput = grow; q.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
+  { const m = $('#laiMic'); if (m) { m.onmousedown = (e) => e.preventDefault(); m.onclick = () => { const v = document.querySelector('#kcvoice .vb'); if (v) v.click(); else toast('Voice is not available for this login.'); }; } }
   $('#laiMode').onchange = (e) => { LAI.mode = e.target.value; const v = q.value; $('#laiCompBox').innerHTML = laiComposer(); laiWire(); $('#laiQ').value = v; $('#laiQ').focus(); };
   const pm = $('#laiPlusMenu'); $('#laiPlus').onclick = (e) => { e.stopPropagation(); pm.hidden = !pm.hidden; };
   document.addEventListener('click', () => { if (pm) pm.hidden = true; }, { once: true });

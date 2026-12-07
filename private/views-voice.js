@@ -230,7 +230,7 @@
     if (typeof ME === 'undefined' || !ME || ME.role === 'superadmin' || (typeof isClient === 'function' && isClient())) { const o = document.getElementById('kcvoice'); if (o) o.remove(); return; }
     if (document.getElementById('kcvoice')) return;
     const st = document.createElement('style'); st.textContent = `#kcvoice{position:fixed;right:14px;bottom:14px;z-index:900;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:13px Arial,sans-serif}
-      #kcvoice .vb{width:46px;height:46px;border-radius:50%;border:0;background:#1f2a44;color:#fff;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+      #kcvoice .vb{display:none;width:46px;height:46px;border-radius:50%;border:0;background:#1f2a44;color:#fff;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
       #kcvoice.on .vb{background:#c0392b;animation:kcvp 1.4s infinite}@keyframes kcvp{0%{box-shadow:0 0 0 0 rgba(192,57,43,.5)}70%{box-shadow:0 0 0 12px rgba(192,57,43,0)}100%{box-shadow:0 0 0 0 rgba(192,57,43,0)}}
       #kcvoice .vp{background:#fff;border:1px solid #d9d4c5;border-radius:10px;padding:.5rem .6rem;max-width:min(340px,86vw);box-shadow:0 2px 10px rgba(0,0,0,.18)}
       #kcvoice .vp .vs{min-height:1.2em;margin:.3rem 0;word-break:break-word}#kcvoice .vp select{font-size:12px;padding:.15rem}#kcvoice .vp button{font-size:12px;padding:.15rem .5rem}
