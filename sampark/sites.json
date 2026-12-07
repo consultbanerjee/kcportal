@@ -1,0 +1,24 @@
+[
+  {
+    "key": "kclegal",
+    "title": "KC LEGAL",
+    "subtitle": "Advocates, Solicitors, Consultants",
+    "inbox": "KC LEGAL",
+    "bot": true,
+    "in_app": true,
+    "color": "#0b2a5b",
+    "greeting": "Namaskar! This is KC LEGAL. Ask your legal question or book a consultation. Our assistant replies at once and an advocate looks at everything that needs professional judgement.",
+    "origins": ["https://kclegal.us", "https://www.kclegal.us", "https://portal.kclegal.us", "https://sampark.kclegal.us"]
+  },
+  {
+    "key": "rsb",
+    "title": "Raja Satyajit Banerjee",
+    "subtitle": "Chamber: Kolkata (Newtown) and Delhi (Connaught Place)",
+    "inbox": "KC LEGAL",
+    "bot": true,
+    "in_app": false,
+    "color": "#0b2a5b",
+    "greeting": "Namaskar! You are chatting with the chamber of Raja Satyajit Banerjee, Advocate. Consultation is by appointment only. Tell us briefly about your matter, or ask to book an appointment.",
+    "origins": ["https://rajasatyajitbanerjee.com", "https://www.rajasatyajitbanerjee.com"]
+  }
+]
