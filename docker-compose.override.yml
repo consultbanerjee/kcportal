@@ -11,6 +11,15 @@ services:
       - ./social/app.py:/app/app.py:ro
       - ./social/data:/data
     expose: ["8090"]
+  sampark:
+    build: ./sampark
+    restart: unless-stopped
+    environment:
+      - PORTAL_URL=http://portal:3000
+      - PORTAL_PUBLIC_URL=https://portal.kclegal.us
+    volumes:
+      - ./sampark/data:/data
+    expose: ["3400"]
   caddy:
     volumes:
       - ./Caddyfile.kc:/etc/caddy/Caddyfile:ro
