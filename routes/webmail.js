@@ -33,6 +33,7 @@ function connectImap(c) {
   return cl.connect().then(() => cl);
 }
 const pool = new Map();
+setInterval(() => { for (const e of pool.values()) { const c = e.cl; if (c && c.usable !== false && c.noop) c.noop().catch(() => {}); } }, 240000).unref();
 function withImap(tid, fn) {
   let e = pool.get(tid); if (!e) { e = { q: Promise.resolve(), cl: null, t: null }; pool.set(tid, e); }
   const run = e.q.then(async () => {
@@ -40,7 +41,7 @@ function withImap(tid, fn) {
     if (!e.cl || e.cl.usable === false) e.cl = await connectImap(conf(tid));
     try { return await fn(e.cl); }
     catch (err) { if (!e.cl || e.cl.usable === false || /connection|socket|closed|timeout/i.test(String(err && err.message))) { try { e.cl && e.cl.close && e.cl.close(); } catch (x) {} e.cl = null; } throw err; }
-    finally { e.t = setTimeout(() => { const c = e.cl; e.cl = null; if (c) Promise.resolve(c.logout && c.logout()).catch(() => {}); }, 600000); if (e.t.unref) e.t.unref(); }
+    finally { e.t = setTimeout(() => { const c = e.cl; e.cl = null; if (c) Promise.resolve(c.logout && c.logout()).catch(() => {}); }, 21600000); if (e.t.unref) e.t.unref(); }
   });
   e.q = run.catch(() => {});
   return run;
