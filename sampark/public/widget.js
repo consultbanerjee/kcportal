@@ -9,7 +9,7 @@
   fetch(API + 'site/' + encodeURIComponent(SITE)).then(function (r) { return r.json(); }).then(function (c) { if (c && c.key) { cfg = c; build(); } }).catch(function () {});
 
   function build() {
-    var host = document.createElement('div'); host.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483000';
+    var BOT = Math.max(8, Math.min(400, +u.searchParams.get('bottom') || 18)), host = document.createElement('div'); host.style.cssText = 'position:fixed;right:18px;bottom:' + BOT + 'px;z-index:2147483000';
     var root = host.attachShadow({ mode: 'open' }), C = cfg.color || '#0b2a5b';
     root.innerHTML = '<style>*{box-sizing:border-box;font-family:"Segoe UI",system-ui,Arial,sans-serif}' +
       '.b{width:60px;height:60px;border-radius:50%;border:0;background:' + C + ';color:#fff;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;position:relative}' +
