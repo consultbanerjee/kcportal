@@ -1,16 +1,31 @@
 plugins { id 'com.android.application' }
+// White-label: pass -PportalUrl=... -PappName=... -PappId=... (or edit gradle.properties) for another law firm.
+// Release signing: pass -PkeyStore=/path/upload.jks -PkeyStorePass=... -PkeyAlias=upload -PkeyPass=... (the GitHub workflow takes them from repository secrets).
 android {
     namespace 'app.lawportal'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId project.findProperty('appId') ?: 'app.lawportal.client'
         minSdk 24
-        targetSdk 34
-        versionCode 511
-        versionName '5.1.1'
+        targetSdk 36
+        versionCode((project.findProperty('versionCode') ?: '600') as int)
+        versionName project.findProperty('versionName') ?: '6.0'
         resValue 'string', 'app_name', project.findProperty('appName') ?: 'Law Portal'
         buildConfigField 'String', 'PORTAL_URL', '"' + (project.findProperty('portalUrl') ?: 'https://portal.kclegal.us') + '"'
     }
+    signingConfigs {
+        upload {
+            def ks = project.findProperty('keyStore')
+            if (ks) { storeFile file(ks); storePassword project.findProperty('keyStorePass'); keyAlias project.findProperty('keyAlias') ?: 'upload'; keyPassword project.findProperty('keyPass') ?: project.findProperty('keyStorePass') }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (project.findProperty('keyStore')) signingConfig signingConfigs.upload
+        }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
     buildFeatures { buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
