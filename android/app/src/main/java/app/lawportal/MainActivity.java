@@ -6,7 +6,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.window.OnBackInvokedDispatcher;
+import android.view.WindowInsets;
 import android.os.Environment;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -30,7 +33,20 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         web = new WebView(this);
-        setContentView(web);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(web);
+        setContentView(root);
+        // Android 15+ draws apps edge to edge: keep the portal clear of the status bar, navigation bar and keyboard.
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            int l, t, r, bt;
+            if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout()); l = i.left; t = i.top; r = i.right; bt = i.bottom; }
+            else { l = in.getSystemWindowInsetLeft(); t = in.getSystemWindowInsetTop(); r = in.getSystemWindowInsetRight(); bt = in.getSystemWindowInsetBottom(); }
+            v.setPadding(l, t, r, bt);
+            return in;
+        });
+        getWindow().getDecorView().setBackgroundColor(0xFF14213D);
+        // Back button / back gesture (Android 13+ predictive back): go back inside the portal first, then leave the app.
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> { if (web.canGoBack()) web.goBack(); else finish(); });
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
