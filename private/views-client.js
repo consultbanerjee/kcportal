@@ -181,3 +181,31 @@ route(/^\/client\/(\d+)$/, async ([id], p) => {
   if ((tab === 'chat' || tab === 'activity') && !can('admin')) T.classList.add('noprint');
   $$('[data-print]').forEach((b) => (b.onclick = () => window.print()));
 }, { office: true });
+
+/* ===== DELETE MY ACCOUNT (Google Play requirement; all firms) =====
+   Adds two cards to the Account page: "Delete my account" for clients and staff, and "Account deletion requests" for the firm administrator.
+   Server side: routes/acctdel.js. Kept here (not in app.js) so the Account page itself is untouched. */
+(() => {
+  const ar = routes.find((r) => String(r.re) === String(/^\/account$/));
+  if (!ar || ar.__del) return; ar.__del = 1;
+  const orig = ar.fn;
+  ar.fn = async (...a) => {
+    await orig(...a);
+    if (!ME || ME.role === 'superadmin') return;
+    const v = $('#view'); if (!v) return;
+    const dq = await GET('/api/account/delete-request').catch(() => ({ allowed: false, days: 30 }));
+    const dl = ME.role === 'admin' ? await GET('/api/account-deletions').catch(() => []) : [];
+    let h = '';
+    if (ME.role === 'admin') h += `<div class="card"><h2>Account deletion requests</h2>${dl.length ? `<div class="tw"><table><tr><th>Name</th><th>Role</th><th>Asked on</th><th>Reason</th><th>Status</th><th></th></tr>${dl.map((r) => `<tr><td>${esc(r.name || '')}</td><td>${esc(r.role || '')}</td><td>${esc(String(r.requested_at).slice(0, 10))}</td><td>${esc(r.reason || '')}</td><td>${r.status === 'pending' ? pill('pending, due ' + String(r.due).slice(0, 10), 'warn') : pill(r.status, r.status === 'done' ? 'ok' : '')}</td><td>${r.status === 'pending' ? `<button class="btn sm" data-dc="${r.id}">Complete</button> <button class="btn sm ghost" data-du="${r.id}">Undo</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="mute">No requests.</p>'}<p class="mute">The person's login is closed as soon as they ask. Completing erases their login and personal account details; case files, bills and receipts stay with the firm. Pending requests complete by themselves after ${dq.days || 30} days.</p></div>`;
+    if (dq.allowed) h += `<div class="card"><h2>Delete my account</h2><p class="mute">Closes your login at once and deletes your account within ${dq.days} days. Case files, bills and receipts stay with the firm for as long as the law requires.</p><button class="btn ghost" id="delacct" style="color:#b42318;border-color:#b42318">Delete my account</button></div>`;
+    if (!h) return;
+    v.insertAdjacentHTML('beforeend', h);
+    $$('[data-dc]', v).forEach((b) => { b.onclick = () => ask('Complete deletion', [{ name: 'ok', label: 'Type YES to erase this login and its personal details for good', required: true }], 'Complete', async (x) => { if (String(x.ok).trim().toUpperCase() !== 'YES') throw new Error('Type YES to confirm.'); await POST('/api/account-deletions/' + b.dataset.dc + '/complete'); toast('Account deleted.'); go(); }); });
+    $$('[data-du]', v).forEach((b) => { b.onclick = async () => { await POST('/api/account-deletions/' + b.dataset.du + '/undo'); toast('Request undone; the login is open again.'); go(); }; });
+    const d = $('#delacct', v); if (d) d.onclick = () => ask('Delete my account', [
+      { name: 'reason', label: 'Reason (optional)' },
+      { name: 'password', label: 'Your password', type: 'password', required: true },
+      { name: 'confirm', label: 'Type DELETE to confirm', required: true }],
+      'Delete my account', async (x) => { const r = await POST('/api/account/delete-request', x); ME = null; authShell(`<h2>Request received</h2><p>${esc(r.message)}</p><p><a href="#/login">Back to sign in</a></p>`); });
+  };
+})();
