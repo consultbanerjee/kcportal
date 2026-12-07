@@ -183,7 +183,12 @@ async function sendDue() {
     } catch (e) { db.prepare("UPDATE wm_outbox SET status='failed', error=? WHERE id=?").run(String(e.message).slice(0, 200), r.id); }
   }
 }
-function startWorker() { setInterval(() => { sendDue().catch((e) => console.error('webmail outbox', e.message)); }, 30000).unref(); }
+function warmAll() {
+  let rows = []; try { rows = db.prepare('SELECT id FROM tenants').all(); } catch (e) {}
+  const FC = (global.__wmFC = global.__wmFC || new Map());
+  for (const r of rows) { try { if (ready(conf(r.id))) withImap(r.id, (cl) => folders(cl, true)).then((l) => FC.set(r.id, { t: Date.now(), list: l })).catch(() => {}); } catch (e) {} }
+}
+function startWorker() { setTimeout(warmAll, 4000).unref(); setInterval(warmAll, 900000).unref(); setInterval(() => { sendDue().catch((e) => console.error('webmail outbox', e.message)); }, 30000).unref(); }
 
 /* ---------- the safe HTML view of a message ---------- */
 function htmlDoc(p, base, imgs) {
@@ -196,7 +201,7 @@ function htmlDoc(p, base, imgs) {
 
 module.exports = (app) => {
   // The folder list (with counts) is the slowest call to the mail server; keep it for 20 s, and forget it on any change.
-  const FCACHE = new Map();
+  const FCACHE = (global.__wmFC = global.__wmFC || new Map());
   app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET') FCACHE.clear(); next(); });
   const T = (req) => req.user.tenant_id;
   const Ctl = () => require('./control');
@@ -235,8 +240,13 @@ module.exports = (app) => {
   /* folders */
   app.get('/api/wm/folders', gate, W(async (req, res) => {
     const tid = T(req), hit = FCACHE.get(tid), fresh = req.query.fresh === '1';
-    const list = !fresh && hit && Date.now() - hit.t < 20000 ? hit.list : await withImap(tid, (cl) => folders(cl, true));
-    if (!hit || hit.list !== list) FCACHE.set(tid, { t: Date.now(), list });
+    const age = hit ? Date.now() - hit.t : 1e9;
+    let list;
+    if (!fresh && hit && age < 20000) list = hit.list;
+    else if (!fresh && hit && age < 1800000) {
+      list = hit.list;
+      if (!hit.r) { hit.r = 1; withImap(tid, (cl) => folders(cl, true)).then((l) => FCACHE.set(tid, { t: Date.now(), list: l })).catch(() => {}).then(() => { hit.r = 0; }); }
+    } else { list = await withImap(tid, (cl) => folders(cl, true)); FCACHE.set(tid, { t: Date.now(), list }); }
     const sched = db.prepare("SELECT COUNT(*) n FROM wm_outbox WHERE tenant_id=? AND status IN ('scheduled','failed')").get(tid).n + db.prepare("SELECT COUNT(*) n FROM mail_replies WHERE tenant_id=? AND status='scheduled'").get(tid).n;
     res.json({ folders: list, scheduled: sched });
   }));

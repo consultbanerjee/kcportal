@@ -207,5 +207,6 @@ if (require.main === module) {
   require('./routes/caseargs').startWorker();
   require('./routes/casehistory').startWorker();
   require('./routes/wahub').startWorker();
+  require('./routes/webmail').startWorker();
 }
 module.exports = app;
