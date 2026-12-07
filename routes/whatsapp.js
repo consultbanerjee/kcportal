@@ -164,3 +164,26 @@ module.exports = (app) => {
   });
 };
 Object.assign(module.exports, { sendToStaff, welcomePending, setTransport, sendToClient, normPhone, configured, templates });
+
+// Send a PDF (memo etc.) to a client: the file itself goes as a WhatsApp document, never as a link.
+async function sendDocument(t, clientId, buf, filename, caption, userId) {
+  const cl = db.prepare('SELECT id,name,phone,wa_optout FROM clients WHERE id=? AND tenant_id=?').get(clientId, t);
+  if (!cl) throw new Error('Client not found.');
+  const to = normPhone(cl.phone);
+  if (!to) throw new Error('This client has no valid mobile number.');
+  if (cl.wa_optout) throw new Error('This client has asked not to receive WhatsApp messages.');
+  if (!configured(t)) throw new Error('WhatsApp is not set up for your firm.');
+  const c = cfg(t), fd = new FormData();
+  fd.append('messaging_product', 'whatsapp'); fd.append('type', 'application/pdf');
+  fd.append('file', new Blob([buf], { type: 'application/pdf' }), filename);
+  const mr = await transport('POST', GRAPH + '/' + encodeURIComponent(c.phone_id) + '/media', { headers: { Authorization: 'Bearer ' + c.token }, body: fd });
+  const mj = await mr.json();
+  if (mr.status >= 300 || !mj.id) throw new Error((mj.error && mj.error.message) || 'WhatsApp refused the file.');
+  const payload = windowOpen(t, clientId)
+    ? { to: to, type: 'document', document: { id: mj.id, filename: filename, caption: caption } }
+    : { to: to, type: 'template', template: { name: 'kc_memo', language: { code: c.lang }, components: [{ type: 'header', parameters: [{ type: 'document', document: { id: mj.id, filename: filename } }] }, { type: 'body', parameters: [{ type: 'text', text: caption }] }] } };
+  const wid = await graph(t, payload);
+  db.prepare("INSERT INTO wa_messages(tenant_id,client_id,phone,direction,kind,template,body,status,created_by,wa_id) VALUES (?,?,?,'out','document',NULL,?,'sent',?,?)").run(t, clientId, to, caption + ' [' + filename + ']', userId || null, wid || null);
+  return { id: wid };
+}
+module.exports.sendDocument = sendDocument;

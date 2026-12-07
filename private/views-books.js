@@ -12,7 +12,27 @@ route(/^\/books$/, async () => {
   const lk = (id) => '#/files?open=' + id;
   view('<div class="row sp"><h1>Books</h1><span class="mute">' + list.length + ' of ' + S.length + ' subjects</span></div>'
     + '<div class="card"><div class="row sp"><input id="bq" placeholder="Search subjects" value="' + esc(q) + '" style="flex:1;max-width:420px">' + (B.root ? '<a class="btn" href="' + lk(B.root) + '">Folder</a>' : '') + '</div></div>'
-    + '<div class="card"><ul class="list">' + list.map((s) => { const id = B.folders[fname(s[1])]; return '<li><span><b>' + (id ? '<a href="' + lk(id) + '">' + esc(s[1]) + '</a>' : esc(s[1])) + '</b></span></li>'; }).join('') + '</ul></div>');
+    + '<div class="card"><ul class="list">' + list.map((s) => { const id = B.folders[fname(s[1])]; return '<li><span><b>' + (id ? '<a href="#" data-sub="' + id + '">' + esc(s[1]) + '</a>' : esc(s[1])) + '</b></span><div data-sl="' + (id || '') + '" style="margin:.3rem 0 .3rem 1rem"></div></li>'; }).join('') + '</ul></div>');
   const bq = $('#bq');
   if (bq) bq.oninput = () => { location.hash = '#/books' + (bq.value ? '?q=' + encodeURIComponent(bq.value) : ''); };
+  const bkPane = (title, url) => {
+    const old = document.getElementById('bkdrawer'); if (old) old.remove();
+    if (!/[.]pdf$/i.test(title)) { location.href = url.replace('&inline=1', ''); return; }
+    const p = document.createElement('div'); p.id = 'bkdrawer';
+    p.style.cssText = 'position:fixed;top:0;right:0;width:min(60vw,980px);height:100vh;background:#fff;box-shadow:-6px 0 24px rgba(0,0,0,.28);z-index:60;display:flex;flex-direction:column';
+    p.innerHTML = '<div style="display:flex;gap:.5rem;align-items:center;padding:.6rem .8rem;border-bottom:1px solid #ddd"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(title) + '</b><a class="btn sm ghost" target="_blank" href="' + esc(url) + '">New tab</a><button class="btn sm" id="bkdx" type="button">Close</button></div><iframe src="' + esc(url) + '" style="flex:1;border:0;width:100%"></iframe>';
+    document.body.appendChild(p);
+    document.getElementById('bkdx').onclick = () => p.remove();
+    window.addEventListener('hashchange', () => { const q = document.getElementById('bkdrawer'); if (q) q.remove(); }, { once: true });
+  };
+  const bkFill = async (box, pid) => {
+    box.innerHTML = '<span class="mute">Loading...</span>';
+    let r; try { r = await GET('/api/fs/list?parent=' + pid); } catch (e) { box.innerHTML = '<span class="mute">' + esc(e.message) + '</span>'; return; }
+    const it = r.items || [];
+    box.innerHTML = it.length ? it.map((n) => n.kind === 'folder' ? '<div><a href="#" data-fd="' + n.id + '"><b>' + esc(n.name) + '</b></a><div data-fl="' + n.id + '" style="margin-left:1rem"></div></div>' : '<div style="padding:.15rem 0"><a href="#" data-bk="' + n.id + '" data-bn="' + esc(n.name) + '">' + esc(n.name) + '</a> <span class="mute">' + (Math.round((n.size || 0) / 104857.6) / 10) + ' MB</span></div>').join('') : '<span class="mute">No books in this subject yet.</span>';
+    box.querySelectorAll('[data-bk]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); bkPane(x.dataset.bn, '/api/fs/' + x.dataset.bk + '/download?inline=1'); }; });
+    box.querySelectorAll('[data-fd]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); const c = x.parentNode.querySelector('[data-fl]'); if (c.dataset.on) { c.style.display = c.style.display === 'none' ? '' : 'none'; return; } c.dataset.on = '1'; bkFill(c, x.dataset.fd); }; });
+  };
+  document.querySelectorAll('[data-sub]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); const c = x.closest('li').querySelector('[data-sl]'); if (c.dataset.on) { c.style.display = c.style.display === 'none' ? '' : 'none'; return; } c.dataset.on = '1'; bkFill(c, x.dataset.sub); }; });
+
 }, { office: true });

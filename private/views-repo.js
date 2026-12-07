@@ -168,3 +168,35 @@ async function guidelinesView(p) {
   let t; $('#q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(go2, 300); }); $('#g').onchange = go2;
   const gr = $('#gr'); if (gr) gr.onclick = async () => { toast('Reading the courts\' websites. This takes a few minutes.'); const r = await POST('/api/guidelines/run', {}); toast((r.added || 0) + ' new, ' + ((r.errors || []).length) + ' pages not reachable'); go(); };
 }
+
+
+/* ===== Repository: section buttons at the top right of the page (replaces the long left-menu list) ===== */
+function rpStrip() {
+  const h = location.hash || '';
+  if (h.indexOf('#/repository') !== 0 || typeof REPO_CATS === 'undefined') return;
+  const v = document.getElementById('view');
+  if (!v || (v.firstElementChild && v.firstElementChild.id === 'rpbtns')) return;
+  const cur = (h.split('?')[0].split('/')[2]) || 'all';
+  const d = document.createElement('div'); d.id = 'rpbtns';
+  d.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin:0 0 .8rem';
+  d.innerHTML = REPO_CATS.map((c) => '<a href="#/repository/' + c[0] + '" style="padding:.35rem .8rem;border:1px solid ' + (c[0] === cur ? '#1b2a5c' : '#d5d8e2') + ';border-radius:999px;text-decoration:none;font-size:.85rem;background:' + (c[0] === cur ? '#1b2a5c' : '#fff') + ';color:' + (c[0] === cur ? '#fff' : '#1b2a5c') + '">' + esc(c[1]) + '</a>').join('');
+  v.insertBefore(d, v.firstChild);
+}
+new MutationObserver(rpStrip).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('hashchange', () => setTimeout(rpStrip, 50));
+
+
+/* ===== WhatsApp: scheduling button at top right of the WhatsApp page (replaces the left-menu sub-list) ===== */
+function waStrip() {
+  const h = (location.hash || '').split('?')[0];
+  if (h !== '#/whatsapp' && h !== '#/scheduled') return;
+  const v = document.getElementById('view');
+  if (!v || (v.firstElementChild && v.firstElementChild.id === 'wabtn')) return;
+  const onS = h === '#/scheduled';
+  const d = document.createElement('div'); d.id = 'wabtn';
+  d.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin:0 0 .8rem';
+  d.innerHTML = '<a href="#/whatsapp" style="padding:.4rem .9rem;border:1px solid #1b2a5c;border-radius:999px;text-decoration:none;font-size:.9rem;background:' + (onS ? '#fff' : '#1b2a5c') + ';color:' + (onS ? '#1b2a5c' : '#fff') + '">WhatsApp</a><a href="#/scheduled" style="padding:.4rem .9rem;border:1px solid #1b2a5c;border-radius:999px;text-decoration:none;font-size:.9rem;background:' + (onS ? '#1b2a5c' : '#fff') + ';color:' + (onS ? '#fff' : '#1b2a5c') + '">WhatsApp Scheduling</a>';
+  v.insertBefore(d, v.firstChild);
+}
+new MutationObserver(waStrip).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('hashchange', () => setTimeout(waStrip, 50));

@@ -94,6 +94,7 @@ module.exports = (app) => {
     const client = db.prepare('SELECT id FROM clients WHERE id=? AND tenant_id=?').get(L.int(req.body.client_id), T(req));
     const title = L.str(req.body.title, 250);
     if (!L.must(res, client && title, 'Choose a client and enter the matter title.')) return;
+    if (!require('./clientconsent').ok(T(req), client.id)) return res.status(409).json({ error: 'This client has not given consent yet. Ask the client to accept it in the portal (Consent), or record it under Consents, before taking up the work.' });
     const { n, year } = nextNumber(T(req), 'matter');
     const file_no = `${(db.prepare('SELECT prefix FROM tenants WHERE id=?').get(T(req)) || {}).prefix || 'KC'}/M/${pad(n)}/${year}`;
     const r = db.prepare(`INSERT INTO matters(tenant_id,client_id,file_no,title,forum,case_no,opposite_party,stage,assigned_to,summary,created_by)
@@ -124,7 +125,7 @@ module.exports = (app) => {
     m.letters = db.prepare(`SELECT id,ref_no,subject,status,sent_at,read_at FROM letters WHERE matter_id=? ${cli ? "AND client_visible=1 AND status='sent'" : ''} ORDER BY id DESC`).all(m.id);
     if (!cli) {
       m.tasks = db.prepare(`SELECT t.id,t.title,t.status,t.due_date,u.name AS assignee FROM tasks t LEFT JOIN users u ON u.id=t.assigned_to WHERE t.matter_id=? ORDER BY t.id DESC`).all(m.id);
-      m.notings = db.prepare(`SELECT n.*, u.name AS user_name FROM notings n LEFT JOIN users u ON u.id=n.user_id WHERE n.matter_id=? ORDER BY n.id DESC`).all(m.id);
+      m.notings = db.prepare(`SELECT n.*, u.name AS user_name FROM notings n LEFT JOIN users u ON u.id=n.user_id WHERE n.matter_id=? ORDER BY COALESCE(n.sort_order, 0), n.id DESC`).all(m.id);
     } else { delete m.summary; delete m.opposite_party; delete m.labels; }
     try { const e = db.prepare('SELECT snapshot FROM matter_ecourt WHERE matter_id=?').get(m.id); m.ident = e && e.snapshot ? require('./ecourts').identity(JSON.parse(e.snapshot)) : null; } catch (x) { m.ident = null; }
     m.invoices = (!cli && m.my_level !== 'full') ? [] : (cli ? db.prepare(`SELECT id,inv_no,inv_date,status,total_paise FROM invoices WHERE matter_id=? AND status NOT IN ('draft','cancelled')`) :

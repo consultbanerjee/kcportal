@@ -282,7 +282,7 @@ function explorer(host, o) {
 }
 
 /* ===== pages ===== */
-route(/^\/files(?:\/(\d+))?$/, async (cid) => {
+route(/^\/files(?:\/(\d+))?$/, async ([cid]) => {
   let clients = [];
   try { clients = await GET('/api/clients'); } catch (e) { clients = []; }
   clients = (clients || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }));

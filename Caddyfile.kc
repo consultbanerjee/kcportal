@@ -60,3 +60,16 @@ admin.kclegal.us {
 	reverse_proxy kcadmin:3300
 	header Strict-Transport-Security "max-age=31536000"
 }
+
+# Raja Satyajit Banerjee personal page (static, /opt/kcportal/mkt/rsb)
+rajasatyajitbanerjee.com {
+	encode gzip
+	root * /srv/mkt/rsb
+	file_server
+	header Strict-Transport-Security "max-age=31536000"
+	header /photo.jpg Cache-Control "public, max-age=604800"
+	header /*.vcf Content-Type "text/vcard; charset=utf-8"
+}
+www.rajasatyajitbanerjee.com {
+	redir https://rajasatyajitbanerjee.com{uri} permanent
+}

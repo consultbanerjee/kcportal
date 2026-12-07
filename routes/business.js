@@ -203,6 +203,7 @@ module.exports = (app, limiter) => {
     const { ct, slots } = slotsFor(t.id, L.int(b.type_id), date, L.int(b.advocate_id));
     const slot = ct && slots.find((s) => s.start_at === new Date(b.start_at).toISOString());
     if (!L.must(res, slot, 'That time is no longer available. Please pick another.')) return;
+    const clientId0 = req.user && req.user.role === 'client' ? req.user.client_id : null; if (clientId0 ? !require('./clientconsent').ok(t.id, clientId0) : !b.consent) return res.status(400).json({ error: clientId0 ? 'Please accept the consent in your portal (Consent) before booking.' : 'Please read and accept the consent notice to book.' });
     const clientId = req.user && req.user.role === 'client' ? req.user.client_id : null;
     const lead = db.prepare('INSERT INTO leads(tenant_id,name,phone,email,source,issue,stage,client_id) VALUES (?,?,?,?,?,?,?,?)')
       .run(t.id, name, phone, email, 'online booking', L.str(b.issue, 1500), 'booked', clientId);
@@ -210,6 +211,7 @@ module.exports = (app, limiter) => {
     const r = db.prepare(`INSERT INTO appointments(tenant_id,lead_id,client_id,name,phone,email,issue,advocate_id,consult_type_id,start_at,end_at,mode,fee_paise,status,pay_ref,hold_until)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(t.id, lead.lastInsertRowid, clientId, name, phone, email, L.str(b.issue, 1500), slot.advocate_id, ct.id,
       slot.start_at, slot.end_at, 'video', effFee(t.id, slot.advocate_id, ct), 'awaiting_payment', payRef, new Date(Date.now() + 15 * 60000).toISOString());
+    require('./clientconsent').recordBooking(t.id, r.lastInsertRowid, name, phone, email, b, req);
     res.json({ id: r.lastInsertRowid, pay_ref: payRef, fee_paise: effFee(t.id, slot.advocate_id, ct), hold_minutes: 15, start_at: slot.start_at });
   });
 

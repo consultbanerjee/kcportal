@@ -128,6 +128,8 @@
 
   /* ---------- the command table ---------- */
   const CMDS = [
+    [/^(check |read |tell me |read out |what is on |what's on |open )?(my |the |today's |todays )?(cause list|causelist|hearings today|today's hearings)( for today| today)?$/, () => voiceAsk('/api/voice/causelist')],
+    [/^(give me |tell me |read |read out )?(a |the )?(summary|summarise|summarize|status|next date|next hearing)( of| for| on)? (the )?(case of |case |client |matter )?(.+)$/, (m) => voiceAsk('/api/voice/summary?q=' + encodeURIComponent(m[m.length - 1]))],
     [/^(stop listening|voice off|switch off voice|turn off voice|stop voice|बंद करो|বন্ধ করো)$/, () => { voiceSet(false); return 'Voice is off.'; }],
     [/^(help|what can i say|voice help|show commands)$/, () => { voiceHelp(); return 'Commands shown.'; }],
     [/^(switch to |speak |use )?(english|अंग्रेज़ी|अंग्रेजी|इंग्लिश|ইংরেজি)( language)?$/, () => { setLang('en-IN'); return 'English.'; }],
@@ -158,6 +160,7 @@
     [/^(save|save it|save this|submit|send|send it|ok|okay|confirm|apply|search it)$/, (m) => doClick(m[1].replace(/ (it|this)$/, '').replace(/^okay$/, 'ok'))],
     [/^(cancel|close|close this|dismiss|exit|never mind)$/, () => doClick(document.querySelector('.overlay') ? 'cancel' : 'close') || (document.querySelector('.overlay [data-x]') && (document.querySelector('.overlay [data-x]').click(), 'Closed.'))],
   ];
+  function voiceAsk(url) { GET(url).then((r) => { toast(r.text); speak(r.text); }).catch((e) => speak('Sorry. ' + e.message)); return 'Checking…'; }
   function doClick(label) {
     const l = norm(label);
     if (DANGER.test(l) && !(V.pending && V.pending.label === l)) { V.pending = { label: l, until: Date.now() + 10000 }; return 'Say "yes" to confirm: ' + label; }

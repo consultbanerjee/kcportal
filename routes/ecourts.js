@@ -82,6 +82,7 @@ function identity(d) {
 
 function applyToMatter(t, m, d, prev) {
   const b = brief(d), set = [], args = [];
+  try { require('./memos').noteAdvocates(t, m.id, b); } catch (e) { /* memo helper only */ }
   if (!m.case_no && b.case_number) { set.push('case_no=?'); args.push(L.str(b.case_number, 100)); }
   if (!m.forum && b.court) { set.push('forum=?'); args.push(L.str(b.court + (b.district ? ', ' + b.district : ''), 200)); }
   if (!m.opposite_party && (b.respondents.length || b.petitioners.length)) { set.push('opposite_party=?'); args.push(L.str((b.respondents.length ? b.respondents : b.petitioners).join('; '), 250)); }

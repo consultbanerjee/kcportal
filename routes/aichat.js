@@ -184,6 +184,13 @@ module.exports = (app) => {
     const cap = Math.max(10, L.int(AI.getS(t.id, 'chat_daily_cap', '400'), 400));
     const today = db.prepare("SELECT COUNT(*) n FROM chat_messages m JOIN chat_sessions c ON c.id=m.session_id WHERE c.tenant_id=? AND m.role='user' AND m.created_at>=date('now')").get(t.id).n;
     if (today >= cap) return res.status(429).json({ error: 'Our assistant is unavailable at the moment. Please call the office.' });
+    { const f = require('./chatfaq').reply(t.id, text);
+      if (f) {
+        db.prepare('INSERT INTO chat_messages(session_id,role,content) VALUES (?,?,?)').run(s.id, 'user', text);
+        db.prepare('INSERT INTO chat_messages(session_id,role,content) VALUES (?,?,?)').run(s.id, 'assistant', f.answer);
+        db.prepare("UPDATE chat_sessions SET msg_count=msg_count+2, updated_at=datetime('now'), needs_human=MAX(IFNULL(needs_human,0),?) WHERE id=?").run(f.miss ? 1 : 0, s.id);
+        return res.json({ reply: f.answer, booking: !!f.booking, url: f.booking ? siteUrl() + '/#/book?firm=' + t.slug : undefined });
+      } }
     let r;
     try { r = await converse(t, s, text, 'public'); }
     catch (e) { return res.status(e.status === 503 ? 503 : 502).json({ error: 'Sorry, the assistant could not answer just now. Please try again, or call the office.' }); }

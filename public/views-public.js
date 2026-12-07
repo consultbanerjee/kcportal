@@ -20,14 +20,15 @@ route(/^\/book$/, async (_, q) => {
       <label>Date</label><input type="date" id="dd" min="${today()}" value="${sel.date}"><div id="sl" style="margin-top:.8rem"></div></div>
       <form class="card" id="bf" ${sel.slot ? '' : 'hidden'}><h3>Your details</h3><p><b>${sel.slot ? dtm(sel.slot.start_at) : ''}</b> · ${esc(sel.adv ? sel.adv.name : '')} · ${inr(feeOf())}</p>
       <label>Full name</label><input name="name" required value="${ME ? esc(ME.name) : ''}"><label>Mobile number</label><input name="phone" type="tel" required value="${ME && ME.phone ? esc(ME.phone) : ''}"><label>Email</label><input name="email" type="email" required value="${ME ? esc(ME.email) : ''}">
-      <label>Briefly, what is your legal issue?</label><textarea name="issue"></textarea><p class="err" hidden></p><div style="margin-top:1rem"><button class="btn gold" style="width:100%">Continue to payment</button></div></form>`);
+      <label>Briefly, what is your legal issue?</label><textarea name="issue"></textarea><p class="err" hidden></p><div style="margin-top:.8rem"><details><summary class="mute">Read the consent notice</summary><p id="cn" class="mute" style="white-space:pre-wrap"></p></details><label style="display:block;margin-top:.4rem"><input type="checkbox" name="consent"> I have read the consent notice and I agree.</label></div><div style="margin-top:1rem"><button class="btn gold" style="width:100%">Continue to payment</button></div></form>`);
     const ad = $('#ad'); if (ad) ad.onchange = (e) => { sel.adv = info.advocates.find((a) => a.id == e.target.value); sel.slot = null; paint(); if (sel.date) loadSlots(); };
     $('#ty').onchange = (e) => { sel.type = info.types.find((t) => t.id == e.target.value); sel.slot = null; paint(); if (sel.date) loadSlots(); };
     $('#dd').onchange = (e) => { sel.date = e.target.value; sel.slot = null; paint(); loadSlots(); };
     if (sel.date) loadSlots(true);
-    $('#bf').onsubmit = async (e) => {
+    GET(pf('/api/public/consent-notice')).then((r) => { const n = $('#cn'); if (n) n.textContent = r.notice; }).catch(() => {});
+  $('#bf').onsubmit = async (e) => {
       e.preventDefault(); const f = e.target, err = $('.err', f), b = $('button', f); err.hidden = true; b.disabled = true;
-      try { const r = await POST(pf('/api/public/book'), { name: f.name.value, phone: f.phone.value, email: f.email.value, issue: f.issue.value, type_id: sel.type.id, advocate_id: sel.adv ? sel.adv.id : null, start_at: sel.slot.start_at }); location.hash = '#/pay/' + r.pay_ref; }
+      try { const r = await POST(pf('/api/public/book'), { name: f.name.value, phone: f.phone.value, email: f.email.value, consent: !!(f.consent && f.consent.checked), issue: f.issue.value, type_id: sel.type.id, advocate_id: sel.adv ? sel.adv.id : null, start_at: sel.slot.start_at }); location.hash = '#/pay/' + r.pay_ref; }
       catch (ex) { err.hidden = false; err.textContent = ex.message; b.disabled = false; }
     };
   };

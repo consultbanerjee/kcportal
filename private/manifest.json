@@ -29,7 +29,8 @@
     "views-hearboard",
     "views-books",
     "views-workspace",
-    "views-statutes"
+    "views-statutes",
+    "views-sarthac"
   ],
   "sa": [
     "sa-core",

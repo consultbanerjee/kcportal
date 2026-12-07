@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SARTHAC petitions</title><link rel="stylesheet" href="/style.css"></head>
+<body style="padding:1rem;max-width:980px;margin:auto">
+<p><a href="/app/#/dashboard">Back to portal</a></p>
+<h2>SARTHAC petitions</h2>
+<p class="mute">Fetch petitions from the West Bengal SARTHAC site, convert them to searchable text (OCR) in the background, and build the training set the Legal AI learns drafting from. Fetching runs from the office Mac mini Chrome.</p>
+<div class="card" style="padding:1rem;margin:1rem 0" id="st"></div>
+<div class="card" style="padding:1rem;margin:1rem 0">
+<h3>Fetch petitions by date range</h3>
+<label>From <input type="date" id="f1"></label> <label>To <input type="date" id="f2"></label> <label>Max <input type="number" id="fm" value="300" style="width:80px"></label>
+<button class="btn" id="bf">Fetch</button> <span class="mute">or one case:</span> <input id="fc" placeholder="WPA 1234 of 2026" style="width:170px"> <button class="btn" id="bfc">Fetch case</button>
+</div>
+<div class="card" style="padding:1rem;margin:1rem 0">
+<h3>Convert to text (OCR) in background</h3>
+<label>From <input type="date" id="o1"></label> <label>To <input type="date" id="o2"></label>
+<button class="btn" id="bo">Convert range</button> <span class="mute">or one case:</span> <input id="oc" placeholder="WPA 1234 of 2026" style="width:170px"> <button class="btn" id="boc">Convert case</button>
+</div>
+<div class="card" style="padding:1rem;margin:1rem 0">
+<h3>Legal AI training set</h3>
+<p class="mute">Picks petitions of every case type, spread over different dates, fetches and converts them so the AI can learn drafting from them.</p>
+<label>Per case type <input type="number" id="tp" value="10" style="width:70px"></label> <button class="btn" id="bt">Build training set</button>
+</div>
+<div class="card" style="padding:1rem;margin:1rem 0"><h3>Jobs</h3><div id="jb"></div></div>
+<p id="msg" class="mute"></p>
+<script src="/sarthac-admin.js"></script></body></html>

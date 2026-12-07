@@ -76,7 +76,7 @@ route(/^\/pipeline$/, async (_, p) => {
   const me = p.get('who') === 'me', D = await GET('/api/pipeline' + (me ? '?who=me' : ''));
   view(`<div class="row sp"><h1>Case pipeline</h1><span class="tabs" style="margin:0;border:0"><a href="#/pipeline" class="${me ? '' : 'on'}">All open</a><a href="#/pipeline?who=me" class="${me ? 'on' : ''}">Mine</a></span></div>
     <p class="mute">${D.total} open cases by stage. The stage follows the case diary (consultation, notice, reply period, filing, listed in court, disposed).</p>
-    <div style="display:flex;gap:.7rem;overflow-x:auto;align-items:flex-start;padding-bottom:.6rem">${D.columns.map((c) => `<div class="card" style="min-width:210px;max-width:240px;flex:0 0 auto"><h3 style="margin:0 0 .5rem">${esc(c.name)} <span class="mute">${c.cards.length}</span></h3>
+    <div style="display:flex;flex-direction:column;gap:.7rem;padding-bottom:.6rem">${D.columns.map((c) => `<div class="card" style="width:100%;box-sizing:border-box"><h3 style="margin:0 0 .5rem">${esc(c.name)} <span class="mute">${c.cards.length}</span></h3>
       ${c.cards.map((k) => `<a href="#/matter/${k.id}" style="display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;padding:.5rem;margin-bottom:.5rem"><b>${esc(k.file_no)}</b><div>${esc(k.title)}</div><div class="mute">${esc(k.client)}${k.advocate ? ' · ' + esc(k.advocate) : ''}</div>
         <div class="mute">${k.next_hearing ? 'Next: ' + dt(k.next_hearing) : 'No date set'}${k.open_tasks ? ' · ' + k.open_tasks + ' task' + (k.open_tasks > 1 ? 's' : '') : ''}</div></a>`).join('') || '<p class="mute">—</p>'}</div>`).join('')}</div>`);
 }, { roles: ['admin', 'advocate', 'staff'] });

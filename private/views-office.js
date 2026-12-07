@@ -78,6 +78,7 @@ route(/^\/clients$/, async () => {
 /* add a client; optionally create the portal login straight away */
 async function addClient() {
   const canLogin = can('admin', 'advocate', 'staff'), refs = await refList();
+  setTimeout(() => window.clientNameWatch && window.clientNameWatch(), 200);
   return ask('New client', [{ name: 'name', label: 'Full name', required: true }, { name: 'reference', label: 'Reference (through whom the client came)', list: refs, hint: 'Optional. Pick an existing name or type a new one. The client\'s folder is kept under this name.' }, { name: 'phone', label: 'Phone', type: 'tel' }, { name: 'email', label: 'Email', type: 'email', hint: 'Needed if you give the client portal access.' }, { name: 'address', label: 'Address', type: 'textarea' },
     ...(canLogin ? [{ name: 'portal', label: 'Give portal access now (creates a private invitation link)', type: 'checkbox' }] : [])], 'Save', async (v) => {
     if (v.portal && !/^\S+@\S+\.\S+$/.test(v.email)) throw new Error('Enter the client\'s email to give portal access.');
@@ -140,6 +141,7 @@ view(`<div class="row sp"><div><h1 style="margin-bottom:.1rem">${esc(m.title)}</
   if (!cli) { teamCard(id, m); moveCard(id, m); }
   diaryCard(id, m, cli);
   if (!cli && typeof courtCard === 'function') courtCard(id, edit, m);
+  if (!cli && typeof sarthacCard === 'function') sarthacCard(id, m);
   if (!cli && typeof argCard === 'function') argCard(id);
   const dm = $('#dm'); if (dm) dm.onclick = () => ask('Delete this case?', [{ name: 'confirm', label: `It moves to the Recycle Bin, not deleted for good: its papers stay in Google Drive and the firm administrator can restore it at any time. Type ${m.file_no} to confirm`, required: true }], 'Delete case', async (v) => { await api('DELETE', '/api/matters/' + id, { confirm: v.confirm }); toast('Case deleted.'); location.hash = '#/matters'; });
   const elb = $('#elb'); if (elb) elb.onclick = (e) => { e.preventDefault(); editLabels(id, m.labels); };
@@ -161,7 +163,7 @@ async function newTask(matterId) {
 route(/^\/tasks$/, async (_, p) => {
   const vw = p.get('view') || 'mine';
   const rows = await GET('/api/tasks?view=' + vw);
-  view(`<div class="row sp"><h1>Tasks</h1><button class="btn" id="add">Assign task</button></div>
+  view(`<div class="row sp"><h1>Tasks</h1><button class="btn" id="add">+ Add Task</button></div>
     <div class="tabs">${[['mine', 'Mine'], ['assigned', 'Assigned by me'], ['overdue', 'Overdue'], ['all', 'All']].map(([k, l]) => `<a href="#/tasks?view=${k}" class="${vw === k ? 'on' : ''}">${l}</a>`).join('')}</div>
     <div class="card">${rows.length ? `<ul class="list">${rows.map((t) => `<li><span><b>${esc(t.title)}</b> ${t.priority === 'high' ? pill('high', 'bad') : ''}<div class="mute">${esc(t.assignee || '')}${t.file_no ? ' · ' + esc(t.file_no) : ''} · due ${dt(t.due_date)}${t.assigner ? ' · by ' + esc(t.assigner) : ''}</div>${t.details ? `<div>${esc(t.details)}</div>` : ''}</span>
       <button class="btn sm ghost" data-rm="${t.id}" style="margin-right:.4rem">${t.remind_at ? 'Reminder set' : 'Remind'}</button><select data-t="${t.id}" style="width:auto">${['todo', 'doing', 'review', 'done'].map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></li>`).join('')}</ul>` : '<p class="mute">Nothing here.</p>'}</div>`);
@@ -262,18 +264,114 @@ route(/^\/register$/, async (_, p) => {
 route(/^\/dak$/, async () => { location.hash = '#/register?kind=in'; }, { roles: ['admin', 'advocate', 'staff'] });
 
 /* ===== messages ===== */
+/* ===== Chat (client) and Grievance Redressal (office) ===== */
+const linkify = (s) => esc(s).split(' ').map((w) => w.indexOf('#/') === 0 ? '<a href="' + w + '">' + w + '</a>' : w).join(' ').split(String.fromCharCode(10)).join('<br>');
+const chatClient = async () => {
+  const rows = await GET('/api/chat/me');
+  const bub = (m) => '<div class="msg ' + (m.role === 'client' ? 'me' : '') + '"><small>' + (m.role === 'client' ? 'You' : (m.role === 'bot' ? 'Auto-reply' : 'Office')) + ' · ' + dtm(m.created_at) + '</small>' + linkify(m.body) + '</div>';
+  view('<h1>Chat with the office</h1><p class="mute">Ask for your next hearing date, orders, copies of your petition or reply, or book a consultation. One consultation every two months is free. Anything we cannot answer here goes to our team.</p><div class="card">' + (rows.length ? rows.map(bub).join('') : '<p class="mute">No messages yet.</p>') + '<div class="row" style="margin:.6rem 0;flex-wrap:wrap;gap:.4rem">' + ['Next hearing date', 'Latest order', 'Copy of petition', 'Book appointment'].map((q) => '<button type="button" class="btn ghost sm qk">' + q + '</button>').join('') + '</div><form id="cf" class="row" style="flex-wrap:nowrap"><input name="b" placeholder="Type your question…" required autocomplete="off"><button class="btn">Send</button></form></div>');
+  const send = async (b) => { try { await POST('/api/chat/me', { body: b }); go(); } catch (x) { toast(x.message, 'err'); } };
+  $('#cf').onsubmit = (e) => { e.preventDefault(); send(e.target.b.value); };
+  document.querySelectorAll('.qk').forEach((b) => { b.onclick = () => send(b.textContent); });
+};
+const grvList = async () => {
+  const rows = await GET('/api/grievance');
+  const web = await GET('/api/grievance-web');
+  view('<div class="row sp"><h1>Grievance Redressal of Clients</h1><a class="btn ghost sm" href="#/chatfaq">Website chatbot answers</a></div><p class="mute">Every client chat is recorded here, including the automatic answers, and so are website visitors the chatbot could not settle. A red mark means a question is unanswered and nobody has replied yet.</p><div class="card"><h2>Client portal chats</h2>' + (rows.length ? '<ul class="list">' + rows.map((r) => '<li><a href="#/messages?client=' + r.client_id + '">' + esc(r.name) + '</a> ' + (r.open_n ? '<span style="color:#c62828;font-weight:700">● ' + r.open_n + ' unanswered</span> <span class="mute">since ' + dtm(r.oldest) + '</span>' : pill('all answered', 'ok')) + '<div class="mute">' + r.n + ' messages · last ' + dtm(r.last_at) + '</div></li>').join('') + '</ul>' : '<p class="mute">No client chats yet.</p>') + '</div><div class="card"><h2>Website visitors</h2><p class="mute">The chatbot could not settle these, or the visitor asked for someone from the office.</p>' + (web.length ? '<ul class="list">' + web.map((w) => '<li><span style="color:#c62828;font-weight:700">● </span>' + esc(w.name || 'Visitor') + ' <span class="mute">' + esc(w.phone || w.email || 'no details') + ' · ' + w.msg_count + ' messages · ' + dtm(w.updated_at) + '</span> <a href="#/chats">open</a></li>').join('') + '</ul>' : '<p class="mute">None waiting.</p>') + '</div>');
+};
+const grvThread = async (cid) => {
+  const d = await GET('/api/grievance/' + cid);
+  const bub = (m) => '<div class="msg ' + (m.role === 'staff' ? 'me' : '') + '"><small>' + esc(m.role === 'client' ? d.name : (m.role === 'bot' ? 'Auto-reply' : (m.staff_name || 'Office'))) + ' · ' + dtm(m.created_at) + (m.needs_human && !m.resolved ? ' <b style="color:#c62828">● needs reply</b>' : '') + '</small>' + linkify(m.body) + '</div>';
+  view('<div class="row sp noprint"><h1>Grievance: ' + esc(d.name) + '</h1><span class="row"><a class="btn ghost sm" href="#/messages">← All</a><button class="btn ghost sm" id="rs">Mark resolved</button></span></div><div class="card">' + (d.rows.length ? d.rows.map(bub).join('') : '<p class="mute">No messages.</p>') + '<form id="rf" class="row noprint" style="margin-top:1rem;flex-wrap:nowrap"><input name="b" placeholder="Reply to the client…" required><button class="btn">Send</button></form></div>');
+  $('#rf').onsubmit = async (e) => { e.preventDefault(); try { await POST('/api/grievance/' + cid + '/reply', { body: e.target.b.value }); go(); } catch (x) { toast(x.message, 'err'); } };
+  $('#rs').onclick = async () => { try { await POST('/api/grievance/' + cid + '/resolve', {}); go(); } catch (x) { toast(x.message, 'err'); } };
+};
 route(/^\/messages$/, async (_, p) => {
+  if (isClient()) return chatClient();
   const cid = p.get('client');
-  const thread = async (clientId) => {
-    const rows = await GET('/api/messages' + (clientId ? '?client_id=' + clientId : ''));
-    return `<div class="card${can('admin') ? '' : ' noprint'}">${rows.length ? rows.map((m) => `<div class="msg ${m.from_user === ME.id ? 'me' : ''}"><small>${esc(m.from_name)} · ${dtm(m.created_at)}</small>${esc(m.body)}</div>`).join('') : '<p class="mute">No messages yet.</p>'}
-      <form id="mf" class="row" style="margin-top:1rem;flex-wrap:nowrap"><input name="b" placeholder="Write a message…" required><button class="btn">Send</button></form></div>`;
+  return cid ? grvThread(cid) : grvList();
+});
+
+
+/* ===== Website chatbot answers (opened from Grievance) ===== */
+route(/^[/]chatfaq$/, async () => {
+  const d = await GET('/api/chatfaq');
+  const row = (f) => '<li><b>' + esc(f.q) + '</b>' + (f.active ? '' : ' ' + pill('off', 'warn')) + '<div>' + esc(f.a) + '</div><div class="mute">' + (f.keywords ? 'Keywords: ' + esc(f.keywords) + ' · ' : '') + f.hits + ' times answered · <a href="#" data-t="' + f.id + '">' + (f.active ? 'turn off' : 'turn on') + '</a> · <a href="#" data-d="' + f.id + '">delete</a></div></li>';
+  view('<div class="row sp"><h1>Website chatbot: questions and answers</h1><a class="btn ghost sm" href="#/messages">← Grievance</a></div><p class="mute">The website chat answers only from this list. It never shows client documents, judgments from our database or anything from the internet. When it cannot answer, it offers an online consultation and the question appears below so that you can add an answer.</p>'
+    + '<div class="card"><h2>Try it</h2><form id="tf" class="row" style="flex-wrap:nowrap"><input name="t" placeholder="Type a visitor question" required><button class="btn">Test</button></form><div id="tr" class="mute" style="margin-top:.5rem"></div></div>'
+    + (d.misses.length ? '<div class="card"><h2>Unanswered visitor questions</h2><ul class="list">' + d.misses.map((m) => '<li>' + esc(m.text) + ' <span class="mute">(' + m.n + 'x)</span> <a href="#" data-a="' + m.id + '">add answer</a> · <a href="#" data-x="' + m.id + '">dismiss</a></li>').join('') + '</ul></div>' : '')
+    + '<div class="card"><h2>Add a question</h2><form id="af"><input name="q" placeholder="Question" required><textarea name="a" rows="3" placeholder="Answer" required></textarea><input name="k" placeholder="Keywords, comma separated (optional)"><label><input type="checkbox" name="bk"> Show the Book appointment button with this answer</label><button class="btn">Add</button></form></div>'
+    + '<div class="card"><h2>Add many at once</h2><p class="mute">One per line: Question | Answer | keywords (optional)</p><form id="bf"><textarea name="t" rows="6" required></textarea><button class="btn">Import</button></form></div>'
+    + '<div class="card"><h2>' + d.faqs.length + ' questions</h2><ul class="list">' + d.faqs.map(row).join('') + '</ul></div>');
+  const act = async (url, body) => { try { await POST(url, body || {}); go(); } catch (x) { toast(x.message, 'err'); } };
+  $('#tf').onsubmit = async (e) => { e.preventDefault(); try { const r = await POST('/api/chatfaq/test', { text: e.target.t.value }); $('#tr').innerHTML = (r.matched ? pill('answered', 'ok') : pill('no answer', 'warn')) + ' ' + esc(r.answer); } catch (x) { toast(x.message, 'err'); } };
+  $('#af').onsubmit = (e) => { e.preventDefault(); act('/api/chatfaq', { q: e.target.q.value, a: e.target.a.value, keywords: e.target.k.value, book: e.target.bk.checked }); };
+  $('#bf').onsubmit = async (e) => { e.preventDefault(); try { const r = await POST('/api/chatfaq/import', { text: e.target.t.value }); toast(r.added + ' added'); go(); } catch (x) { toast(x.message, 'err'); } };
+  document.querySelectorAll('[data-t]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); act('/api/chatfaq/' + a.dataset.t + '/toggle'); }; });
+  document.querySelectorAll('[data-d]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); act('/api/chatfaq/' + a.dataset.d + '/delete'); }; });
+  document.querySelectorAll('[data-x]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); act('/api/chatfaq/miss/' + a.dataset.x + '/dismiss'); }; });
+  document.querySelectorAll('[data-a]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); const m = d.misses.find((x) => String(x.id) === a.dataset.a); $('#af').q.value = m.text; $('#af').a.focus(); }; });
+});
+
+/* ===== client consent (client portal) ===== */
+route(/^[/]consent$/, async () => {
+  const r = await GET('/api/my/consent');
+  const on = (p) => r.given.indexOf(p) >= 0;
+  const all = [r.required].concat(r.optional);
+  const row = (p) => '<label style="display:block;margin:.5rem 0"><input type="checkbox" name="p" value="' + esc(p) + '"' + (on(p) ? ' checked' : '') + (p === r.required && on(p) ? ' disabled' : '') + '> ' + (p === r.required ? '<b>' + esc(p) + '</b> (needed before a consultation or any work)' : esc(p)) + '</label>';
+  view('<h1>Consent</h1>' + (r.needed ? '<div class="card" style="border-left:4px solid #c0392b"><b>Please give your consent.</b> The firm needs it before a consultation and before taking up your work.</div>' : '<div class="card" style="border-left:4px solid #2e7d32"><b>Your consent is on record.</b> You can change the optional permissions below at any time.</div>')
+    + '<div class="card"><h3>What you are agreeing to</h3><p style="white-space:pre-wrap">' + esc(r.notice) + '</p></div>'
+    + '<form class="card" id="cf">' + all.map(row).join('') + '<label>Type your full name to sign</label><input name="name" value="' + esc((ME && ME.name) || '') + '" required><p class="err hidden"></p><div style="margin-top:1rem"><button class="btn gold">Save my consent</button></div><p class="mute">Your name, the date and time and your device address are recorded with your consent.</p></form>');
+  $('#cf').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, err = $('.err', f);
+    const chosen = Array.from(f.querySelectorAll('input[name=p]')).filter((x) => x.checked || x.disabled).map((x) => x.value);
+    try {
+      await POST('/api/my/consent', { purposes: chosen, name: f.name.value });
+      for (const p of r.optional) { if (on(p) && chosen.indexOf(p) < 0) await POST('/api/my/consent/withdraw', { purpose: p }); }
+      toast('Consent saved. Thank you.'); go('#/consent');
+    } catch (x) { err.hidden = false; err.textContent = x.message; }
   };
-  const wire = (clientId) => { $('#mf').onsubmit = async (e) => { e.preventDefault(); try { await POST('/api/messages', { body: e.target.b.value, client_id: clientId }); go(); } catch (x) { toast(x.message, true); } }; };
-  if (isClient()) { view(`<h1>Messages</h1><p class="mute">Write to the office about your case. For anything urgent, please also call.</p>${await thread()}`); wire(); return; }
-  if (cid) { view(`<div class="row sp noprint"><h1>Conversation</h1><span class="row">${can('admin') ? `<a class="btn ghost sm" href="#/client/${cid}?tab=chat">Print / Save as PDF</a>` : ''}<a class="btn ghost sm" href="#/messages">← All</a></span></div>${await thread(cid)}`); wire(cid); return; }
-  const rows = await GET('/api/messages');
-  view(`<h1>Client messages</h1><div class="card">${rows.length ? `<ul class="list">${rows.map((r) => `<li><a href="#/messages?client=${r.client_id}">${esc(r.name)}</a>${r.unread ? pill(r.unread + ' new', 'warn') : ''}</li>`).join('')}</ul>` : '<p class="mute">No messages yet.</p>'}</div>`);
+});
+
+/* ===== recordings: voice and video to text (Vakpati) ===== */
+route(/^[/]recordings$/, async () => {
+  let D = { rows: [], key_set: true, ffmpeg: false }, open = null, timer = null;
+  const ST = { queued: 'Waiting', working: 'Converting to text…', done: 'Done', error: 'Problem', waiting_key: 'Waiting for key' };
+  const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+  const isAdmin = () => ME && ME.role === 'admin';
+  const draw = () => {
+    let h = '';
+    if (!D.key_set) h += '<div class="card" style="border-left:4px solid #c0392b"><b>Speech-to-text key needed.</b> Recordings are saved and queued, and will be converted as soon as the key is added. ' + (isAdmin() ? '<button class="btn sm" id="setkey" type="button">Add key</button>' : 'Ask the admin to add it.') + '</div>';
+    h += '<div class="card"><h3>Add a recording</h3><p class="mute">Choose a voice or video file. You can close this page after uploading: the copy goes to Google Drive (folder KcLegal_Recording) and the conversion to text carries on in the background. The text appears here when ready.' + (D.ffmpeg ? '' : ' Files up to 24 MB are converted until the audio converter is installed on the server.') + '</p>'
+      + '<input id="rt" placeholder="Title (for example: Client call, Mr Sen, 7 Dec)" style="width:100%;box-sizing:border-box;margin:.4rem 0"><input type="file" id="rf" accept="audio/*,video/*,.m4a,.mp3,.wav,.mp4,.mov,.webm,.ogg" style="margin:.4rem 0"><div><button class="btn" id="ru" type="button">Upload and convert</button></div></div>';
+    h += D.rows.length ? D.rows.map((r) => '<div class="card"><div class="row sp" style="flex-wrap:wrap;gap:.5rem"><div><b>' + esc(r.title) + '</b><div class="mute">' + esc(r.filename) + ' · ' + mb(r.size) + ' · ' + esc(dtm(r.created_at)) + '</div></div><span>' + pill(ST[r.status] || r.status) + '</span></div>'
+      + (r.error ? '<p class="err">' + esc(r.error) + '</p>' : '') + (r.drive_err ? '<p class="mute">Drive copy pending: ' + esc(r.drive_err) + '</p>' : (r.drive_id ? '<p class="mute">Copy kept in Google Drive (KcLegal_Recording).</p>' : ''))
+      + (r.snippet && open !== r.id ? '<p class="mute">' + esc(r.snippet) + '…</p>' : '') + (open === r.id ? '<div id="tx' + r.id + '" style="white-space:pre-wrap;background:#f6f7fb;padding:.7rem;border-radius:8px;margin:.5rem 0">Loading…</div>' : '')
+      + '<div class="row" style="gap:.4rem;flex-wrap:wrap;margin-top:.4rem">' + (r.has_text ? '<button class="btn sm" data-v="' + r.id + '">' + (open === r.id ? 'Hide text' : 'Read text') + '</button><a class="btn sm ghost" href="/api/recordings/' + r.id + '/download">Download text</a>' : '')
+      + (r.status === 'error' || r.status === 'waiting_key' ? '<button class="btn sm ghost" data-r="' + r.id + '">Try again</button>' : '') + '<button class="btn sm ghost" data-d="' + r.id + '">Delete</button></div></div>').join('') : '<div class="card"><p class="mute">No recordings yet.</p></div>';
+    $('#rx').innerHTML = h; wire();
+  };
+  const load = async () => {
+    D = await GET('/api/recordings'); draw();
+    clearTimeout(timer);
+    if (D.rows.some((r) => r.status === 'queued' || r.status === 'working')) timer = setTimeout(() => { if (location.hash === '#/recordings') load(); }, 8000);
+  };
+  const wire = () => {
+    const k = $('#setkey'); if (k) k.onclick = () => ask('Speech-to-text key', [{ name: 'key', label: 'Key (kept private on the server)', required: true }], 'Save', async (v) => { await PUT('/api/recordings/key', v); toast('Key saved.'); load(); }, true);
+    $('#ru').onclick = async () => {
+      const f = $('#rf').files[0]; if (!f) return toast('Choose a file first.', true);
+      const fd = new FormData(); fd.append('title', $('#rt').value.trim()); fd.append('file', f, f.name);
+      const b = $('#ru'); b.disabled = true; toast('Uploading…');
+      try { await POST('/api/recordings', fd); toast('Uploaded. Conversion runs in the background.'); } catch (x) { toast(x.message, true); }
+      b.disabled = false; load();
+    };
+    $$('[data-v]', $('#rx')).forEach((b) => { b.onclick = async () => { const id = Number(b.dataset.v); open = open === id ? null : id; draw(); if (open) { const r = await GET('/api/recordings/' + id); const el = $('#tx' + id); if (el) el.textContent = r.text || ''; } }; });
+    $$('[data-r]', $('#rx')).forEach((b) => { b.onclick = async () => { await POST('/api/recordings/' + b.dataset.r + '/retry', {}); load(); }; });
+    $$('[data-d]', $('#rx')).forEach((b) => { b.onclick = async () => { if (!(await sure('Delete this recording and its text from the portal? The copy in Google Drive stays.'))) return; await POST('/api/recordings/' + b.dataset.d + '/delete', {}); load(); }; });
+  };
+  view('<div class="row sp noprint"><h1>Recordings: voice and video to text</h1></div><div id="rx"></div>');
+  await load();
 });
 
 /* ===== leads (CRM) ===== */
@@ -683,3 +781,24 @@ route(/^\/activity$/, async (_, p) => {
   $('#ago').onclick = () => { location.hash = '#/activity?' + qs({ from: $('#af').value, to: $('#at').value, user: $('#au').value, kind: $('#ak').value, q: $('#aq').value }); };
   $$('[data-ax]').forEach((b) => (b.onclick = () => dlTable(b.dataset.ax, 'Activity log', `${f.from || 'start'} to ${f.to || 'today'}${f.q ? ' · ' + f.q : ''}`, [{ h: 'When', w: 1.5 }, { h: 'Person', w: 1.3 }, { h: 'Role', w: .8 }, { h: 'What', w: 2 }, { h: 'Detail', w: 1.6 }, { h: 'IP', w: 1 }], D.rows.map((r) => [r.at, r.user, r.role, r.what, r.detail, r.ip]), 'activity')));
 }, { admin: true });
+
+/* ===== new client: check the name against existing clients, leads, opposite parties as it is typed ===== */
+window.clientNameWatch = function () {
+  const all = document.querySelectorAll('input[name="name"]'); const inp = all[all.length - 1];
+  if (!inp || inp.__cw) return; inp.__cw = 1;
+  const w = document.createElement('div'); w.style.cssText = 'margin:.3rem 0 .6rem;font-size:.88rem';
+  inp.parentNode.insertBefore(w, inp.nextSibling);
+  let tm = null;
+  inp.addEventListener('input', () => {
+    clearTimeout(tm); const v = inp.value.trim();
+    if (v.length < 3) { w.innerHTML = ''; return; }
+    tm = setTimeout(async () => {
+      try {
+        const r = await GET('/api/conflicts?q=' + encodeURIComponent(v));
+        if (inp.value.trim() !== v) return;
+        if (r.clear) { w.innerHTML = '<span style="color:#2e7d32">No match found in clients, leads, opposite parties or case titles.</span>'; return; }
+        w.innerHTML = '<div style="border:1px solid ' + (r.conflicts ? '#b00020' : '#c9a227') + ';background:' + (r.conflicts ? '#fdecec' : '#fff8e1') + ';border-radius:6px;padding:.5rem .7rem"><b>' + (r.conflicts ? 'Caution - possible conflict of interest' : 'Caution - this name already exists') + '</b>' + r.hits.slice(0, 6).map((h) => '<div style="margin-top:.25rem"><b>' + esc(h.title) + '</b> - ' + esc(h.detail) + '</div>').join('') + '</div>';
+      } catch (e) { w.innerHTML = ''; }
+    }, 400);
+  });
+};

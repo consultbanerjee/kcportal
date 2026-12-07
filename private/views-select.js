@@ -1,38 +1,71 @@
 'use strict';
-/* Searchable long dropdowns: every <select> with many entries (clients, matters, payees …) gets a small search box above it.
-   Type a few letters of the name (or of several words, in any order); the list narrows; press Enter or pick one. */
+/* Searchable long dropdowns: every <select> with many entries (clients, matters, payees ...) becomes ONE box.
+   Click it to see the whole list, or type a few letters (several words, any order) to narrow it; pick with the mouse, or use Up/Down and Enter. */
 (function () {
   const MIN = 12;
   const enhance = (s) => {
     if (!s || s.dataset.sx || s.multiple || s.dataset.nosx || s.options.length < MIN || !s.parentNode) return;
     s.dataset.sx = '1';
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;display:block;width:100%;box-sizing:border-box;margin:0';
     const box = document.createElement('input');
-    box.type = 'search'; box.placeholder = 'Type to search the list…'; box.autocomplete = 'off'; box.setAttribute('aria-label', 'Search the list below');
-    box.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 .3rem;padding:.45rem .6rem;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff';
-    s.parentNode.insertBefore(box, s);
-    let snap = [...s.options];
-    const text = (o) => (o.textContent || '').toLowerCase();
-    const restore = () => { s.size = 0; };
-    const apply = () => {
-      const words = box.value.trim().toLowerCase().split(/\s+/).filter(Boolean), keep = s.value;
-      if (!words.length) { s.innerHTML = ''; snap.forEach((o) => s.appendChild(o)); s.value = keep; restore(); return; }
-      const hit = snap.filter((o) => o.value === '' ? false : words.every((w) => text(o).includes(w)));
-      s.innerHTML = ''; hit.forEach((o) => s.appendChild(o));
-      if (!hit.length) { const n = document.createElement('option'); n.value = ''; n.textContent = 'No match'; s.appendChild(n); s.size = 0; return; }
-      const cur = hit.find((o) => o.value === keep); s.value = cur ? cur.value : hit[0].value;
-      s.size = Math.min(8, hit.length + (hit.length > 1 ? 0 : 1)); if (s.size < 2) s.size = 2;
+    box.type = 'text'; box.autocomplete = 'off'; box.spellcheck = false;
+    box.setAttribute('role', 'combobox'); box.setAttribute('aria-label', 'Type to search, or pick from the list');
+    box.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0;padding:.45rem 2rem .45rem .6rem;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff;color:inherit;cursor:pointer;text-overflow:ellipsis';
+    const caret = document.createElement('span');
+    caret.textContent = '▾';
+    caret.style.cssText = 'position:absolute;right:.7rem;top:50%;transform:translateY(-50%);pointer-events:none;color:#64748b';
+    const list = document.createElement('div');
+    list.style.cssText = 'display:none;position:absolute;left:0;right:0;top:100%;margin-top:2px;max-height:16rem;overflow:auto;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:1000';
+    wrap.appendChild(box); wrap.appendChild(caret); wrap.appendChild(list);
+    s.parentNode.insertBefore(wrap, s);
+    s.style.display = 'none';
+    let items = [], idx = -1, open = false;
+    const label = (o) => (o.textContent || '').trim();
+    const cur = () => s.options[s.selectedIndex];
+    const reset = () => { const o = cur(); box.value = o ? label(o) : ''; };
+    const hl = (i) => {
+      items.forEach((x, k) => { x.el.style.background = k === i ? '#dbeafe' : (x.o === cur() ? '#f1f5f9' : ''); });
+      idx = i;
+      if (items[i]) items[i].el.scrollIntoView({ block: 'nearest' });
     };
-    box.addEventListener('focus', () => { if (!box.value) snap = [...s.options]; });
-    box.addEventListener('input', () => { if (box.value.length === 1 && snap.length < s.options.length) snap = [...s.options]; apply(); s.dispatchEvent(new Event('change', { bubbles: true })); });
+    const pick = (o) => { s.selectedIndex = o.index; s.dispatchEvent(new Event('change', { bubbles: true })); hide(); };
+    const render = (filter) => {
+      const words = (filter || '').toLowerCase().split(' ').filter(Boolean);
+      list.innerHTML = ''; items = [];
+      [...s.options].forEach((o) => {
+        if (words.length && (o.value === '' || !words.every((w) => label(o).toLowerCase().includes(w)))) return;
+        const el = document.createElement('div');
+        el.textContent = label(o) || '-';
+        el.style.cssText = 'padding:.4rem .7rem;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+        el.addEventListener('mousedown', (e) => { e.preventDefault(); pick(o); });
+        el.addEventListener('mouseenter', () => hl(items.findIndex((x) => x.el === el)));
+        list.appendChild(el); items.push({ o: o, el: el });
+      });
+      if (!items.length) {
+        const n = document.createElement('div'); n.textContent = 'No match';
+        n.style.cssText = 'padding:.4rem .7rem;color:#64748b'; list.appendChild(n); idx = -1; return;
+      }
+      const at = items.findIndex((x) => x.o === cur());
+      hl(words.length ? 0 : (at < 0 ? 0 : at));
+    };
+    const show = (filter) => { render(filter); list.style.display = 'block'; open = true; };
+    const hide = () => { list.style.display = 'none'; open = false; reset(); };
+    box.addEventListener('focus', () => { reset(); box.select(); show(''); });
+    box.addEventListener('click', () => { if (!open) show(''); });
+    box.addEventListener('input', () => show(box.value));
     box.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); restore(); s.dispatchEvent(new Event('change', { bubbles: true })); s.focus(); }
-      else if (e.key === 'Escape') { box.value = ''; apply(); }
-      else if (e.key === 'ArrowDown' && s.size > 1) { e.preventDefault(); s.focus(); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) show(''); else hl(Math.min(idx + 1, items.length - 1)); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (open) hl(Math.max(idx - 1, 0)); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (open && items[idx]) pick(items[idx].o); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { hide(); }
     });
-    s.addEventListener('change', () => { if (document.activeElement === s) { const v = s.value; setTimeout(() => { restore(); s.value = v; }, 0); } });
-    s.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box && document.activeElement !== s) restore(); }, 150));
+    box.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== box) hide(); }, 120));
+    s.addEventListener('change', () => { if (document.activeElement !== box) reset(); });
+    s._sxSync = () => { if (document.activeElement !== box) { reset(); box.disabled = s.disabled; } };
+    reset(); box.disabled = s.disabled;
   };
-  const scan = () => document.querySelectorAll('select').forEach(enhance);
+  const scan = () => document.querySelectorAll('select').forEach((s) => { enhance(s); if (s._sxSync) s._sxSync(); });
   let t = null;
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 60); }).observe(document.documentElement, { childList: true, subtree: true });
   scan();

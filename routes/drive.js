@@ -473,3 +473,5 @@ module.exports = (app) => {
 };
 Object.assign(module.exports, { kick, canContacts, ensureDriveFolder: async (t, nodeId) => { const n = db.prepare('SELECT * FROM fs_nodes WHERE id=?').get(nodeId); if (!n.drive_id) await reconcile(t, n); return db.prepare('SELECT drive_id FROM fs_nodes WHERE id=?').get(nodeId).drive_id; }, pushFile, call, canMeet, accessToken, clearLook: () => lastLook.clear(), refreshFolder, pushBuffer, nativeExt, isNative, setTransport, connected, configured, syncTenant, download, startWorker, pending, cfg });
 module.exports.accessToken = accessToken;
+module.exports.uploadFile = uploadFile;
+module.exports.recordingFolder = async (t) => sysFolder(t, 'recordings', 'KcLegal_Recording');

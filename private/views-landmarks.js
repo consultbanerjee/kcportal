@@ -37,3 +37,52 @@ route(/^\/judgment\/(\d+)$/, async ([id], prm) => {
   $('#jBack').onclick = (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } };
   const m = $('#hpara'); if (m) m.scrollIntoView({ block: 'center' });
 });
+
+/* ===== Judgments section: top tabs (Judgments, Landmark, Overruled check, Statutes finder) ===== */
+const JT = [['#/judgments', 'Judgments', /^#[/]judgment/], ['#/landmarks', 'Landmark Judgements', /^#[/]landmark/], ['#/overruled', 'Overruled cases', /^#[/]overruled/], ['#/actfind', 'Acts and sections', /^#[/]actfind/]];
+function jtStrip() {
+  const h = location.hash || '';
+  if (!JT.some((x) => x[2].test(h))) return;
+  const v = document.getElementById('view');
+  if (!v || (v.firstElementChild && v.firstElementChild.id === 'jtabs')) return;
+  const d = document.createElement('div'); d.id = 'jtabs';
+  d.style.cssText = 'display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .8rem;border-bottom:1px solid #ddd';
+  d.innerHTML = JT.map((x) => '<a href="' + x[0] + '" style="padding:.55rem .9rem;text-decoration:none;font-weight:600;color:' + (x[2].test(h) ? '#1b2a5c' : '#667') + ';border-bottom:3px solid ' + (x[2].test(h) ? '#c9a227' : 'transparent') + '">' + x[1] + '</a>').join('');
+  v.insertBefore(d, v.firstChild);
+}
+new MutationObserver(jtStrip).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('hashchange', () => setTimeout(jtStrip, 50));
+
+route(/^[/]overruled$/, async () => {
+  view('<div class="card"><h2>Overruled cases</h2><p class="mute">Type a case name or citation. The check says whether it has been overruled, doubted, distinguished or affirmed by a later bench. Always verify on the official report before relying on it.</p><form id="ovf" class="row" style="gap:.5rem;flex-wrap:wrap"><input name="c" placeholder="Case name or citation, e.g. 2014 (8) SCC 273" style="flex:1;min-width:16rem"><button class="btn" type="submit">Check</button></form><div id="ovr" style="margin-top:1rem"></div></div>');
+  $('#ovf').onsubmit = async (e) => {
+    e.preventDefault(); const c = e.target.c.value.trim(); const out = $('#ovr');
+    if (c.length < 5) { out.innerHTML = '<span class="mute">Enter at least 5 characters.</span>'; return; }
+    out.innerHTML = '<span class="mute">Checking...</span>';
+    try { const r = await POST('/api/research/overruled', { case: c }); out.innerHTML = '<div style="white-space:pre-wrap;border-left:3px solid #c9a227;padding:.5rem .8rem;background:#fffdf6">' + esc(r.answer) + '</div>'; } catch (x) { out.innerHTML = '<span style="color:#b00020">' + esc(x.message) + '</span>'; }
+  };
+});
+
+route(/^[/]actfind$/, async () => {
+  view('<div class="card"><h2>Find the relevant Act or section</h2><p class="mute">Describe the point or situation, or type an Act name or section. Press Find.</p><form id="aff" class="row" style="gap:.5rem;flex-wrap:wrap"><input name="q" placeholder="e.g. cheating by a company director, or Section 138 NI Act" style="flex:1;min-width:16rem"><button class="btn" type="submit">Find</button></form><div id="afr" style="margin-top:1rem"></div></div>');
+  let cat = null;
+  const flat = (o, out) => { if (Array.isArray(o)) o.forEach((x) => typeof x === 'string' ? out.push(x) : flat(x, out)); else if (o && typeof o === 'object') Object.keys(o).forEach((k) => flat(o[k], out)); return out; };
+  $('#aff').onsubmit = async (e) => {
+    e.preventDefault(); const q = e.target.q.value.trim(); const out = $('#afr');
+    if (q.length < 3) { out.innerHTML = '<span class="mute">Enter at least 3 characters.</span>'; return; }
+    out.innerHTML = '<span class="mute">Searching...</span>';
+    const toks = q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+    let html = '';
+    try { if (!cat) cat = flat(await GET('/api/statutes/catalog'), []); } catch (x) { cat = []; }
+    const hitsA = cat.filter((s) => toks.length && toks.every((w) => s.toLowerCase().indexOf(w) >= 0)).slice(0, 15);
+    if (hitsA.length) html += '<h4>Acts and rules in the library</h4><ul class="list">' + hitsA.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul>';
+    try {
+      const r = await GET('/api/research/search?mode=act&q=' + encodeURIComponent(q));
+      if (r.judgments && r.judgments.length) html += '<h4>Judgments on this Act or section</h4><ul class="list">' + r.judgments.slice(0, 15).map((j) => '<li><a href="#/judgment/' + j.id + '"><b>' + esc(j.title || j.case_no) + '</b></a> <span class="mute">' + esc([j.court, j.decided_on, j.citation].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul>';
+    } catch (x) { /* ignore */ }
+    out.innerHTML = html + '<div id="afai"><span class="mute">Asking the Research Desk for the relevant provisions...</span></div>';
+    if (q.length >= 8) {
+      try { const a = await POST('/api/research/ask', { q: 'Which Act and which sections of Indian law apply to this? Give the Act, section numbers and a one-line reason for each. Point: ' + q }); $('#afai').innerHTML = '<h4>Relevant provisions (AI - verify before use)</h4><div style="white-space:pre-wrap;border-left:3px solid #c9a227;padding:.5rem .8rem;background:#fffdf6">' + esc(a.answer) + '</div>'; } catch (x) { $('#afai').innerHTML = '<span class="mute">' + esc(x.message) + '</span>'; }
+    } else $('#afai').innerHTML = '';
+  };
+});

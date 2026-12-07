@@ -271,7 +271,7 @@ module.exports = (app) => {
     const out = await withImap(tid, async (cl) => {
       // blocked senders: anything new from them in the Inbox goes to Spam
       if (folder.toUpperCase() === 'INBOX' && page === 1 && !q) {
-        const bl = blockedList(tid);
+        const sw = (global.__wmSweep = global.__wmSweep || {}); const bl = (Date.now() - (sw[tid] || 0) < 60000) ? [] : (sw[tid] = Date.now(), blockedList(tid));
         if (bl.length) {
           const hits = new Set();
           await inBox(cl, 'INBOX', async () => { for (const e of bl) for (const u of (await cl.search({ from: e }, { uid: true })) || []) hits.add(u); });

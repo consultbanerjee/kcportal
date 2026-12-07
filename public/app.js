@@ -136,13 +136,25 @@ const signBlock = (s) => `<div class="isign"><div>For <b>${esc(s.header_name)}</
 /* ===== router ===== */
 const routes = [];
 const route = (re, fn, opts = {}) => routes.push({ re, fn, ...opts });
+async function embedPage(htmlUrl, jsUrl) {
+  if (!window.__empInit) { window.__empInit = 1; window.__emb = []; const o = window.setInterval; window.setInterval = function () { const id = o.apply(window, arguments); window.__emb.push(id); return id; }; }
+  window.__emb.forEach(clearInterval); window.__emb = [];
+  const t = await (await fetch(htmlUrl, { credentials: 'same-origin' })).text();
+  const b = new DOMParser().parseFromString(t, 'text/html').body;
+  b.querySelectorAll('script').forEach(e => e.remove());
+  b.querySelectorAll('a[href^="/app/"]').forEach(a => { const p = a.closest('p'); if (p) p.remove(); });
+  view('<div class="emb">' + b.innerHTML + '</div>');
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = jsUrl + '?v=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('Could not load the page script.')); document.body.appendChild(s); });
+}
+route(/^\/statutes$/, () => embedPage('/statute-updates', '/statute-updates.js'));
+route(/^\/sarthac$/, () => embedPage('/sarthac-admin', '/sarthac-admin.js'));
 const view = (html) => { const v = $('#view'); if (v) { v.innerHTML = html; window.scrollTo(0, 0); } return v; };
 function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.target.closest(sel); if (t && root.contains(t)) fn(e, t); }); }
 
 // Each item is [href, label, group]. Items with a group are shown under that group's heading in the left panel.
 function allNavItems() {
-  if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/journal', 'Build Journal'], ['/statute-updates', 'Statute updates'], ['#/account', 'Account']];
-  if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Messages'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
+  if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/journal', 'Build Journal'], ['#/sarthac', 'SARTHAC petitions'], ['#/account', 'Account']];
+  if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Chat'], ['#/consent', 'Consent'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
   const r = ME.role, LG = 'Litigation', n = [['#/', 'Home']], pro = ['admin', 'advocate', 'staff'].includes(r), mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k);
   n.push(['#/find', 'Search']);
   if (pro && mod('efiling')) n.push(['#/forums', 'Filing forums', LG]);
@@ -151,36 +163,34 @@ function allNavItems() {
   if (pro && mod('land')) n.push(['#/land', 'Land Records', LG]);
   if (pro) n.push(['#/whatsapp', 'WhatsApp', LG]);
   if (pro) n.push(['#/scheduled', 'Scheduled Messages', LG]);
-  if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]);
+  if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]); if (pro) n.push(['#/recordings', 'Recordings', LG]);
   if (pro) n.push(['#/matters', 'Cases', LG]);
   if (pro && FEAT.courtdata && mod('ecourts')) n.push(['#/ecourts', 'Court search', LG], ['#/causelist', 'Cause list', LG]);
   if (mod('tasks')) n.push(['#/tasks', 'Tasks', LG]);
-  if (mod('tasks')) n.push(['#/tasks?new=1', '+ Add Task', LG]);
-  n.push(['#/hearings', 'Hearing board', LG]); n.push(['#/workspace', 'Case Diary', LG]); n.push(['#/statutes', 'Statutes by subject', LG]);
+  n.push(['#/hearings', 'Hearing board', LG]); n.push(['#/workspace', 'Case Diary', LG]); n.push();
   if (r !== 'accounts') n.push(['#/moves', 'File movement', LG]);
   if (mod('calendar')) n.push(['#/calendar', 'Calendar', LG]);
   if ((pro || r === 'accounts') && mod('files')) n.push(['#/files', 'Files', LG]);
-  if (pro && mod('letters')) n.push(['#/letters', 'Letters', LG]);
+  
   if (pro && mod('register')) n.push(['#/register', 'In-Out Register', LG]);
-  if (FEAT.drafting && pro && mod('draft')) n.push(['#/draft', 'AI Drafting', LG]);
+  if (FEAT.drafting && pro && mod('draft')) { n.push(['#/draft', 'Drafting (petitions, notices)', LG]); if (mod('letters')) n.push(['#/letters', 'Letters', LG]); }
   if (pro && mod('legalai')) n.push(['#/ai', AINAME, aiGrp()]); // AI-TAB
   if (pro && mod('limitation')) n.push(['#/limitation', 'Limitation', LG]);
   if (pro) n.push(['#/pipeline', 'Pipeline', LG]);
-  if (pro && mod('time')) n.push(['#/time', 'Time', LG]);
-  if ((pro || r === 'telecaller') && mod('conflicts')) n.push(['#/conflicts', 'Conflict check', LG]);
-  if (r !== 'accounts' && mod('messages')) n.push(['#/messages', 'Messages', LG]);
+
+  if (r !== 'accounts' && mod('messages')) n.push(['#/messages', 'Grievance', LG]);
   if ((FEAT.email || FEAT.webmail) && pro && mod('mail')) n.push(['#/mail', 'Mail', 'CRM']);
   if (FEAT.email && pro && mod('mail')) n.push(['#/mailai', 'AI mail replies', aiGrp()]); // AI-TAB
   if (FEAT.chat && mod('chats') && [...['admin', 'advocate', 'staff'], 'telecaller'].includes(r)) n.push(['#/chats', 'Chats', 'CRM']);
   if (mod('crm')) {
-    if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/tickets', 'Tickets', 'CRM'], ['#/leads', 'Leads', 'CRM']);
+    if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/leads', 'Leads', 'CRM']);
     if (r !== 'accounts') n.push(['#/appointments', 'Calls', 'CRM']);
   }
   if (pro) n.push(['#/addressbook', 'Contacts', 'CRM']);
   if (pro && mod('consents')) n.push(['#/consents', 'Consents', 'CRM']);
   if (mod('accounts') && ['admin', 'advocate', 'staff', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
-  if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(['#/landmarks', 'Landmark Judgements']); // LANDMARKS-TAB
+  if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
   if (r !== 'telecaller' && r !== 'accounts') n.push(['#/books', 'Books']);
   if (mod('repository')) REPO_CATS.forEach(([sl, nm]) => n.push(['#/repository/' + sl, nm, 'Repository']));
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
@@ -197,12 +207,12 @@ function navItems() {
     xs.forEach(([h, l]) => out.push([h, l, g]));
   };
   sec('Folders', [['#/files', 'Folders']]);
-  sec('eOffice', [['#/clients', 'Clients'], ['#/tasks', 'Tasks'], ['#/tasks?new=1', '+ Add Task'], ['#/calendar', 'Schedules'], ['#/appointments', 'Appointments'], ['#/letters', 'Letters'], ['#/register', 'In-Out Register'], ['#/messages', 'Client messages'], ['#/chats', 'Live chats'], ['#/followups', 'Follow-ups'], ['#/leads', 'Leads'], ['#/tickets', 'Tickets'], ['#/pipeline', 'Pipeline'], ['#/addressbook', 'Contacts'], ['#/consents', 'Consents'], ['#/voicenotes', 'Voice Notes'], ['#/time', 'Time']]);
-  sec('Case Diary', [['#/workspace', 'Case Diary'], ['#/matters', 'Cases'], ['#/hearings', 'Hearing board'], ['#/ecourts', 'Court search'], ['#/causelist', 'Cause list'], ['#/limitation', 'Limitation'], ['#/moves', 'File movement'], ['#/forums', 'Filing forums'], ['#/conflicts', 'Conflict check'], ['#/land', 'Land Records'], ['#/statutes', 'Statutes by subject']]);
-  sec(AINAME, [['#/ai', AINAME + ' — Legal AI'], ['#/research', 'Research Desk'], ['#/draft', 'AI Drafting'], ['#/mailai', 'AI mail replies'], ['#/judgments', 'Judgments'], ['#/landmarks', 'Landmark Judgements'], ['#/books', 'Books']]);
+  sec('eOffice', [['#/clients', 'Clients'], ['#/tasks', 'Tasks'], ['#/calendar', 'Calendar'], ['#/appointments', 'Appointments'], ['#/register', 'In-Out Register'], ['#/messages', 'Grievance'], ['#/chats', 'Live chats'], ['#/followups', 'Follow-ups'], ['#/leads', 'Leads'], ['#/pipeline', 'Pipeline'], ['#/addressbook', 'Contacts'], ['#/consents', 'Consents'], ['#/moves', 'File movement']]);
+  sec('Case Diary', [['#/workspace', 'Case Diary'], ['#/matters', 'Cases'], ['#/hearings', 'Hearing board'], ['#/ecourts', 'Court search'], ['#/causelist', 'Cause list'], ['#/limitation', 'Limitation'], ['#/forums', 'Filing forums'], ['#/land', 'Land Records']]);
+  sec(AINAME, [['#/ai', AINAME + ' — Legal AI'], ['#/research', 'Research Desk'], ['#/draft', 'Drafting (petitions, notices)'], ['#/letters', 'Letters'], ['#/mailai', 'AI mail replies'], ['#/judgments', 'Judgments'], ['#/books', 'Books'], ['#/voicenotes', 'Voice Notes'], ['#/recordings', 'Recordings (voice and video to text)']]);
   sec('Accounts', [['#/accounts', 'Accounts']]);
-  all.filter((x) => x[2] === 'Repository').forEach((x) => out.push(x));
-  sec('WhatsApp', [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled Messages']]);
+  if (all.some((x) => x[2] === 'Repository')) out.push(['#/repository/all', 'Repository']);
+  sec('WhatsApp', [['#/whatsapp', 'WhatsApp']]);
   sec('Email', [['#/mail', 'Email']]);
   all.filter((x) => x[2] === 'Settings').forEach((x) => out.push(x));
   return out;
@@ -211,10 +221,10 @@ function navItems() {
 const HOME_BOXES = [
   ['Cases and court', ['#/matters', '#/ecourts', '#/causelist', '#/calendar', '#/tasks', '#/tasks?new=1', '#/hearings', '#/workspace', '#/moves', '#/limitation', '#/forums']],
   ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
-  ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find', '#/conflicts']],
+  ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find']],
   ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
-  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/scheduled', '#/voicenotes']],
-  ['Accounts and time', ['#/accounts', '#/time']],
+  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/scheduled', '#/voicenotes', '#/recordings']],
+  ['Accounts', ['#/accounts']],
 ];
 function homeBoxes(counts) {
   const all = allNavItems(), lab = { '#/matters': 'Cases', '#/mail': 'Email', '#/files': 'Folders', '#/find': 'Search everything' };
@@ -273,7 +283,7 @@ async function go() {
     if (!m) continue;
     if (!r.public) {
       if (!ME) { location.hash = '#/login'; return; }
-      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
       if (r.roles && !r.roles.includes(ME.role)) { layout(); view('<div class="card">You do not have access to this page.</div>'); return; }
       if (r.office && isClient()) { location.hash = '#/'; return; }
       if (r.client && !isClient()) { location.hash = '#/'; return; }
@@ -284,7 +294,7 @@ async function go() {
     return;
   }
   if (!ME) { location.hash = '#/login'; return; }
-  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
   layout(); view('<div class="card">Page not found.</div>');
 }
 window.addEventListener('hashchange', go);
@@ -343,7 +353,7 @@ route(/^\/invite\/([a-f0-9]+)$/, async ([tok]) => {
 }, { public: true });
 
 route(/^\/launch$/, async () => { view('<div class="card" style="max-width:760px;margin:1.5rem auto;text-align:center"><h2>Welcome, ' + esc(ME.name || 'staff') + '</h2><p class="mute">Choose where to go</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:1rem"><a class="btn" href="#/mail" style="padding:22px 10px">&#9993; Email</a><a class="btn" href="#/" style="padding:22px 10px">&#128188; eOffice</a><a class="btn" href="#/chats" style="padding:22px 10px">&#128172; WhatsApp</a></div></div>'); }, { office: true });
-route(/^\/logout$/, async () => { try { await POST('/api/logout'); } catch (e) {} ME = null; location.replace('/#/login'); location.reload(); }, { public: true });
+route(/^\/logout$/, async () => { try { await POST('/api/logout'); } catch (e) {} ME = null; history.replaceState(null, '', location.pathname + '#/login'); location.reload(); }, { public: true });
 
 route(/^\/account$/, async () => {
   const tf = await GET('/api/2fa').catch(() => ({ on: false }));

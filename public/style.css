@@ -630,3 +630,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(27,70,200,.25);bo
 @media(max-width:820px){.lai-app{height:calc(100vh - 56px)}.lai-side{position:absolute;z-index:30;height:100%;transform:translateX(-100%);transition:transform .2s}.lai-side.open{transform:none;box-shadow:4px 0 20px rgba(0,0,0,.15)}.lai-hamb{display:inline-block}.lai-welcome{padding-top:6vh}.lai-welcome h1{font-size:24px}.lai-bub{max-width:90%}}
 .lai-caret{display:inline-block;width:8px;height:16px;background:var(--navy2);vertical-align:-2px;margin-left:2px;animation:laiBlink 1s steps(2) infinite;border-radius:2px}
 @keyframes laiBlink{50%{opacity:0}}
+
+/* tab bars become wrapping buttons that re-flow as the window shrinks (no sideways scrolling) */
+.tabs, [class*="tabs"]:not(.bottom) { display: flex !important; flex-wrap: wrap !important; overflow: visible !important; white-space: normal !important; gap: .4rem !important; border-bottom: 0 !important; }
+.tabs a, [class*="tabs"]:not(.bottom) > a, [class*="tabs"]:not(.bottom) > button { flex: 0 1 auto !important; border: 1px solid var(--line); border-radius: 999px; padding: .4rem .9rem !important; background: #fff; text-decoration: none; }
+.tabs a.on, .tabs a.active, [class*="tabs"]:not(.bottom) > .on, [class*="tabs"]:not(.bottom) > .active { background: #1b2a5c !important; color: #fff !important; border-color: #1b2a5c !important; box-shadow: none !important; }
+#jtabs a { border: 1px solid var(--line) !important; border-radius: 999px !important; padding: .4rem .9rem !important; }
