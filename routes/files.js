@@ -1,5 +1,5 @@
 'use strict';
-// File manager ("Explorer"): one folder tree per client plus one for the firm. Files live on the server and are mirrored to Google Drive
+// File manager ("Explorer"): one folder tree per client plus one for the firm. Files live on the server and are mirrored to cloud drive
 // (see drive.js). Deleting moves things to a Recycle Bin first; only an admin can delete permanently.
 const fs = require('fs');
 const path = require('path');
@@ -93,13 +93,13 @@ module.exports = (app) => {
   async function putFile(t, o) {
     const name = unique(t, o.clientId, o.parent, tidy(o.name).replace(BAD, '-').slice(0, 150) || 'file');
     const md5 = crypto.createHash('md5').update(o.buffer).digest('hex');
-    const direct = Drive.connected(t); // Google Drive is the only store: bytes go straight there, nothing is kept on this server
+    const direct = Drive.connected(t); // cloud drive is the only store: bytes go straight there, nothing is kept on this server
     const saved = direct ? { storage: 'gdrive', ref: null } : await L.storage.save(t, o.buffer, name); // (until Drive is connected, files wait on the server)
     const r = db.prepare(`INSERT INTO fs_nodes(tenant_id,client_id,parent_id,kind,name,mime,size,storage,storage_ref,md5,client_visible,created_by,by_client,matter_id)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(t, o.clientId, o.parent, 'file', name, o.mime || null, o.buffer.length, saved.storage, saved.ref, md5, o.visible ? 1 : 0, o.uid || null, o.byClient ? 1 : 0, o.matterId || null);
     if (direct) {
       try { await Drive.pushBuffer(t, r.lastInsertRowid, o.buffer); }
-      catch (e) { db.prepare('DELETE FROM fs_nodes WHERE id=?').run(r.lastInsertRowid); throw Object.assign(new Error('Could not save to Google Drive: ' + e.message), { status: 502 }); }
+      catch (e) { db.prepare('DELETE FROM fs_nodes WHERE id=?').run(r.lastInsertRowid); throw Object.assign(new Error('Could not save to cloud drive: ' + e.message), { status: 502 }); }
     }
     return { id: r.lastInsertRowid, name };
   }

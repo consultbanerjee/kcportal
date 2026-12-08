@@ -30,7 +30,7 @@ route(/^\/dashboard$/, async () => {
   // 2 disk
   const dk = n && n.disk, dr = S && S.drive;
   const b2 = box('Disk space', ['#/firms?tab=server', 'Details'], !S ? '<p class="mute">Not available.</p>' : `${dk ? dbRing(Math.round(dk.used / dk.total * 100), 'Server disk ' + gb(dk.used) + ' of ' + gb(dk.total), gb(dk.free) + ' free') : ''}
-    <div style="margin-top:.4rem">${dr && !dr.error ? dbMini('Google Drive', dr.usage, dr.limit, 'bin ' + gb(dr.trash)) : '<div class="mute" style="font-size:11px">Google Drive figures not available.</div>'}</div>
+    <div style="margin-top:.4rem">${dr && !dr.error ? dbMini('Cloud drive', dr.usage, dr.limit, 'bin ' + gb(dr.trash)) : '<div class="mute" style="font-size:11px">Cloud drive figures not available.</div>'}</div>
     <div class="mute" style="font-size:10px;margin-top:.3rem">Disk used, last 3 days</div>${dbSpark(h.filter((x) => x.disk_pct != null).map((x) => x.disk_pct), 100, '#7a4fb0')}
     <div class="mute" style="font-size:11px;margin-top:.3rem">${(S.data || []).slice().sort((a, b) => b.mb - a.mb).slice(0, 3).map((x) => esc(x.name) + ' ' + (x.mb >= 1024 ? (x.mb / 1024).toFixed(1) + ' GB' : x.mb + ' MB')).join(' · ')}</div>`);
   // 3 server

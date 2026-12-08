@@ -1,7 +1,7 @@
 'use strict';
-// Google Drive storage for the file manager.
+// cloud drive storage for the file manager.
 // Files are saved on the server first (fast, reliable), then a background worker mirrors the folder tree and files into the firm's own
-// Google Drive (OAuth). Two-way: edits made in Google Drive (or Drive for desktop on Windows) are pulled back into the portal. Once Drive confirms the upload (matching MD5) the local
+// cloud drive (OAuth). Two-way: edits made in cloud drive (or Drive for desktop on Windows) are pulled back into the portal. Once Drive confirms the upload (matching MD5) the local
 // copy can be removed to save disk. Everything goes through one injectable transport so tests never touch the network.
 const fs = require('fs');
 const crypto = require('crypto');
@@ -39,11 +39,11 @@ async function accessToken(t) {
   const hit = tokens.get(t);
   if (hit && hit.exp > Date.now() + 60000) return hit.token;
   const c = cfg(t);
-  if (!c.refresh) throw new Error('Google Drive is not connected.');
+  if (!c.refresh) throw new Error('Cloud drive is not connected.');
   const r = await transport('POST', TOKEN, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: c.client_id, client_secret: c.client_secret, refresh_token: c.refresh, grant_type: 'refresh_token' }).toString() });
   const j = await r.body.json().catch(() => ({}));
-  if (r.status !== 200 || !j.access_token) throw new Error('Google refused the sign-in' + (j.error ? ' (' + j.error + ')' : '') + '. Reconnect Google Drive.');
+  if (r.status !== 200 || !j.access_token) throw new Error('Google refused the sign-in' + (j.error ? ' (' + j.error + ')' : '') + '. Reconnect cloud drive.');
   tokens.set(t, { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 });
   return j.access_token;
 }
@@ -54,7 +54,7 @@ async function call(t, method, url, { json, headers = {}, body, raw } = {}) {
   const r = await transport(method, url, { headers: h, body });
   if (raw && r.status < 300) return r;
   const j = await r.body.json().catch(() => ({}));
-  if (r.status >= 300) throw new Error((j.error && (j.error.message || j.error)) || 'Google Drive error ' + r.status);
+  if (r.status >= 300) throw new Error((j.error && (j.error.message || j.error)) || 'Cloud drive error ' + r.status);
   return j;
 }
 
@@ -337,7 +337,7 @@ async function pushBuffer(t, nodeId, buffer) {
   if (n.parent_id) { const p = db.prepare('SELECT * FROM fs_nodes WHERE id=?').get(n.parent_id); if (!p.drive_id) await reconcile(t, p); parent = db.prepare('SELECT drive_id FROM fs_nodes WHERE id=?').get(n.parent_id).drive_id; }
   else parent = await scopeRoot(t, n.client_id);
   const j = await uploadFile(t, n.name, n.mime, parent, buffer);
-  if (j.md5Checksum && n.md5 && j.md5Checksum !== n.md5) throw new Error('Google Drive did not store the file correctly. Please try again.');
+  if (j.md5Checksum && n.md5 && j.md5Checksum !== n.md5) throw new Error('Cloud drive did not store the file correctly. Please try again.');
   db.prepare("UPDATE fs_nodes SET drive_id=?, drive_name=?, drive_parent=?, storage='gdrive', storage_ref=NULL, dirty=0, sync_error=NULL WHERE id=?").run(j.id, n.name, parent, nodeId);
 }
 
@@ -350,18 +350,18 @@ async function pushFile(t, nodeId, filePath, mime) {
   const size = fs.statSync(filePath).size, auth = { Authorization: 'Bearer ' + await accessToken(t) };
   const init = await transport('POST', UP + '/files?uploadType=resumable&fields=id,md5Checksum', { headers: { ...auth, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime || 'application/octet-stream', 'X-Upload-Content-Length': String(size) }, body: JSON.stringify({ name: n.name, parents: [parent] }) });
   const loc = init.headers && init.headers.get && init.headers.get('location');
-  if (init.status >= 300 || !loc) throw new Error('Google Drive refused the upload.');
+  if (init.status >= 300 || !loc) throw new Error('Cloud drive refused the upload.');
   const fd = fs.openSync(filePath, 'r'), CH = 8 * 1024 * 1024; let off = 0, last = null;
   try {
     while (off < size || size === 0) {
       const len = Math.min(CH, size - off), buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, off);
       const r = await transport('PUT', loc, { headers: { ...auth, 'Content-Range': size === 0 ? 'bytes */0' : `bytes ${off}-${off + len - 1}/${size}`, 'Content-Length': String(len) }, body: buf });
       if (r.status === 308) { off += len; continue; }
-      if (r.status >= 300) throw new Error('Google Drive upload failed (' + r.status + ').');
+      if (r.status >= 300) throw new Error('Cloud drive upload failed (' + r.status + ').');
       last = await r.body.json().catch(() => ({})); off += len; break;
     }
   } finally { fs.closeSync(fd); }
-  if (!last || !last.id) throw new Error('Google Drive did not confirm the upload.');
+  if (!last || !last.id) throw new Error('Cloud drive did not confirm the upload.');
   db.prepare("UPDATE fs_nodes SET drive_id=?, drive_name=?, drive_parent=?, storage='gdrive', storage_ref=NULL, dirty=0, sync_error=NULL, size=? WHERE id=?").run(last.id, n.name, parent, size, nodeId);
   return last.id;
 }
@@ -462,7 +462,7 @@ module.exports = (app) => {
   });
   app.post('/api/storage/sync', admin, async (req, res) => {
     const t = T(req);
-    if (!connected(t)) return res.status(400).json({ error: 'Google Drive is not connected.' });
+    if (!connected(t)) return res.status(400).json({ error: 'Cloud drive is not connected.' });
     layout(t); db.prepare('UPDATE fs_nodes SET sync_tries=0 WHERE tenant_id=? AND dirty=1').run(t);
     res.json({ ...(await syncTenant(t, 200)), ...pending(t) });
   });

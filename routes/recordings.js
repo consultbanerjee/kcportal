@@ -1,5 +1,5 @@
 'use strict';
-// Recordings: upload voice or video, keep a copy in Google Drive (KcLegal_Recording) and convert to text in the background.
+// Recordings: upload voice or video, keep a copy in cloud drive (KcLegal_Recording) and convert to text in the background.
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');

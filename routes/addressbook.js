@@ -78,7 +78,7 @@ async function listAll(t) {
 }
 let busy = new Set();
 async function syncGoogle(t) {
-  if (!Drive.canContacts(t)) throw Object.assign(new Error('Google Contacts is not connected. Press "Reconnect Google Drive" on the Storage page once to allow it.'), { status: 409 });
+  if (!Drive.canContacts(t)) throw Object.assign(new Error('Google Contacts is not connected. Press "Reconnect cloud drive" on the Storage page once to allow it.'), { status: 409 });
   if (busy.has(t)) return { busy: true }; busy.add(t);
   const r = { pushed: 0, pulled: 0, linked: 0, created_in_google: 0, imported: 0 };
   try {

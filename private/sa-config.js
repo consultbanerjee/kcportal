@@ -1,7 +1,7 @@
 'use strict';
 /* ===== Super Admin: configure everything for one firm (services, Claude, mail, chat, court data, WhatsApp, reminders, Drive, case arguments, calendar, weather) =====
    Firms never see any of this. Every call goes through /api/platform/f/<firm>/… which only the Super Admin can reach. */
-const CFG_TABS = [['services', 'Services'], ['claude', 'Claude AI'], ['mail', 'Mail'], ['chat', 'Website chat'], ['court', 'Court data'], ['wa', 'WhatsApp'], ['rem', 'Reminders'], ['drive', 'Google Drive'], ['args', 'Case arguments'], ['cal', 'Calendar and home'], ['bin', 'Recycle Bin']];
+const CFG_TABS = [['services', 'Services'], ['claude', 'Claude AI'], ['mail', 'Mail'], ['chat', 'Website chat'], ['court', 'Court data'], ['wa', 'WhatsApp'], ['rem', 'Reminders'], ['drive', 'Cloud drive'], ['args', 'Case arguments'], ['cal', 'Calendar and home'], ['bin', 'Recycle Bin']];
 
 route(/^\/fcfg\/(\d+)$/, async ([id], p) => {
   const tab = CFG_TABS.some((t) => t[0] === p.get('tab')) ? p.get('tab') : 'services', P = '/api/platform/f/' + id;
@@ -142,26 +142,26 @@ async function cfgRem(id, P, body) {
   $('#rmr').onclick = async () => { try { const r = await POST(P + '/reminders/run'); toast(r.invoices ? `${r.messages} message(s) sent for ${r.invoices} invoice(s).` : 'Nothing is due right now.'); go(); } catch (x) { toast(x.message, true); } };
 }
 
-/* ---- Google Drive, Calendar, Meet, Contacts ---- */
+/* ---- cloud drive, Calendar, Meet, Contacts ---- */
 async function cfgDrive(id, P, body, p) {
   const s = await GET(P + '/storage'), ct = s.connected ? await GET(P + '/contacts').catch(() => ({})) : {};
-  body(`${p.get('ok') ? '<div class="card"><b style="color:var(--ok)">Google Drive connected.</b></div>' : ''}${p.get('err') ? `<div class="card"><p class="err">${esc(p.get('err'))}</p></div>` : ''}
-    <div class="card"><h2>Google Drive, Calendar, Meet and Contacts</h2><p>Status: ${s.connected ? pill('connected' + (s.email ? ' · ' + s.email : ''), 'ok') : s.configured ? pill('ready to connect', 'warn') : pill('not set up', 'warn')}
+  body(`${p.get('ok') ? '<div class="card"><b style="color:var(--ok)">Cloud drive connected.</b></div>' : ''}${p.get('err') ? `<div class="card"><p class="err">${esc(p.get('err'))}</p></div>` : ''}
+    <div class="card"><h2>Cloud drive, Calendar, Meet and Contacts</h2><p>Status: ${s.connected ? pill('connected' + (s.email ? ' · ' + s.email : ''), 'ok') : s.configured ? pill('ready to connect', 'warn') : pill('not set up', 'warn')}
       ${s.connected ? `<br><span class="mute">Waiting to sync: ${s.waiting} · Failed: ${s.failed}${s.last_error ? ' · Last problem: ' + esc(s.last_error) : ''}</span>` : ''}</p>
-      ${s.connected ? `<p>Google Meet: ${s.meet_ready ? pill('ready', 'ok') : pill('press Reconnect Google Drive to allow it', 'warn')}</p>` : ''}${s.pull_error ? `<p class="err">Could not read changes from Drive: ${esc(s.pull_error)}</p>` : ''}
+      ${s.connected ? `<p>Google Meet: ${s.meet_ready ? pill('ready', 'ok') : pill('press Reconnect cloud drive to allow it', 'warn')}</p>` : ''}${s.pull_error ? `<p class="err">Could not read changes from Drive: ${esc(s.pull_error)}</p>` : ''}
       ${cfgForm(`<label>OAuth Client ID</label><input name="client_id" value="${esc(s.client_id)}" autocomplete="off" data-lpignore="true"><label>OAuth Client secret ${s.has_secret ? '(saved — leave blank to keep)' : ''}</label>${cfgSecret('client_secret', s.has_secret)}`)}
-      <div class="row">${s.configured ? `<a class="btn gold" href="${P}/storage/connect">${s.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}</a>` : ''}${s.connected ? '<button class="btn ghost" id="sync">Sync now</button><button class="btn ghost" id="disc">Disconnect</button>' : ''}</div></div>
-    ${s.connected ? `<div class="card"><h2>Google Contacts</h2><p>Status: ${ct.ready ? pill('ready', 'ok') + ` <span class="mute">${ct.linked} client(s) linked${ct.error ? ' · last problem: ' + esc(ct.error) : ''}</span>` : pill('permission needed — Reconnect Google Drive', 'warn')}</p>
+      <div class="row">${s.configured ? `<a class="btn gold" href="${P}/storage/connect">${s.connected ? 'Reconnect cloud drive' : 'Connect cloud drive'}</a>` : ''}${s.connected ? '<button class="btn ghost" id="sync">Sync now</button><button class="btn ghost" id="disc">Disconnect</button>' : ''}</div></div>
+    ${s.connected ? `<div class="card"><h2>Google Contacts</h2><p>Status: ${ct.ready ? pill('ready', 'ok') + ` <span class="mute">${ct.linked} client(s) linked${ct.error ? ' · last problem: ' + esc(ct.error) : ''}</span>` : pill('permission needed — Reconnect cloud drive', 'warn')}</p>
       ${ct.ready ? `<p><button class="btn" id="cts">Sync contacts now</button> <label class="chk" style="display:inline-flex"><input type="checkbox" id="cta" ${ct.auto ? 'checked' : ''}> Keep in sync automatically</label></p>` : ''}</div>` : ''}
     <div class="card"><h2>One-time Google set-up (done once for this firm's Google account)</h2><ol>
-      <li>console.cloud.google.com › new project. Enable Google Drive API, Google Calendar API, Google Meet REST API and People API.</li>
+      <li>console.cloud.google.com › new project. Enable cloud drive API, Google Calendar API, Google Meet REST API and People API.</li>
       <li>OAuth consent screen: External; add the account's e-mail; scopes <b>.../auth/drive</b>, <b>.../auth/calendar.events</b>, <b>.../auth/meetings.space.created</b>, <b>.../auth/meetings.space.readonly</b>, and the contacts scope.</li>
       <li>Credentials › OAuth client ID › Web application › Authorised redirect URI exactly:<br><input readonly value="${esc(s.redirect_uri)}" onclick="this.select()"></li>
       <li>Paste the Client ID and secret above, Save, then Connect. Google shows “not verified” (it is the firm's own private app): Advanced › Go to … › Allow.</li></ol></div>`);
   const f = $('#cf');
   f.onsubmit = (e) => { e.preventDefault(); cfgSave(P, '/storage', { client_id: f.client_id.value.trim(), client_secret: f.client_secret.value.trim() }); };
   const sy = $('#sync'); if (sy) sy.onclick = async () => { try { const r = await POST(P + '/storage/sync'); toast(`Synced ${r.done}, failed ${r.failed}.`, r.failed > 0); go(); } catch (x) { toast(x.message, true); } };
-  const d = $('#disc'); if (d) d.onclick = async () => { if (sure('Disconnect Google Drive for this firm?')) { await POST(P + '/storage/disconnect'); go(); } };
+  const d = $('#disc'); if (d) d.onclick = async () => { if (sure('Disconnect cloud drive for this firm?')) { await POST(P + '/storage/disconnect'); go(); } };
   const cts = $('#cts'); if (cts) cts.onclick = async () => { try { cts.disabled = true; const r = await POST(P + '/contacts/sync'); toast(`Contacts synced — ${r.created_in_google || 0} added, ${r.linked || 0} linked.`); go(); } catch (x) { toast(x.message, true); cts.disabled = false; } };
   const cta = $('#cta'); if (cta) cta.onchange = () => PUT(P + '/contacts', { auto: cta.checked }).catch((x) => toast(x.message, true));
 }
@@ -196,7 +196,7 @@ async function cfgCal(id, P, body) {
 /* ---- Recycle Bin: only the Super Admin can delete a case for good (the firm can only restore) ---- */
 async function cfgBin(id, P, body) {
   const rows = await GET(P + '/matters-deleted');
-  body(`<div class="card"><h2>Recycle Bin — deleted cases</h2><p class="mute">Cases deleted by the firm wait here. Restoring brings a case back exactly as it was. "Delete forever" removes the case record for good (its papers stay in the client's folder and Google Drive, unlinked). This cannot be undone.</p>
+  body(`<div class="card"><h2>Recycle Bin — deleted cases</h2><p class="mute">Cases deleted by the firm wait here. Restoring brings a case back exactly as it was. "Delete forever" removes the case record for good (its papers stay in the client's folder and cloud drive, unlinked). This cannot be undone.</p>
     ${rows.length ? `<ul class="list">${rows.map((m) => `<li><span><b>${esc(m.file_no)}</b> ${esc(m.title)}<div class="mute">${esc(m.client_name)} · deleted ${esc(dt(m.deleted_at))}</div></span><span class="row" style="gap:.4rem"><button class="btn sm gold" data-rs="${m.id}">Restore</button><button class="btn sm ghost" data-pg="${m.id}" data-fn="${esc(m.file_no)}">Delete forever</button></span></li>`).join('')}</ul>` : '<p class="mute">The Recycle Bin is empty.</p>'}</div>`);
   $$('[data-rs]').forEach((b) => (b.onclick = async () => { try { await POST(P + `/matters/${b.dataset.rs}/restore`); toast('Case restored.'); go(); } catch (e) { toast(e.message, true); } }));
   $$('[data-pg]').forEach((b) => (b.onclick = () => ask('Delete forever?', [{ name: 'confirm', label: `This cannot be undone. Type ${b.dataset.fn} to confirm`, required: true }], 'Delete forever', async (v) => { await api('DELETE', P + `/matters/${b.dataset.pg}/purge`, { confirm: v.confirm }); toast('Deleted for good.'); go(); })));

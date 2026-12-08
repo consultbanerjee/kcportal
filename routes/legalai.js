@@ -180,7 +180,7 @@ module.exports = (app) => {
     res.json({ ok: true, on: firmOn(T(req)), name: aiName(T(req)) });
   });
 
-  // the selected case's own papers, from the client's folder (same files the Files screen and Google Drive show)
+  // the selected case's own papers, from the client's folder (same files the Files screen and cloud drive show)
   const READABLE = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx', '.txt', '.md'];
   app.get('/api/legalai/case-docs', L.office, OFF, (req, res) => {
     const m = matterOf(req, req.query.matter_id); if (!m || !m.client_id) return res.json([]);

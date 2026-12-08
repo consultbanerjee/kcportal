@@ -75,7 +75,7 @@ function checksFor(t) {
     try { const fl = fs.readdirSync(dir); hasQr = fl.some((f) => f.startsWith('qr.')); hasSig = fl.some((f) => f.startsWith('signature.')); } catch (e) {}
     if (!hasSig) add('cfg:sign', 'low', 'Settings', 'No signature image uploaded', 'Invoices and letters print without a signature above "Authorised Signatory".', '#/template');
     if (pay && !hasQr) add('cfg:qr', 'info', 'Settings', 'No payment QR code uploaded', 'Clients cannot scan to pay from the invoice.', '#/template');
-    if (!AI.getS(t, 'drive_refresh')) add('cfg:drive', 'high', 'Settings', 'Google Drive is not connected', 'Files are not backed up to the firm\'s Google Drive.', '#/settings');
+    if (!AI.getS(t, 'drive_refresh')) add('cfg:drive', 'high', 'Settings', 'Cloud drive is not connected', 'Files are not backed up to the firm\'s cloud drive.', '#/settings');
   });
 
   safe('ai', () => {

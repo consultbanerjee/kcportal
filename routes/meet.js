@@ -2,7 +2,7 @@
 // Google Meet for online consultations: when a booking is confirmed a Google Calendar event with a Meet link is created for that date and time
 // (Google e-mails the invitation to the client and to the booked advocate). The Admin is the host (owner of the Google account); the booked advocate is
 // co-host where Google allows it. Inside the portal only the Admin and the booked advocate can obtain the link. Recordings are filed under
-// KcLegalPortal › client › Recordings in Google Drive.
+// KcLegalPortal › client › Recordings in cloud drive.
 const fs = require('fs');
 const path = require('path');
 const L = require('../lib');
@@ -137,7 +137,7 @@ module.exports = (app) => {
       const name = app.locals.fsHelpers.unique(t, a.client_id, parent, `Consultation ${when} - ${a.name}.webm`.replace(/[\\/:*?"<>|]/g, '-'));
       const r = db.prepare("INSERT INTO fs_nodes(tenant_id,client_id,parent_id,kind,name,mime,size,storage,client_visible,created_by,dirty) VALUES (?,?,?,?,?,?,?,?,0,?,0)").run(t, a.client_id, parent, 'file', name, 'video/webm', fs.statSync(p).size, 'gdrive', req.user.id);
       try { await Drive.pushFile(t, r.lastInsertRowid, p, 'video/webm'); }
-      catch (e) { db.prepare('DELETE FROM fs_nodes WHERE id=?').run(r.lastInsertRowid); return res.status(502).json({ error: 'Could not save to Google Drive: ' + e.message + ' (the recording is kept; press Save again).' }); }
+      catch (e) { db.prepare('DELETE FROM fs_nodes WHERE id=?').run(r.lastInsertRowid); return res.status(502).json({ error: 'Could not save to cloud drive: ' + e.message + ' (the recording is kept; press Save again).' }); }
       fs.unlinkSync(p);
       db.prepare("UPDATE appointments SET rec_status='recorded in portal', rec_node_id=? WHERE id=?").run(r.lastInsertRowid, a.id);
       audit(t, req.user.id, 'recording_saved', 'appointment', a.id, name, L.ip(req));

@@ -1,5 +1,5 @@
 'use strict';
-// DELETE A CASE: moved to the RECYCLE BIN (hidden everywhere, restorable at any time by the firm administrator). Its files stay where they are (Google Drive and the client's folder).
+// DELETE A CASE: moved to the RECYCLE BIN (hidden everywhere, restorable at any time by the firm administrator). Its files stay where they are (cloud drive and the client's folder).
 // Only the Super Admin can remove a case record for good. Same rules for every firm.
 // Cases with issued fee bills cannot be deleted (close the case instead) so the accounts stay complete. Same rules for every firm.
 const L = require('../lib'); const D = require('../db'); const db = D.db;

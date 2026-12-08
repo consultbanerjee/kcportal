@@ -21,7 +21,7 @@ const SERVICES = [
   { id: 'whatsapp', label: 'WhatsApp messaging (Meta)', firm: 'WhatsApp messages', group: 'Messaging', cost: 'Meta conversation charges', roles: false },
   { id: 'mailout', label: 'E-mail sent by the portal (invoices, reminders, greetings)', firm: 'E-mail sending', group: 'Messaging', cost: 'Mailbox plan', roles: false },
   { id: 'reminders', label: 'Automatic payment reminders (nightly job)', firm: 'Payment reminders', group: 'Automation', cost: 'WhatsApp / e-mail', roles: false },
-  { id: 'drive', label: 'Google Drive, Calendar, Meet and Contacts sync', firm: 'Google Drive', group: 'Google', cost: 'Google account storage', roles: false },
+  { id: 'drive', label: 'Cloud drive, Calendar, Meet and Contacts sync', firm: 'Cloud drive', group: 'Google', cost: 'Google account storage', roles: false },
 ];
 const SVC = Object.fromEntries(SERVICES.map((s) => [s.id, s]));
 const ROLES = [['advocate', 'Advocates'], ['staff', 'Office staff'], ['telecaller', 'Telecallers'], ['accounts', 'Accountants']];
