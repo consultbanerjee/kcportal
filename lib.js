@@ -11,7 +11,7 @@ const OFFICE_ROLES = ['admin', 'advocate', 'staff', 'telecaller', 'accounts'];
 const rand = (n = 32) => crypto.randomBytes(n).toString('hex');
 const nowIso = () => new Date().toISOString();
 const addDays = (d) => new Date(Date.now() + d * 86400000).toISOString();
-const ip = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+const ip = (req) => String(req.ip || req.socket.remoteAddress || '').trim(); // req.ip honours 'trust proxy' 1 (Caddy); a client-sent X-Forwarded-For can no longer fake the address
 
 function hashPassword(p) { return bcrypt.hashSync(p, 11); }
 function checkPassword(p, h) { return !!h && bcrypt.compareSync(p, h); }
