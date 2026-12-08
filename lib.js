@@ -16,8 +16,7 @@ const ip = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress 
 function hashPassword(p) { return bcrypt.hashSync(p, 11); }
 function checkPassword(p, h) { return !!h && bcrypt.compareSync(p, h); }
 function passwordProblem(p) {
-  if (typeof p !== 'string' || p.length < 10) return 'Password must be at least 10 characters.';
-  if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) return 'Password must contain letters and numbers.';
+  if (typeof p !== 'string' || p.length < 8) return 'Password must be at least 8 characters.';
   return null;
 }
 

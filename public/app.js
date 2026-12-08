@@ -363,7 +363,7 @@ route(/^\/forgot$/, async () => {
 
 route(/^\/invite\/([a-f0-9]+)$/, async ([tok]) => {
   let info; try { info = await GET('/api/invite/' + tok); } catch (e) { authShell(`<h2>Link not valid</h2><p>${esc(e.message)}</p><p class="mute">Ask the office to send a fresh invitation.</p>`); return; }
-  authShell(`<h2>Welcome, ${esc(info.name)}</h2><p class="mute">Choose a password for ${esc(info.email)}. At least 10 characters with letters and numbers.</p>
+  authShell(`<h2>Welcome, ${esc(info.name)}</h2><p class="mute">Choose a password for ${esc(info.email)}. At least 8 characters.</p>
     <form id="pf"><label>New password</label><input name="p1" type="password" autocomplete="new-password" required><label>Repeat password</label>
     <input name="p2" type="password" autocomplete="new-password" required><p class="err" hidden></p><div style="margin-top:1rem"><button class="btn" style="width:100%">Set password</button></div></form>`);
   $('#pf').onsubmit = async (e) => {
@@ -385,7 +385,7 @@ route(/^\/account$/, async () => {
       <p>Status: ${tf.on ? pill('on', 'ok') : pill('off', 'warn')}</p><button class="btn ${tf.on ? 'ghost' : 'gold'}" id="tf">${tf.on ? 'Turn off' : 'Turn on'}</button></div>`);
   $('#cp').onclick = () => ask('Change password', [
     { name: 'current', label: 'Current password', type: 'password', required: true },
-    { name: 'next', label: 'New password', type: 'password', required: true, hint: 'At least 10 characters with letters and numbers.' }],
+    { name: 'next', label: 'New password', type: 'password', required: true, hint: 'At least 8 characters.' }],
     'Change', async (v) => { await POST('/api/password', { current: v.current, next: v.next }); toast('Password changed.'); });
   $('#tf').onclick = async () => {
     if (tf.on) { ask('Turn off two-step sign-in', [{ name: 'password', label: 'Password', type: 'password', required: true }, { name: 'code', label: 'Current 6-digit code', required: true }], 'Turn off', async (v) => { await POST('/api/2fa/disable', v); toast('Two-step sign-in is off.'); go(); }); return; }
