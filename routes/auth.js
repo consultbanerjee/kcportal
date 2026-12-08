@@ -32,7 +32,7 @@ module.exports = (app, limiter) => {
       const also = cands.filter((c) => !(c.locked_until && c.locked_until > L.nowIso()) && L.checkPassword(password, c.pass_hash));
       if (also.length > 1) return res.status(409).json({ error: 'Choose the firm to open.', choices: also.map((c) => ({ slug: c.firm_slug, name: c.firm_name })) });
     }
-    const GROUPS = { client: ['client'], firm: ['advocate', 'staff', 'telecaller', 'accounts'], admin: ['admin', 'superadmin'] };
+    const GROUPS = { client: ['client'], firm: ['admin', 'advocate', 'staff', 'telecaller', 'accounts'], superadmin: ['superadmin'], admin: ['admin', 'superadmin'] };
     const NAMES = { client: 'Client Login', firm: 'Law Firm Login', admin: 'Administrator Login' };
     const as = String(req.body.as || '');
     if (GROUPS[as] && !GROUPS[as].includes(u.role)) {
