@@ -37,8 +37,8 @@ module.exports = (app, limiter) => {
     const NAMES = { client: 'Client Login', firm: 'Law Firm Login', admin: 'Administrator Login' };
     const as = String(req.body.as || '');
     if (GROUPS[as] && !GROUPS[as].includes(u.role)) {
-      const right = Object.keys(GROUPS).find((k) => GROUPS[k].includes(u.role));
-      return res.status(403).json({ error: 'This is the ' + NAMES[as] + ' page. Please use the ' + NAMES[right] + ' page instead.' });
+      audit(u.tenant_id, u.id, 'login_wrong_type', 'user', u.id, as, L.ip(req));
+      return res.status(401).json({ error: 'Incorrect email or password.' });
     }
     if (u.role === 'client' && L.portalClosed(u)) { audit(u.tenant_id, u.id, 'login_refused', 'user', u.id, 'portal closed', L.ip(req)); return res.status(403).json({ error: L.CLOSED_MSG, blocked: true }); }
     if (u.totp_on) {
@@ -99,6 +99,7 @@ app.get('/api/me', (req, res) => {
     const problem = L.passwordProblem(req.body.password);
     if (problem) return res.status(400).json({ error: problem });
     db.prepare('UPDATE users SET pass_hash=?, invite_token=NULL, invite_expires=NULL, active=1, failed_logins=0, locked_until=NULL WHERE id=?').run(L.hashPassword(req.body.password), u.id);
+ db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
     audit(u.tenant_id, u.id, 'invite_accepted', 'user', u.id, null, L.ip(req));
     res.json({ ok: true });
   });
@@ -110,7 +111,8 @@ app.get('/api/me', (req, res) => {
     try {
       let us = db.prepare('SELECT u.*, t.name AS firm_name, t.slug AS firm_slug FROM users u JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND t.active=1').all(email);
       if (firmSlug) us = us.filter((c) => c.firm_slug === firmSlug || c.role === 'superadmin');
-      const base = process.env.PUBLIC_URL || (req.protocol + '://' + req.get('host'));
+      const OKH = ['portal.kclegal.us', 'app.vakpatilabs.com'], rh = String(req.get('host') || '').toLowerCase();
+ const base = process.env.PUBLIC_URL || ('https://' + (OKH.includes(rh) ? rh : OKH[0]));
       for (const u of us) {
         const token = L.rand(24);
         db.prepare('UPDATE users SET invite_token=?, invite_expires=? WHERE id=?').run(token, new Date(Date.now() + 30 * 60000).toISOString(), u.id);
