@@ -208,9 +208,11 @@ const SECTIONS = [
   ['karya', 'Tasks', 'कार्य', ['#/tasks', '#/followups']],
   ['samay', 'Appointments', 'समय', ['#/appointments']],
   ['patra', 'Email', 'पत्र', ['#/mail', '#/mailai']],
+  ['shulk', 'Payments', 'शुल्क', []],
   ['lekha', 'Accounts', 'लेखा', ['#/accounts']],
   ['kosh', 'Documents', 'कोश', ['#/files']],
   ['vidhi', 'Acts and Books', 'विधि', ['#/books', '#/statutes']],
+  ['anuvad', 'Translation', 'अनुवाद', []],
   ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents']],
   ['samadhan', 'Grievance', 'समाधान', ['#/messages', '#/tickets']],
   ['dwar', 'Links', 'द्वार', []],
@@ -224,6 +226,8 @@ function langSwitch() {
   return '<div class="lsw noprint" style="margin-top:.35rem;font-size:.8rem"><a href="#" data-l="en" style="' + st(b === 'en') + '">EN</a> | <a href="#" data-l="bh" style="' + st(b === 'bh') + '">भा</a></div>';
 }
 document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('.lsw a'); if (!a) return; e.preventDefault(); try { localStorage.setItem('kc-lang', a.dataset.l); } catch (x) {} layout(); go(); });
+const SOON_TXT = { shulk: 'Collecting fees by UPI, bank transfer and payment links from one place is coming soon. Until then, receipts and payment links are available under Accounts.', anuvad: 'Translating documents between English, Hindi and Bengali is coming soon.' };
+route(/^\/soon\/(shulk|anuvad)$/, async ([id]) => { layout(); const s = SECTIONS.find((x) => x[0] === id); view('<h1>' + esc(s[1]) + '</h1><div class="card"><p><b>Coming soon.</b></p><p class="mute">' + esc(SOON_TXT[id]) + '</p></div>'); });
 /* Left panel for office staff: the Vakpati sections. A section with several screens shows them as tabs at the top right (gtStrip). */
 function navItems() {
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
@@ -232,6 +236,7 @@ function navItems() {
     if (id === 'prarambh') { out.push(['#/', secName(id)]); return; }
     if (id === 'dwar') { if (all.some((x) => x[2] === 'Repository')) out.push(['#/repository/all', secName(id)]); return; }
     if (id === 'sanchalan') hs = all.filter((x) => x[2] === 'Settings').map((x) => x[0]);
+    if (id === 'shulk' || id === 'anuvad') { out.push(['#/soon/' + id, secName(id)]); return; }
     const xs = hs.map((h) => { const x = has(h); return x ? [h, SEC_LAB[h] || x[1]] : null; }).filter(Boolean);
     if (!xs.length) return; if (xs.length > 1) window.__GT[id] = xs;
     out.push([xs[0][0], secName(id)]);
