@@ -196,25 +196,46 @@ function allNavItems() {
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
 }
-/* Left panel for office staff (v7): Home, Folders, eOffice, Case Diary, Vakpati, Accounts, Repository, WhatsApp, Email, Settings.
-   Each section holds its own screens; a section with a single screen shows as a plain link. Sections open one at a time. */
+/* Vakpati sections (stable ids). Each has an English and an Indian name; the names switch with EN | भा (saved per browser). Screens and hash routes are unchanged. */
+const SECTIONS = [
+  ['prarambh', 'Home', 'प्रारम्भ', ['#/']],
+  ['dainandini', 'Case Diary', 'दैनन्दिनी', ['#/workspace', '#/matters', '#/hearings', '#/ecourts', '#/causelist', '#/moves', '#/limitation', '#/forums', '#/land', '#/register']],
+  ['nirnay', 'Judgments', 'निर्णय', ['#/judgments', '#/landmarks']],
+  ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes', '#/recordings']],
+  ['praroop', 'Drafting', 'प्रारूप', ['#/draft', '#/letters']],
+  ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq']],
+  ['panchang', 'Calendar', 'पंचांग', ['#/calendar']],
+  ['karya', 'Tasks', 'कार्य', ['#/tasks', '#/followups']],
+  ['samay', 'Appointments', 'समय', ['#/appointments']],
+  ['patra', 'Email', 'पत्र', ['#/mail', '#/mailai']],
+  ['lekha', 'Accounts', 'लेखा', ['#/accounts']],
+  ['kosh', 'Documents', 'कोश', ['#/files']],
+  ['vidhi', 'Acts and Books', 'विधि', ['#/books', '#/statutes']],
+  ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents']],
+  ['samadhan', 'Grievance', 'समाधान', ['#/messages', '#/tickets']],
+  ['dwar', 'Links', 'द्वार', []],
+  ['sanchalan', 'Settings', 'संचालन', []],
+];
+const SEC_LAB = { '#/workspace': 'Case Diary', '#/matters': 'Cases', '#/hearings': 'Hearing board', '#/ecourts': 'Court search', '#/causelist': 'Cause list', '#/limitation': 'Limitation', '#/forums': 'Filing forums', '#/land': 'Land Records', '#/register': 'In-Out Register', '#/moves': 'File movement', '#/messages': 'Grievance', '#/chats': 'Live chats', '#/addressbook': 'Contacts', '#/draft': 'Drafting (petitions, notices)', '#/recordings': 'Recordings (voice and video to text)', '#/mailai': 'AI mail replies', '#/files': 'Folders', '#/template': 'Design', '#/settings': 'Firm settings', '#/research': 'Research Desk' };
+function uiLang() { try { return localStorage.getItem('kc-lang') === 'bh' ? 'bh' : 'en'; } catch (e) { return 'en'; } }
+function secName(id) { const s = SECTIONS.find((x) => x[0] === id); if (!s) return id; return uiLang() === 'bh' ? '<b>' + s[2] + '</b><small style="display:block;color:#8a92a6;font-size:.7rem;font-weight:400">' + s[1] + '</small>' : s[1]; }
+function langSwitch() {
+  if (!ME || ME.role === 'superadmin' || isClient()) return ''; const b = uiLang(), st = (on) => 'padding:0;display:inline;' + (on ? 'font-weight:700;text-decoration:underline' : '');
+  return '<div class="lsw noprint" style="margin-top:.35rem;font-size:.8rem"><a href="#" data-l="en" style="' + st(b === 'en') + '">EN</a> | <a href="#" data-l="bh" style="' + st(b === 'bh') + '">भा</a></div>';
+}
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('.lsw a'); if (!a) return; e.preventDefault(); try { localStorage.setItem('kc-lang', a.dataset.l); } catch (x) {} layout(); go(); });
+/* Left panel for office staff: the Vakpati sections. A section with several screens shows them as tabs at the top right (gtStrip). */
 function navItems() {
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
-  const has = (h) => all.find((x) => x[0] === h), out = [['#/', 'Home']];
-  const sec = (g, list) => {
-    const xs = list.map(([h, l]) => { const x = has(h); return x ? [h, l || x[1]] : null; }).filter(Boolean);
-    if (!xs.length) return; if (g === 'eOffice' || g === 'Case Diary' || g === AINAME) { (window.__GT = window.__GT || {})[g] = xs; out.push([xs[0][0], g]); return; } if (xs.length === 1) { out.push([xs[0][0], g]); return; }
-    xs.forEach(([h, l]) => out.push([h, l, g]));
-  };
-  sec('Folders', [['#/files', 'Folders']]);
-  sec('eOffice', [['#/clients', 'Clients'], ['#/tasks', 'Tasks'], ['#/calendar', 'Calendar'], ['#/appointments', 'Appointments'], ['#/register', 'In-Out Register'], ['#/messages', 'Grievance'], ['#/chats', 'Live chats'], ['#/followups', 'Follow-ups'], ['#/leads', 'Leads'], ['#/pipeline', 'Pipeline'], ['#/addressbook', 'Contacts'], ['#/consents', 'Consents'], ['#/moves', 'File movement']]);
-  sec('Case Diary', [['#/workspace', 'Case Diary'], ['#/matters', 'Cases'], ['#/hearings', 'Hearing board'], ['#/ecourts', 'Court search'], ['#/causelist', 'Cause list'], ['#/limitation', 'Limitation'], ['#/forums', 'Filing forums'], ['#/land', 'Land Records']]);
-  sec(AINAME, [['#/ai', AINAME + ' — Legal AI'], ['#/research', 'Research Desk'], ['#/draft', 'Drafting (petitions, notices)'], ['#/letters', 'Letters'], ['#/mailai', 'AI mail replies'], ['#/judgments', 'Judgments'], ['#/books', 'Books'], ['#/voicenotes', 'Voice Notes'], ['#/recordings', 'Recordings (voice and video to text)']]);
-  sec('Accounts', [['#/accounts', 'Accounts']]);
-  if (all.some((x) => x[2] === 'Repository')) out.push(['#/repository/all', 'Repository']);
-  sec('WhatsApp', [['#/whatsapp', 'WhatsApp']]);
-  sec('Email', [['#/mail', 'Email']]);
-  all.filter((x) => x[2] === 'Settings').forEach((x) => out.push(x));
+  const has = (h) => all.find((x) => x[0] === h), out = []; window.__GT = {};
+  SECTIONS.forEach(([id, en, bh, hs]) => {
+    if (id === 'prarambh') { out.push(['#/', secName(id)]); return; }
+    if (id === 'dwar') { if (all.some((x) => x[2] === 'Repository')) out.push(['#/repository/all', secName(id)]); return; }
+    if (id === 'sanchalan') hs = all.filter((x) => x[2] === 'Settings').map((x) => x[0]);
+    const xs = hs.map((h) => { const x = has(h); return x ? [h, SEC_LAB[h] || x[1]] : null; }).filter(Boolean);
+    if (!xs.length) return; if (xs.length > 1) window.__GT[id] = xs;
+    out.push([xs[0][0], secName(id)]);
+  });
   return out;
 }
 /* The six boxes on the Home dashboard. Each lists shortcuts to screens this person may use; empty boxes are not shown. */
@@ -258,13 +279,13 @@ function layout() {
   const full = location.hash, onCl = ME.role === 'superadmin' && /^#\/firms\?(.*&)?tab=caselaw/.test(full);
   const active0 = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
   const active = (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
-  $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand">${TPLC && TPLC.has_logo ? `<img class="blogo" src="/api/template/logo?v=${TPLC.lv}" alt="">` : ''}${esc(FIRM)}<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : 'OFFICE PORTAL'}</small></div>
+  $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand">${TPLC && TPLC.has_logo ? `<img class="blogo" src="/api/template/logo?v=${TPLC.lv}" alt="">` : ''}${esc(FIRM)}<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : 'OFFICE PORTAL'}</small>${langSwitch()}</div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
     ${navHtml(items, active)}
     <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a></div></nav>
     <div style="flex:1;min-width:0"><div class="top"><b>${esc(FIRM)}</b>${isClient() || ME.role === 'superadmin' ? '' : '<button class="btn sm ghost" id="qf" type="button" title="Search everything (Ctrl+K)">Search</button>'}<span><a href="#/account">${esc(ME.name.split(' ')[0])}</a> · <a href="#/logout">Sign out</a></span></div>
     <main class="main" id="view"></main>${MODS.powered ? `<div class="mute noprint" style="text-align:center;padding:.6rem;font-size:10px">${esc(MODS.powered)}</div>` : ''}</div>
-    <nav class="bottom">${items.slice(0, isClient() ? 6 : 14).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav></div>`;
+    <nav class="bottom">${items.slice(0, isClient() ? 6 : 20).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav></div>`;
   $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; if (o) $$('.side .tg').forEach((u) => { if (u !== t && !u.nextElementSibling.hidden) { u.nextElementSibling.hidden = true; u.setAttribute('aria-expanded', false); $('.car', u).textContent = '▸'; try { localStorage.setItem('kc-nav-' + u.dataset.g, '0'); } catch (e) {} } }); b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}
     if (!seen) { show('Notice: your access will end', `<p>None of your cases with ${esc(FIRM)} is open at present.</p><p><b>Your access to this portal will end on ${esc(ME.access_notice.date)}.</b> Please download any papers you need before that date.</p><p class="mute">If you have a new matter, please contact the office.</p>`); try { sessionStorage.setItem('kc-acc-notice', ME.access_notice.until); } catch (e) {} } }
@@ -382,4 +403,4 @@ async function loadBundle() {
   await Promise.all(files.map((n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/' + n + '.js'; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Could not load the application.')); document.body.appendChild(s); })));
   BUNDLED = true;
 }
-async function loadMe() { const r = await GET('/api/me'); ME = r.user; FIRM = r.tenant.name; document.title = FIRM + ' — Client & Office Portal'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
+async function loadMe() { const r = await GET('/api/me'); ME = r.user; FIRM = r.tenant.name; document.title = FIRM + ' - Vakpati'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
