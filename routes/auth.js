@@ -1,6 +1,7 @@
 'use strict';
 const L = require('../lib');
 const { db, audit } = L;
+db.exec('CREATE TABLE IF NOT EXISTS user_prefs (user_id INTEGER PRIMARY KEY, ui_lang TEXT)');
 
 module.exports = (app, limiter) => {
   const tenantOf = (u) => (u ? db.prepare('SELECT id,name,kind,slug FROM tenants WHERE id=?').get(u.tenant_id) : null) || L.defaultFirm();
@@ -63,9 +64,16 @@ module.exports = (app, limiter) => {
     res.json({ ok: true });
   });
 
-  app.get('/api/me', (req, res) => {
+  app.post('/api/me/prefs', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Please sign in.' });
+  const l = req.body && req.body.ui_lang === 'bh' ? 'bh' : 'en';
+  db.prepare('INSERT INTO user_prefs(user_id, ui_lang) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET ui_lang=excluded.ui_lang').run(req.user.id, l);
+  res.json({ ok: true, ui_lang: l });
+});
+app.get('/api/me', (req, res) => {
     const t = tenantOf(req.user);
-    res.json({ user: req.user ? publicUser(req.user) : null, tenant: { name: t ? (t.kind === 'platform' ? 'Platform' : t.name) : 'Portal', kind: t ? t.kind : 'firm' } });
+    const pr = req.user ? db.prepare('SELECT ui_lang FROM user_prefs WHERE user_id=?').get(req.user.id) : null;
+  res.json({ ui_lang: pr ? pr.ui_lang : null, user: req.user ? publicUser(req.user) : null, tenant: { name: t ? (t.kind === 'platform' ? 'Platform' : t.name) : 'Portal', kind: t ? t.kind : 'firm' } });
   });
 
   app.post('/api/password', L.requireLogin, (req, res) => {
