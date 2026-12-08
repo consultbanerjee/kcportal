@@ -84,3 +84,10 @@ sampark.kclegal.us {
 	reverse_proxy sampark:3400
 	header Strict-Transport-Security "max-age=31536000"
 }
+
+# Vakpati single login host (app.vakpatilabs.com) - same portal service
+app.vakpatilabs.com {
+encode gzip
+reverse_proxy portal:3000
+header Strict-Transport-Security "max-age=31536000"
+}
