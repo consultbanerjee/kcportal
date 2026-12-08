@@ -113,6 +113,7 @@ function bootstrap() {
 bootstrap();
 
 require('./routes/auth')(app, limiter);
+require('./routes/enquiry')(app, limiter);
 require('./routes/core')(app);
 require('./routes/team')(app);
 require('./routes/activity')(app);

@@ -153,7 +153,7 @@ function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.
 
 // Each item is [href, label, group]. Items with a group are shown under that group's heading in the left panel.
 function allNavItems() {
-  if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/journal', 'Build Journal'], ['#/sarthac', 'SARTHAC petitions'], ['#/account', 'Account']];
+  if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/enquiries', 'Enquiries'], ['#/journal', 'Build Journal'], ['#/sarthac', 'SARTHAC petitions'], ['#/account', 'Account']];
   if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Chat'], ['#/consent', 'Consent'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
   const r = ME.role, LG = 'Litigation', n = [['#/', 'Home']], pro = ['admin', 'advocate', 'staff'].includes(r), mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k);
   n.push(['#/find', 'Search']);
@@ -310,7 +310,7 @@ async function go() {
     if (!m) continue;
     if (!r.public) {
       if (!ME) { location.hash = '#/login'; return; }
-      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
       if (r.roles && !r.roles.includes(ME.role)) { layout(); view('<div class="card">You do not have access to this page.</div>'); return; }
       if (r.office && isClient()) { location.hash = '#/'; return; }
       if (r.client && !isClient()) { location.hash = '#/'; return; }
@@ -321,7 +321,7 @@ async function go() {
     return;
   }
   if (!ME) { location.hash = '#/login'; return; }
-  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
   layout(); view('<div class="card">Page not found.</div>');
 }
 window.addEventListener('hashchange', go);
@@ -330,6 +330,22 @@ window.addEventListener('hashchange', go);
 function authShell(inner) {
   $('#app').innerHTML = `<div class="login"><div class="pubhead"><h1 style="margin:0">${esc(FIRM)}</h1></div><div class="card">${inner}</div></div>`;
 }
+const ENQ_HEAD = '<h1 style="margin:0">Vakpati | वाक्पति</h1><p class="mute" style="margin:.2rem 0 0">24x7 Law Office for Indian advocates</p>';
+route(/^\/(register|contact)$/, async ([kind]) => {
+  if (ME) { location.hash = '#/'; return; }
+  authShell('<h2>' + (kind === 'register' ? 'New Registration' : 'Contact us') + '</h2><p class="mute">' + (kind === 'register' ? 'Tell us about your law firm. We will contact you. No account is created until we approve it.' : 'Write to us and we will reply.') + '</p><form id="ef"><label>Your name</label><input name="name" required maxlength="120"><label>Email</label><input name="email" type="email" required maxlength="160"><label>Phone</label><input name="phone" maxlength="30">' + (kind === 'register' ? '<label>Law firm name</label><input name="firm_name" maxlength="160"><label>City</label><input name="city" maxlength="80">' : '') + '<label>Message</label><textarea name="message" rows="3" maxlength="2000"></textarea><input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true"><div class="err" hidden></div><div style="margin-top:1rem"><button class="btn" style="width:100%">Send</button></div></form><p style="margin:.8rem 0 0"><a href="#/login">Back to login</a></p>');
+  const ph = $('.pubhead'); if (ph) ph.innerHTML = ENQ_HEAD;
+  $('#ef').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, el = f.elements, err = $('.err', f), b = $('button', f); b.disabled = true; err.hidden = true;
+    try { await POST('/api/public/enquiry', { kind, name: el.name.value, email: el.email.value, phone: el.phone.value, firm_name: el.firm_name ? el.firm_name.value : '', city: el.city ? el.city.value : '', message: el.message.value, website: el.website.value }); f.outerHTML = '<p><b>Thank you.</b> We have received your message and will contact you soon.</p>'; }
+    catch (ex) { err.hidden = false; err.textContent = ex.message; b.disabled = false; }
+  };
+}, { public: true });
+route(/^\/enquiries$/, async () => {
+  const r = await GET('/api/platform/enquiries');
+  view('<h1>Enquiries</h1><div class="card"><div class="tw"><table><tr><th>Date</th><th>Type</th><th>Name</th><th>Firm / city</th><th>Contact</th><th>Message</th><th>Status</th><th></th></tr>' + (r.rows.length ? r.rows.map((x) => '<tr><td>' + esc(x.created_at) + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.name) + '</td><td>' + esc((x.firm_name || '') + (x.city ? ', ' + x.city : '')) + '</td><td>' + esc(x.email) + '<br>' + esc(x.phone || '') + '</td><td>' + esc(x.message || '') + '</td><td>' + esc(x.status) + '</td><td><button class="btn sm ghost" data-i="' + x.id + '" data-s="approved">Approve</button> <button class="btn sm ghost" data-i="' + x.id + '" data-s="declined">Decline</button></td></tr>').join('') : '<tr><td colspan="8" class="mute">No enquiries yet.</td></tr>') + '</table></div><p class="mute">Approving only marks the enquiry. Create the firm from Settings when you are ready.</p></div>');
+  $$('#view button[data-i]').forEach((b) => { b.onclick = async () => { await POST('/api/platform/enquiries/' + b.dataset.i, { status: b.dataset.s }); go(); }; });
+}, { roles: ['superadmin'] });
 const LOGIN_KINDS = {
   client: { h: 'Client Login', p: 'Clients receive a private invitation link from the office to set their password.' },
   firm: { h: 'Law Firm Login', p: 'For advocates and office staff of the firm.' },
@@ -344,7 +360,7 @@ route(/^\/login(?:\/(client|firm|admin))?$/, async ([kind]) => {
     <label>Password</label><input name="password" type="password" autocomplete="current-password" required><div id="cdw" hidden><label>6-digit code from your authenticator app</label><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456"></div><p class="err" hidden></p>
     <div style="margin-top:1rem"><button class="btn" style="width:100%">Sign in</button></div></form>
     <p style="margin:.8rem 0 0"><a href="#/forgot${FIRMQ ? '?firm=' + encodeURIComponent(FIRMQ) : ''}">Forgot password?</a></p>`);
-  if (!kind && !FIRMQ) { const ph = $('.pubhead'); if (ph) ph.innerHTML = '<h1 style="margin:0">Vakpati | वाक्पति</h1><p class="mute" style="margin:.2rem 0 0">24x7 Law Office for Indian advocates</p>'; const lf0 = $('#lf'); if (lf0) lf0.insertAdjacentHTML('afterbegin', '<label>Sign in as</label><select id="lt" name="lt"><option value="firm">Law Firm</option><option value="client">Client</option><option value="superadmin">Super Admin</option></select>'); }
+  if (!kind && !FIRMQ) { const ph = $('.pubhead'); if (ph) ph.innerHTML = '<h1 style="margin:0">Vakpati | वाक्पति</h1><p class="mute" style="margin:.2rem 0 0">24x7 Law Office for Indian advocates</p>'; const lf0 = $('#lf'); if (lf0) lf0.insertAdjacentHTML('afterend', '<p style="margin:.5rem 0 0"><a href="#/register">New Registration</a> · <a href="#/contact">Contact us</a></p>'); if (lf0) lf0.insertAdjacentHTML('afterbegin', '<label>Sign in as</label><select id="lt" name="lt"><option value="firm">Law Firm</option><option value="client">Client</option><option value="superadmin">Super Admin</option></select>'); }
   const doLogin = async (f, firm) => { await POST('/api/login', { email: f.email.value, password: f.password.value, code: f.code ? f.code.value : '', as: (document.getElementById('lt') ? document.getElementById('lt').value : (kind || '')), firm: firm || FIRMQ || '' }); try { Object.keys(localStorage).filter((k) => k.startsWith('kc-nav-')).forEach((k) => localStorage.removeItem(k)); } catch (e) {} await loadMe(); location.hash = (kind === 'firm' && ME && !isClient() && ME.role !== 'superadmin') ? '#/launch' : '#/'; go(); };
   $('#lf').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, err = $('.err', f), b = $('button', f); b.disabled = true; err.hidden = true;
