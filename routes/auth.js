@@ -16,7 +16,15 @@ module.exports = (app, limiter) => {
     // A firm-specific login link (?firm=slug) limits the check to that firm; platform staff (Super Admin) may still sign in from any link.
     const firmSlug = L.str(req.body.firm, 60);
     if (firmSlug) cands = cands.filter((c) => c.firm_slug === firmSlug || c.role === 'superadmin');
-    if (!cands.length) { L.checkPassword(password, '$2a$11$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali'); return fail(); }
+    if (!cands.length) {
+  // Unknown emails lock after 5 tries exactly like real accounts, so the reply never shows whether an email is registered.
+  const g = (global.__unkLogin = global.__unkLogin || new Map()), now = Date.now(), e = g.get(email) || { n: 0, until: 0 };
+  if (g.size > 5000) { for (const [kk, v] of g) if (v.until < now && v.n < 5) g.delete(kk); }
+  if (e.until > now) return res.status(429).json({ error: 'Too many wrong attempts. Try again in a few minutes.' });
+  L.checkPassword(password, '$2a$11$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali');
+  e.n += 1; if (e.n >= 5) { e.n = 0; e.until = now + 15 * 60000; } g.set(email, e);
+  return fail();
+}
     const locked = cands.find((c) => c.locked_until && c.locked_until > L.nowIso());
     if (locked && !cands.some((c) => !(c.locked_until && c.locked_until > L.nowIso()) && L.checkPassword(password, c.pass_hash))) return res.status(429).json({ error: 'Too many wrong attempts. Try again in a few minutes.' });
     const u = cands.find((c) => !(c.locked_until && c.locked_until > L.nowIso()) && L.checkPassword(password, c.pass_hash));
