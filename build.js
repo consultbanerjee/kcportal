@@ -16,7 +16,7 @@ async function protect(src) {
     splitStrings: true, splitStringsChunkLength: 8, transformObjectKeys: false, unicodeEscapeSequence: false, disableConsoleOutput: true, simplify: true, target: 'browser', seed: 0,
   }).getObfuscatedCode();
 }
-const PUBLIC_OK = new Set(['index.html', 'style.css', 'app.js', 'views-public.js', 'boot.js', 'chat.js', 'sw.js', 'icon.svg', 'manifest.webmanifest', 'privacy.html']);   // anything else left in public/ (old files) is ignored
+const PUBLIC_OK = new Set(['index.html', 'style.css', 'app.js', 'views-public.js', 'boot.js', 'chat.js', 'sw.js', 'icon.svg', 'vakpati-logo.png', 'vakpati-favicon.png', 'manifest.webmanifest', 'privacy.html']);   // anything else left in public/ (old files) is ignored
 (async () => {
   let n = 0;
   for (const f of fs.readdirSync(path.join(R, 'public')).filter((x) => PUBLIC_OK.has(x))) {
