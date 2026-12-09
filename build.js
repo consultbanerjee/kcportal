@@ -16,14 +16,15 @@ async function protect(src) {
     splitStrings: true, splitStringsChunkLength: 8, transformObjectKeys: false, unicodeEscapeSequence: false, disableConsoleOutput: true, simplify: true, target: 'browser', seed: 0,
   }).getObfuscatedCode();
 }
-const PUBLIC_OK = new Set(['index.html', 'style.css', 'app.js', 'views-public.js', 'boot.js', 'chat.js', 'sw.js', 'icon.svg', 'vakpati-logo.png', 'vakpati-favicon.png', 'manifest.webmanifest', 'privacy.html']);   // anything else left in public/ (old files) is ignored
+const PUBLIC_OK = new Set(['index.html', 'style.css', 'app.js', 'views-public.js', 'boot.js', 'chat.js', 'sw.js', 'icon.svg', 'vakpati-logo.png', 'vakpati-mark.svg', 'vakpati-mark-light.svg', 'vakpati-favicon.png', 'manifest.webmanifest', 'privacy.html']);   // anything else left in public/ (old files) is ignored
 (async () => {
   let n = 0;
   for (const f of fs.readdirSync(path.join(R, 'public')).filter((x) => PUBLIC_OK.has(x))) {
     const s = path.join(R, 'public', f), d = path.join(OUT, 'public', f);
     if (/\.js$/.test(f) && f !== 'sw.js') { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, await protect(fs.readFileSync(s, 'utf8'))); n++; } else copy(s, d);
   }
-  for (const f of fs.readdirSync(path.join(R, 'private'))) {
+  if (fs.existsSync(path.join(R, 'public', 'fonts'))) for (const f of fs.readdirSync(path.join(R, 'public', 'fonts'))) copy(path.join(R, 'public', 'fonts', f), path.join(OUT, 'public', 'fonts', f));
+for (const f of fs.readdirSync(path.join(R, 'private'))) {
     const s = path.join(R, 'private', f), d = path.join(OUT, 'private', f);
     if (/\.js$/.test(f)) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, await protect(fs.readFileSync(s, 'utf8'))); n++; } else copy(s, d);
   }
