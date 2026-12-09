@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
     environment:
       - PORTAL_URL=http://portal:3000
-      - PORTAL_PUBLIC_URL=https://portal.kclegal.us
+      - PORTAL_PUBLIC_URL=https://app.vakpatilabs.com
     volumes:
       - ./sampark/data:/data
     expose: ["3400"]
