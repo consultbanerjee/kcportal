@@ -284,7 +284,7 @@ function layout() {
   const full = location.hash, onCl = ME.role === 'superadmin' && /^#\/firms\?(.*&)?tab=caselaw/.test(full);
   const active0 = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
   const active = (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
-  $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand">${TPLC && TPLC.has_logo ? `<img class="blogo" src="/api/template/logo?v=${TPLC.lv}" alt="">` : ''}${esc(FIRM)}<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : 'OFFICE PORTAL'}</small>${langSwitch()}</div>
+  $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : 'OFFICE PORTAL'}</small>${langSwitch()}</div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
     ${navHtml(items, active)}
     <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a></div></nav>
@@ -328,7 +328,7 @@ window.addEventListener('hashchange', go);
 
 /* ===== auth views ===== */
 function authShell(inner) {
-  $('#app').innerHTML = `<div class="login"><div class="pubhead"><h1 style="margin:0">${esc(FIRM)}</h1></div><div class="card">${inner}</div></div>`;
+  $('#app').innerHTML = `<div class="login"><div class="pubhead"><h1 style="margin:0">Vakpati</h1></div><div class="card">${inner}</div></div>`;
 }
 const ENQ_HEAD = '<h1 style="margin:0">Vakpati | वाक्पति</h1><p class="mute" style="margin:.2rem 0 0">24x7 Law Office for Indian advocates</p>';
 route(/^\/(register|contact)$/, async ([kind]) => {
@@ -425,4 +425,4 @@ async function loadBundle() {
   await Promise.all(files.map((n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/' + n + '.js'; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Could not load the application.')); document.body.appendChild(s); })));
   BUNDLED = true;
 }
-async function loadMe() { const r = await GET('/api/me'); ME = r.user; if (ME && r.ui_lang && r.ui_lang !== uiLang()) { try { localStorage.setItem('kc-lang', r.ui_lang); } catch (e) {} } FIRM = r.tenant.name; document.title = FIRM === 'Vakpati' ? 'Vakpati' : FIRM + ' - Vakpati'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
+async function loadMe() { const r = await GET('/api/me'); ME = r.user; if (ME && r.ui_lang && r.ui_lang !== uiLang()) { try { localStorage.setItem('kc-lang', r.ui_lang); } catch (e) {} } FIRM = r.tenant.name; document.title = 'Vakpati'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }

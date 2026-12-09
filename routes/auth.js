@@ -127,7 +127,7 @@ app.get('/api/me', (req, res) => {
         audit(u.tenant_id, u.id, 'password_reset_requested', 'user', u.id, null, L.ip(req));
         const M = require('./aimail');
         const tid = u.role === 'superadmin' ? (L.defaultFirm() || {}).id : u.tenant_id;
-        M.sendMail(tid, { system: true, to: u.email, subject: 'Set a new password - ' + u.firm_name, text: `Dear ${u.name},\n\nUse this link to set a new password (valid for 30 minutes):\n${base}/#/invite/${token}\n\nIf you did not ask for this, ignore this email; your password stays as it is.\n\n${u.firm_name}` }).catch(() => {});
+        M.sendMail(tid, { system: true, to: u.email, subject: 'Vakpati - Set a new password', text: `Dear ${u.name},\n\nUse this link to set a new password (valid for 30 minutes):\n${base}/#/invite/${token}\n\nIf you did not ask for this, ignore this email; your password stays as it is.\n\nVakpati` }).catch(() => {});
       }
     } catch (e) { /* silent by design */ }
   });
