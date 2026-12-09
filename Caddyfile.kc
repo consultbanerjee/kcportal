@@ -65,6 +65,10 @@ app.vakpatilabs.com {
 	handle_path /sampark/* {
 		reverse_proxy sampark:3400
 	}
+	redir /app /app/ 308
+	handle_path /app/* {
+		reverse_proxy portal:3000
+	}
 	handle {
 		reverse_proxy portal:3000
 	}
