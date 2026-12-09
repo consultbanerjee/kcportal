@@ -3,9 +3,7 @@
   header Strict-Transport-Security "max-age=31536000"
   @home path /
   handle @home {
-    root * /srv/mkt
-    rewrite * /index.html
-    file_server
+		redir https://app.vakpatilabs.com/ 308
   }
   redir /sampark /sampark/ 308
   handle_path /sampark/* {
