@@ -18,7 +18,7 @@ const SCOPE = ['drive', 'userinfo.email', 'calendar.events', 'meetings.space.cre
 const scopes = (t) => S(t, 'drive_scopes');
 const canContacts = (t) => connected(t) && /auth\/contacts(\s|$)/.test(scopes(t));
 const canMeet = (t) => connected(t) && /calendar\.events/.test(scopes(t));
-const ROOT_NAME = 'KcLegalPortal';
+const ROOT_NAME = 'Vakpati_Portal_Files';
 
 let transport = async (method, url, { headers, body } = {}) => {
   const r = await fetch(url, { method, headers, body });
@@ -82,7 +82,7 @@ function clientFolderName(t, clientId) {
   const dup = db.prepare('SELECT 1 FROM clients WHERE tenant_id=? AND id<>? AND id<? AND lower(trim(name))=lower(?)').get(t, clientId, clientId, base);
   return dup ? `${base} (${clientId})` : base;
 }
-// KcLegalPortal / <Reference> / <Client>. A client with no reference sits directly under KcLegalPortal.
+// Vakpati_Portal_Files / <Reference> / <Client>. A client with no reference sits directly under Vakpati_Portal_Files.
 const refOf = (t, clientId) => { const c = db.prepare('SELECT reference FROM clients WHERE id=? AND tenant_id=?').get(clientId, t); return ((c && c.reference) || '').trim(); };
 async function refFolder(t, name, root) { return sysFolder(t, 'ref:' + name.toLowerCase(), name, root); }
 async function scopeRoot(t, clientId) {
@@ -221,7 +221,7 @@ async function ingest(t, f, keys, depth = 0) {
   if (f.removed || f.trashed) { if (node && !node.deleted_at) trashLocal(node); return; }
   const isDir = f.mimeType === 'application/vnd.google-apps.folder', parentDrive = (f.parents || [])[0];
   if (!keys.root) return;
-  // direct children of KcLegalPortal: "Firm Files", Reference folders, and clients without a reference
+  // direct children of Vakpati_Portal_Files: "Firm Files", Reference folders, and clients without a reference
   // (clients with a reference sit one level down, inside their Reference folder)
   const inRef = keys.refs.has(parentDrive);
   if (parentDrive === keys.root || inRef) {
@@ -270,7 +270,7 @@ async function ingest(t, f, keys, depth = 0) {
   db.prepare(`INSERT INTO fs_nodes(tenant_id,client_id,parent_id,kind,name,mime,size,storage,md5,client_visible,drive_id,drive_name,drive_parent,dirty)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(t, loc.client_id, loc.parent, isDir ? 'folder' : 'file', name, isDir ? null : f.mimeType || null, isDir ? 0 : +f.size || 0, 'gdrive', f.md5Checksum || null, loc.client_id && sharedUp(loc.parent) ? 1 : 0, f.id, f.name, parentDrive, name !== f.name ? 1 : 0);
 }
-// Whole-tree scan from KcLegalPortal (first connection, or if Drive's change feed was reset)
+// Whole-tree scan from Vakpati_Portal_Files (first connection, or if Drive's change feed was reset)
 async function scan(t, keys) {
   const todo = [keys.root], seen = new Set();
   while (todo.length) {
@@ -475,4 +475,4 @@ Object.assign(module.exports, { kick, canContacts, ensureDriveFolder: async (t, 
 module.exports.accessToken = accessToken;
 module.exports.uploadFile = uploadFile;
 module.exports.recordingFolder = async (t) => sysFolder(t, 'recordings', 'KcLegal_Recording');
-module.exports.samparkFolder = async (t) => sysFolder(t, 'sampark', 'KcLegal_Sampark');
+module.exports.samparkFolder = async (t) => sysFolder(t, 'sampark', 'Vakpati_Sampark_Chat');

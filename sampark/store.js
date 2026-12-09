@@ -1,5 +1,5 @@
 'use strict';
-// Google Drive storage for Sampark. Files and old chats live in the firm's Drive folder "KcLegal_Sampark"
+// Google Drive storage for Sampark. Files and old chats live in the firm's Drive folder "Vakpati_Sampark_Chat"
 // (Files/YYYY-MM, Chats/YYYY-MM). The portal hands us a short-lived access key through its internal bridge;
 // Google secrets never leave the portal.
 const fs = require('fs');
@@ -38,7 +38,7 @@ module.exports = function store(db, { DATA, PORTAL, FIRM, KEYFILE }) {
     if (!r.ok) throw new Error((j.error && j.error.message) || 'Google Drive error ' + r.status);
     return j;
   }
-  // Folder under KcLegal_Sampark, e.g. ['Files', '2026-12']; found or made once, then remembered.
+  // Folder under Vakpati_Sampark_Chat, e.g. ['Files', '2026-12']; found or made once, then remembered.
   async function folder(parts) {
     const a = await auth(); let parent = a.folder, k = 'f:' + a.folder;
     for (const name of parts) {

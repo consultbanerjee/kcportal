@@ -1,6 +1,6 @@
 'use strict';
 // Sampark bridge: the Sampark chat service (separate container) stores files and old chats in the firm's own cloud drive.
-// Google secrets stay in the portal; Sampark gets only a short-lived access key and the id of the "KcLegal_Sampark" folder.
+// Google secrets stay in the portal; Sampark gets only a short-lived access key and the id of the "Vakpati_Sampark_Chat" folder.
 // Only reachable from inside the server: the shared key must match and the request must not have come through the web proxy.
 const crypto = require('crypto');
 const L = require('../lib');

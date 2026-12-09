@@ -2,7 +2,7 @@
 // Google Meet for online consultations: when a booking is confirmed a Google Calendar event with a Meet link is created for that date and time
 // (Google e-mails the invitation to the client and to the booked advocate). The Admin is the host (owner of the Google account); the booked advocate is
 // co-host where Google allows it. Inside the portal only the Admin and the booked advocate can obtain the link. Recordings are filed under
-// KcLegalPortal › client › Recordings in cloud drive.
+// Vakpati_Portal_Files › client › Recordings in cloud drive.
 const fs = require('fs');
 const path = require('path');
 const L = require('../lib');

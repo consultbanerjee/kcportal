@@ -48,7 +48,7 @@ see each other automatically.
 
 ## 5. Data and limits (updated 08.12.2026)
 
-- **Everything lives in Google Drive** (KC LEGAL Drive, folder `KcLegal_Sampark`): files in `Files/YYYY-MM`, old chats in
+- **Everything lives in Google Drive** (KC LEGAL Drive, folder `Vakpati_Sampark_Chat`): files in `Files/YYYY-MM`, old chats in
   `Chats/YYYY-MM`. The server keeps only accounts, the last 30 days of messages and a small index.
 - **Files up to 1 GB** (3 GB per person per day). The browser sends a file in 8 MB pieces; an interrupted upload resumes
   where it stopped. When complete it goes to Drive in 32 MB pieces and the server copy is deleted at once. Downloads stream
