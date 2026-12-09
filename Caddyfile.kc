@@ -1,22 +1,3 @@
-{$PORTAL_DOMAIN:portal.kclegal.us} {
-  encode gzip
-  header Strict-Transport-Security "max-age=31536000"
-  @home path /
-  handle @home {
-		redir https://app.vakpatilabs.com/ 308
-  }
-  redir /sampark /sampark/ 308
-  handle_path /sampark/* {
-    reverse_proxy sampark:3400
-  }
-  redir /app /app/ 308
-  handle_path /app/* {
-    reverse_proxy portal:3000
-  }
-  handle {
-    reverse_proxy portal:3000
-  }
-}
 social.kclegal.us {
   encode gzip
   reverse_proxy social:8090
@@ -79,8 +60,14 @@ sampark.kclegal.us {
 
 # Vakpati single login host (app.vakpatilabs.com) - same portal service
 app.vakpatilabs.com {
-encode gzip
-reverse_proxy portal:3000
+	encode gzip
+	redir /sampark /sampark/ 308
+	handle_path /sampark/* {
+		reverse_proxy sampark:3400
+	}
+	handle {
+		reverse_proxy portal:3000
+	}
 header Strict-Transport-Security "max-age=31536000"
 }
 
