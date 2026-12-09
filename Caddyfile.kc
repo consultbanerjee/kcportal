@@ -86,9 +86,3 @@ reverse_proxy portal:3000
 header Strict-Transport-Security "max-age=31536000"
 }
 
-# Vakpati search (moved from search.kclegal.us)
-search.vakpatilabs.com {
-  encode gzip
-  reverse_proxy kcsearch:3100
-  header Strict-Transport-Security "max-age=31536000"
-}
