@@ -654,3 +654,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .brand small{font-family:Inter,system-ui,sans-serif;color:var(--gold);font-size:10px;letter-spacing:.12em}
 .login h1,.pubhead h1{font-size:26px;color:var(--word)}
 .top b{font-family:"Newsreader Display","Newsreader Fallback",Georgia,serif;color:var(--navy)}
+/* v8.1 paper theme: remaining royal-blue spots moved to website indigo/gold; firm logo no longer shown in the left panel (Vakpati brand only) */
+.hero{background:radial-gradient(900px 260px at 92% -50%,rgba(200,147,46,.38),transparent 60%),linear-gradient(135deg,#111A2E 0%,#1B2A5C 62%,#2B3F82 100%);box-shadow:0 10px 30px rgba(17,26,46,.18)}
+.hero-hi{color:#E3B766}
+.side a.on{background:rgba(255,255,255,.10);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+.side a:hover{background:rgba(255,255,255,.07)}
+.side .blogo{display:none}
+.stat b,.kpi b{font-family:"Newsreader Display","Newsreader Fallback",Georgia,serif;font-weight:500}
