@@ -11,7 +11,7 @@
 
 const PROVIDERS = {
   anthropic: { label: 'Claude (Anthropic)', paid: true, strong: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5', key: 'platform_key', env: 'ANTHROPIC_API_KEY' },
-  gemini: { label: 'Gemini (Google)', paid: true, strong: 'gemini-4-argon', fast: 'gemini-3.8-flash', key: 'platform_gemini_key', env: 'GEMINI_API_KEY' },
+  gemini: { label: 'Gemini (Google)', paid: true, strong: 'gemini-pro-latest', fast: 'gemini-flash-latest', key: 'platform_gemini_key', env: 'GEMINI_API_KEY' },
   openai: { label: 'ChatGPT (OpenAI)', paid: true, strong: 'gpt-5', fast: 'gpt-5-mini', key: 'platform_openai_key', env: 'OPENAI_API_KEY' },
   local: { label: 'Local model (Mac mini)', paid: false, strong: 'qwen2.5:14b', fast: 'qwen2.5:7b', key: 'platform_local_token', env: 'LOCAL_AI_TOKEN' },
 };
@@ -151,6 +151,18 @@ async function listGemini() {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw httpFail(r, j);
   return (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => String(m.name || '').replace(/^models\//, '')).filter((n) => /^gemini-/.test(n) && !/tts|image|audio|live|embedding|robotics|computer/.test(n));
 }
+// models a provider's key may call, for the model drop-downs in Super Admin (cached 10 minutes)
+const modelCache = {};
+async function listModels(p) {
+  const c = modelCache[p]; if (c && Date.now() - c.at < 600000) return c.list;
+  let list = [];
+  const getJ = async (url, headers) => { const r = await post(url, headers, null, 20000, 'GET'); const j = await r.json().catch(() => ({})); if (!r.ok) throw httpFail(r, j); return j; };
+  if (p === 'gemini') list = await listGemini();
+  else if (p === 'anthropic') list = ((await getJ((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/models?limit=100', { 'x-api-key': keyOf('anthropic'), 'anthropic-version': '2023-06-01' })).data || []).map((m) => m.id);
+  else if (p === 'openai') list = ((await getJ((process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1') + '/models', { authorization: 'Bearer ' + keyOf('openai') })).data || []).map((m) => m.id).filter((n) => /^(gpt|o\d|chatgpt)/.test(n) && !/audio|realtime|transcribe|tts|image|search|embedding|instruct/.test(n));
+  else if (p === 'local') { const k = keyOf('local'); list = ((await getJ(localUrl() + '/v1/models', k ? { authorization: 'Bearer ' + k } : {})).data || []).map((m) => m.id); }
+  list = [...new Set(list.filter(Boolean))].sort(); modelCache[p] = { at: Date.now(), list }; return list;
+}
 async function callGemini(body, model, { timeoutMs, onText }) {
   const key = keyOf('gemini'); const base = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + encodeURIComponent(model);
   const payload = toGemini(body); const headers = { 'x-goog-api-key': key };
@@ -176,4 +188,4 @@ function pickModel(p, size, asked) {
 }
 
 module.exports = { noteFail, noteOk, status, switches, autoOn, PROVIDERS, FEATURES, TIERS, init, enabled, keyOf, localUrl, ready, modelOf, tierOf, finalProvider, order, route, rates, costUsd, pickModel,
-  callOpenAICompat, callGemini, listGemini, toOpenAI, fromOpenAI, toGemini, fromGemini };
+  callOpenAICompat, callGemini, listGemini, listModels, toOpenAI, fromOpenAI, toGemini, fromGemini };
