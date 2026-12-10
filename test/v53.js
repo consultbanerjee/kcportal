@@ -25,7 +25,7 @@ const fake = http.createServer((req, res) => {
   const ad = client(), st = client(), anon = client();
   await signup(ad, 'kclegal.in@gmail.com', 'StrongPass123');
   await ad('POST', '/api/users', { name: 'Adv', email: 'stf@example.com', role: 'advocate' }); await signup(st, 'stf@example.com', 'StrongPass123');
-  let r = await ad('GET', '/api/research/caselaw/status'); ok(r.j.on && r.j.courts.length === 2 && /CC-BY/.test(r.j.credit), 'status lists courts');
+  let r = await ad('GET', '/api/research/caselaw/status'); ok(r.j.on && r.j.courts.length === 2 && !r.j.credit, 'status lists courts');
   ok(seen.every((x) => x.key === 'k-test'), 'private key sent to the service');
   r = await ad('GET', '/api/research/caselaw/search?q=limitation&courts=CalHC,bad!&year_from=2019'); ok(r.s === 200 && r.j.results.length === 1, 'search works');
   const last = seen[seen.length - 1].url; ok(/courts=CalHC(&|$)/.test(last) && !/bad/.test(last) && /year_from=2019/.test(last), 'filters passed, junk court dropped');
