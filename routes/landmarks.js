@@ -28,7 +28,7 @@ async function engine(path, qs) {
   finally { clearTimeout(t); }
 }
 const row = (r) => ({ id: r.id, title: r.title || '', court: r.court || 'SC', year: r.year || null, citation: r.citation || r.kcl || '', bench: r.bench || '',
-  bench_size: r.bench_size || null, decision_date: r.decision_date || '', overruled: r.status === 'overruled' || !!r.overruled, status_ref: r.status_ref || '', subject: subjectOf(r), point: r.point || (r.headnote && r.headnote[0]) || '' });
+  bench_size: r.bench_size || null, decision_date: r.decision_date || '', overruled: r.status === 'overruled' || !!r.overruled, status_ref: r.status_ref || '', subject: subjectOf(r), subjects: (r.subjects && r.subjects.length ? r.subjects.map((x) => String(x).toUpperCase()) : [subjectOf(r)]), point: r.point || (r.headnote && r.headnote[0]) || '' });
 
 module.exports = (app) => {
   const gate = L.need('admin', 'advocate', 'staff', 'client');
@@ -36,15 +36,23 @@ module.exports = (app) => {
   app.get('/api/landmarks/subjects', gate, (req, res) => res.json({ subjects: subjects() }));
   app.get('/api/landmarks', gate, W(async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 200), subject = String(req.query.subject || '').toUpperCase().slice(0, 80), year = parseInt(req.query.year, 10) || 0;
-    const j = await engine('/v1/landmarks', { limit: 500 });
-    let items = (j.items || j.results || j || []).map(row);
-    if (subject) items = items.filter((x) => x.subject === subject);
-    if (year) items = items.filter((x) => x.year === year);
-    if (q && /\(\d{4}\)|\bSCC\b|\bAIR\b|\bSCR\b/i.test(q) && /\d/.test(q)) { const ql = q.toLowerCase().replace(/\s+/g, ' '); items = items.filter((x) => x.citation.toLowerCase().replace(/\s+/g, ' ').includes(ql)); }
-    else if (q) { const qt = toks(q); const ql = q.toLowerCase(); items = items.filter((x) => { const h = norm(x.title + ' ' + x.citation + ' ' + x.bench + ' ' + x.point); return h.includes(norm(q)) || (qt.length && qt.every((t) => h.includes(t))) || x.citation.toLowerCase().includes(ql); }); }
-    items.sort((a, b) => (a.subject === b.subject ? (b.year || 0) - (a.year || 0) : a.subject < b.subject ? -1 : 1));
-    const groups = {}; for (const x of items) (groups[x.subject] = groups[x.subject] || []).push(x);
-    res.json({ total: items.length, subjects: Object.keys(groups).map((s) => ({ subject: s, count: groups[s].length })), items, groups: Object.keys(groups).map((s) => ({ subject: s, items: groups[s] })) });
+    const bench = [3, 5, 7, 9].includes(+req.query.bench) ? +req.query.bench : 0;
+    // the engine filters by year and bench size and, for a typed search, ranks the landmark judgments by relevance
+    const qs = { limit: q ? 100 : 1000 }; if (year) qs.year = year; if (bench) qs.bench_min = bench; if (q) qs.q = q;
+    const j = await engine('/v1/landmarks', qs);
+    let items = (j.items || j.results || j || []).filter(Boolean).map(row);
+    if (year) items = items.filter((x) => !x.year || x.year === year);
+    if (bench) items = items.filter((x) => (x.bench_size || 0) >= bench);
+    const years = (j.years || []).map((y) => ({ year: y.year, count: y.n }));
+    // subject list (Act / branch of law): one judgment may sit under more than one subject (owner 11.12.2026)
+    const cnt = {}; for (const x of items) for (const s of x.subjects) cnt[s] = (cnt[s] || 0) + 1;
+    const allSubjects = Object.keys(cnt).sort((a, b) => (a === 'GENERAL') - (b === 'GENERAL') || (a < b ? -1 : 1));
+    if (subject) items = items.filter((x) => x.subjects.includes(subject));
+    if (q) { const groups = [{ subject: 'Best matches', items }]; return res.json({ total: items.length, years, subjects: allSubjects.map((s) => ({ subject: s, count: cnt[s] })), items, groups }); }
+    const groups = {}; for (const x of items) for (const s of (subject ? [subject] : x.subjects)) (groups[s] = groups[s] || []).push(x);
+    for (const k of Object.keys(groups)) groups[k].sort((a, b) => (b.bench_size || 0) - (a.bench_size || 0) || (b.year || 0) - (a.year || 0));
+    const order = Object.keys(groups).sort((a, b) => (a === 'GENERAL') - (b === 'GENERAL') || (a < b ? -1 : 1));
+    res.json({ total: items.length, years, subjects: allSubjects.map((s) => ({ subject: s, count: cnt[s] })), items, groups: order.map((s) => ({ subject: s, items: groups[s] })) });
   }));
   app.get('/api/landmarks/:id', gate, W(async (req, res) => {
     const id = parseInt(req.params.id, 10); if (!(id > 0)) return res.status(400).json({ error: 'Bad judgment number.' });

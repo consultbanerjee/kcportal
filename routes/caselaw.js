@@ -105,8 +105,20 @@ module.exports = (app) => {
     for (let n = 0; n < 5; n++) { const q = HN.lease(); if (!q) return res.type('html').send('<p id="vk-empty">QUEUE EMPTY</p>');
       let d = null; try { d = await getDoc('kn' + q.folder, q.doc_id); } catch (e) { d = null; }
       if (!d || !d.body) { HN.done(q.folder, q.doc_id, 'skipped', 'no text'); continue; }
-      return res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${esc(d.title)}</title><pre id="vk-meta">FOLDER=${esc(q.folder)}\nID=${esc(q.doc_id)}\nCOURT=${esc(d.court_name || d.court)}\nTITLE=${esc(d.title)}\nDATE=${esc(d.decision_date)}\nCASE_NO=${esc(d.case_no)}\nBENCH=${esc(d.judge)}</pre><pre id="vk-text">${esc(d.body)}</pre>`); }
+      return res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${esc(d.title)}</title><pre id="vk-meta">FOLDER=${esc(q.folder)}\nID=${esc(q.doc_id)}\nCOURT=${esc(d.court_name || d.court)}\nTITLE=${esc(d.title)}\nDATE=${esc(d.decision_date)}\nCASE_NO=${esc(d.case_no)}\nBENCH=${esc(d.judge)}</pre>${(() => { const r = HN.refGet(q.folder, q.doc_id); return r ? `<pre id="vk-ref">REFERENCE (read only, do not copy; write our own headnote)\n${esc(r)}</pre>` : ''; })()}<pre id="vk-text">${esc(d.body)}</pre>`); }
     res.type('html').send('<p id="vk-empty">QUEUE EMPTY</p>');
+  });
+  // private reference notes for the editor (owner 11.12.2026): stored, never shown; deleted when our headnote is saved
+  app.post('/api/research/headnote-queue/refs', L.office, EDIT, (req, res) => {
+    const HN = require('../lib/headnote'); const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows.slice(0, 200) : []; let n = 0;
+    for (const r of rows) { if (!okFolder(r.folder) || !okId(String(r.id)) || !r.note) continue; HN.refPut(r.folder, r.id, r.note); if (r.priority) HN.enqueue(r.folder, r.id, +r.priority || 10); n++; }
+    res.json({ ok: true, stored: n });
+  });
+  // queue many judgments at once (landmark lists): rows [{folder,id}], priority 10 by default
+  app.post('/api/research/headnote-queue/bulk', L.office, EDIT, (req, res) => {
+    const HN = require('../lib/headnote'); const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows.slice(0, 2000) : []; const pr = Math.min(20, Math.max(0, parseInt(req.body.priority, 10) || 10)); let n = 0;
+    for (const r of rows) { if (!okFolder(r.folder) || !okId(String(r.id))) continue; if (!HN.get(r.folder, r.id)) { HN.enqueue(r.folder, r.id, pr); n++; } }
+    res.json({ ok: true, queued: n });
   });
   app.post('/api/research/headnote-queue/:folder/:id', L.office, EDIT, async (req, res) => {
     if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
