@@ -75,6 +75,26 @@ module.exports = (app) => {
       return EX.send(res, await EX.build(spec, fmt), fmt, name);
     } catch (e) { fail(res, e); }
   });
+  // ---- headnote queue for the scheduled Claude editor session (owner 11.12.2026: no API credits for this work) ----
+  const editorOk = (req) => req.user && (req.user.role === 'superadmin' || (req.user.role === 'admin' && String(T(req)) === String(AI.getS(0, 'headnote_editor_tenant', '1'))));
+  const EDIT = (req, res, next) => (editorOk(req) ? next() : res.status(403).json({ error: 'Not allowed.' }));
+  app.get('/api/research/headnote-queue/status', L.office, EDIT, (req, res) => res.json({ counts: require('../lib/headnote').counts(), api: require('../lib/headnote').apiOn() }));
+  // plain page with the next judgment's full text, so the editor session can read it in the browser
+  app.get('/api/research/headnote-queue/next', L.office, EDIT, async (req, res) => {
+    const HN = require('../lib/headnote'); const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    for (let n = 0; n < 5; n++) { const q = HN.lease(); if (!q) return res.type('html').send('<p id="vk-empty">QUEUE EMPTY</p>');
+      let d = null; try { d = await getDoc('kn' + q.folder, q.doc_id); } catch (e) { d = null; }
+      if (!d || !d.body) { HN.done(q.folder, q.doc_id, 'skipped', 'no text'); continue; }
+      return res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${esc(d.title)}</title><pre id="vk-meta">FOLDER=${esc(q.folder)}\nID=${esc(q.doc_id)}\nCOURT=${esc(d.court_name || d.court)}\nTITLE=${esc(d.title)}\nDATE=${esc(d.decision_date)}\nCASE_NO=${esc(d.case_no)}\nBENCH=${esc(d.judge)}</pre><pre id="vk-text">${esc(d.body)}</pre>`); }
+    res.type('html').send('<p id="vk-empty">QUEUE EMPTY</p>');
+  });
+  app.post('/api/research/headnote-queue/:folder/:id', L.office, EDIT, async (req, res) => {
+    if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
+    try { const HN = require('../lib/headnote'); const { folder, id } = req.params; const d = await getDoc('kn' + folder, id).catch(() => null);
+      const official = d ? require('../lib/lawreport').parse(d).headnote : '';
+      if (req.body && req.body.skip) { HN.done(folder, id, 'skipped', String(req.body.skip).slice(0, 200)); return res.json({ ok: true, skipped: true }); }
+      HN.accept(folder, id, req.body, official); res.json({ ok: true }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
   app.post('/api/research/caselaw/to-case', L.office, OFF, async (req, res) => {
     const b = req.body || {}; if (!okFolder(b.folder) || !okId(b.id)) return res.status(400).json({ error: 'Not found.' });
     const m = db.prepare('SELECT * FROM matters WHERE id=? AND tenant_id=?').get(L.int(b.matter_id), T(req));
