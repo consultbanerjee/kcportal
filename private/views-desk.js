@@ -126,9 +126,10 @@ async function judgmentPanel(host, folder, id, opt = {}) {
     ask(print ? 'Print judgment' : 'Download PDF', [
       { name: 'size', label: 'Font size', type: 'select', value: String(pv.size || 12), options: [['10', '10 pt'], ['11', '11 pt'], ['12', '12 pt'], ['13', '13 pt'], ['14', '14 pt']] },
       { name: 'lh', label: 'Line gap', type: 'select', value: String(pv.lh || '1.42'), options: [['1.15', 'Single'], ['1.42', 'Normal'], ['1.5', '1.5 lines'], ['2', 'Double']] },
-      { name: 'hn', label: 'Include headnote', type: 'checkbox', value: pv.hn !== false }], print ? 'Print' : 'Download', async (v) => {
-      try { localStorage.setItem('vk_pdfopt', JSON.stringify({ size: v.size, lh: v.lh, hn: !!v.hn })); } catch (e) { /* ignore */ }
-      const u = `${base}/pdf?size=${encodeURIComponent(v.size)}&lh=${encodeURIComponent(v.lh)}&hn=${v.hn ? 1 : 0}`;
+      { name: 'hn', label: 'Include headnote', type: 'checkbox', value: pv.hn !== false },
+      { name: 'sr', label: 'Include special reference (other cases of the party)', type: 'checkbox', value: pv.sr !== false }], print ? 'Print' : 'Download', async (v) => {
+      try { localStorage.setItem('vk_pdfopt', JSON.stringify({ size: v.size, lh: v.lh, hn: !!v.hn, sr: !!v.sr })); } catch (e) { /* ignore */ }
+      const u = `${base}/pdf?size=${encodeURIComponent(v.size)}&lh=${encodeURIComponent(v.lh)}&hn=${v.hn ? 1 : 0}&sr=${v.sr ? 1 : 0}`;
       if (print) window.open(u + '&print=1', '_blank'); else location.href = u; }); };
   Q('#jpdf').onclick = () => popt(false); Q('#jprint').onclick = () => popt(true);
   const mk = (fm) => async () => { try { await jBlob(`${base}/annotated/${fm}`, { marks }, (d.title || 'Judgment').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + ' - marked.' + fm); } catch (e) { toast(e.message, true); } };
