@@ -15,6 +15,25 @@ async function sf(path, ms = 15000) {
 }
 // the service marks hits with <mark>; everything else is escaped so nothing from a judgment can run in the page
 const safeSnip = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;mark&gt;/g, '<mark>').replace(/&lt;\/mark&gt;/g, '</mark>').slice(0, 1200);
+// owner 11.12.2026: a party may have many cases; list its other proceedings as a special reference in the report.
+// The party is the first non-government party of the title, cut to its distinctive words (no Ltd / M/s / & Ors).
+const GOVT = /^(?:the\s+)?(?:state|union of india|govt|government|commissioner|regional|assistant|deputy|central board|the registrar|municipal|collector|director|secretary|chief|district|superintendent|officer|employees|reserve bank|income tax|principal)\b/i;
+function relParty(d) {
+  const sides = String(d.title || d.parties || '').split(/\s+v(?:s)?\.?\s+/i);
+  for (const s0 of sides) { const s = s0.replace(/^\s*(?:m\/s\.?|messrs\.?|the)\s+/i, '').replace(/\s*(?:&|and)\s+(?:anr|ors|others|another)\.?.*$/i, '').replace(/[.,]/g, ' ');
+    if (!s.trim() || GOVT.test(s)) continue;
+    const w = s.split(/\s+/).filter((x) => x && !/^(?:ltd|limited|pvt|private|co|company|corporation|inc|llp|the|of|and|&)$/i.test(x));
+    if (w.length && w.join('').length >= 5) return w.slice(0, 3).join(' '); }
+  return '';
+}
+async function relatedOf(party, folder, id) {
+  if (!party) return [];
+  try { const j = await Promise.race([SC.search({ q: `party:"${party.replace(/"/g, '')}"`, limit: 30 }), new Promise((r) => setTimeout(() => r(null), 8000))]);
+    const key = party.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return ((j && j.results) || []).filter((x) => String(x.id) !== String(id) && String(x.title || '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(key))
+      .slice(0, 15).map((x) => ({ title: x.title, case_no: x.case_no || '', court: x.court || '', date: x.decision_date || '' }));
+  } catch (e) { return []; }
+}
 const okFolder = (f) => /^[A-Za-z]{2,12}$/.test(String(f)), okId = (i) => /^\d{1,12}$/.test(String(i));
 
 module.exports = (app) => {
@@ -64,7 +83,8 @@ module.exports = (app) => {
       if (fmt === 'pdf' && d.body) { // Vakpati Law Report layout with print options (owner 10.12.2026)
         const q = req.query || {}; const HN = require('../lib/headnote'); let notes = HN.get(folder, id);
         if (!notes) notes = await Promise.race([HN.make(T(req), d, folder, id, require('../lib/lawreport').parse(d).headnote, 20).catch(() => null), new Promise((r) => setTimeout(() => r(null), 120000))]);
-        const buf = await require('../lib/lawreport').build({ ...d, id }, { notes, pending: !notes, size: +q.size || 12, lh: +q.lh || 1.42, headnote: q.hn !== '0', firm: (db.prepare("SELECT name FROM tenants WHERE id=? AND kind='firm'").get(T(req)) || {}).name || '' });
+        const rp = q.sr === '0' ? '' : relParty(d); const related = await relatedOf(rp, folder, id); // special reference on/off (owner 11.12.2026)
+        const buf = await require('../lib/lawreport').build({ ...d, id }, { related, relatedParty: rp, notes, pending: !notes, size: +q.size || 12, lh: +q.lh || 1.42, headnote: q.hn !== '0', firm: (db.prepare("SELECT name FROM tenants WHERE id=? AND kind='firm'").get(T(req)) || {}).name || '' });
         if (q.print === '1') { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}.pdf"`, 'Cache-Control': 'no-store' }); return res.end(buf); }
         return EX.send(res, buf, 'pdf', name); }
       if (fmt === 'pdf') {
