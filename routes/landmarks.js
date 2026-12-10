@@ -10,8 +10,11 @@ const STOP = new Set(['ltd', 'limited', 'union', 'india', 'state', 'of', 'and', 
 const toks = (s) => norm(s).split(' ').filter((t) => t.length > 2 && !STOP.has(t));
 const SEEDT = SEED.map((x) => ({ subject: x.subject, t: toks(x.case.replace(/\(.*$/, '')) }));
 // subject of one engine row: the engine's own subject when present, else the best overlap with the curated list, else General.
+// a usable subject is a short heading (an Act or a branch of law), not a sentence describing the case
+const shortSub = (x) => { const t = String(x || '').trim(); return t && t.length <= 45 && !/[.?]$/.test(t) && t.split(/\s+/).length <= 6; };
 function subjectOf(r) {
-  if (r.subject) return String(r.subject).toUpperCase();
+  if (Array.isArray(r.subjects) && r.subjects.length) return String(r.subjects[0]).toUpperCase();
+  if (shortSub(r.subject)) return String(r.subject).toUpperCase();
   const have = new Set(toks(r.title)); let best = null, bs = 0;
   for (const s of SEEDT) { if (!s.t.length) continue; const sc = s.t.filter((t) => have.has(t)).length / s.t.length; if (sc > bs) { bs = sc; best = s; } }
   return best && bs >= 0.99 ? best.subject : 'GENERAL';
@@ -28,7 +31,7 @@ async function engine(path, qs) {
   finally { clearTimeout(t); }
 }
 const row = (r) => ({ id: r.id, title: r.title || '', court: r.court || 'SC', year: r.year || null, citation: r.citation || r.kcl || '', bench: r.bench || '',
-  bench_size: r.bench_size || null, decision_date: r.decision_date || '', overruled: r.status === 'overruled' || !!r.overruled, status_ref: r.status_ref || '', subject: subjectOf(r), subjects: (r.subjects && r.subjects.length ? r.subjects.map((x) => String(x).toUpperCase()) : [subjectOf(r)]), point: r.point || (r.headnote && r.headnote[0]) || '' });
+  bench_size: r.bench_size || null, decision_date: r.decision_date || '', overruled: r.status === 'overruled' || !!r.overruled, status_ref: r.status_ref || '', subject: subjectOf(r), subjects: (Array.isArray(r.subjects) && r.subjects.length ? r.subjects.map((x) => String(x).toUpperCase()) : [subjectOf(r)]), point: r.point || (r.headnote && r.headnote[0]) || '' });
 
 module.exports = (app) => {
   const gate = L.need('admin', 'advocate', 'staff', 'client');
