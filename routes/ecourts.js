@@ -15,7 +15,21 @@ let transport = null; // tests replace this
 const setTransport = (fn) => { transport = fn; };
 const allowed = (t) => AI.svcMaster('courtdata') && AI.svcFirm(t, 'courtdata');
 const keyOf = (t) => AI.secret(t, 'ecourts_key') || AI.secret(0, 'platform_ecourts_key') || process.env.ECOURTS_KEY || '';
-const on = (t) => allowed(t) && AI.getS(t, 'ecourts_on', '1') === '1' && !!keyOf(t);
+// owner 11.12.2026: free by default. Super Admin 'courtdata_mode': free (no paid calls at all), paid (the paid service as before),
+// both (free tools for everyone; a firm may switch the paid service on for itself). Free tools: our own judgment database, the courts'
+// own websites (opened by the user, who types any captcha there), and the courts' free daily cause lists (routes/causelist.js).
+const MODES = ['free', 'paid', 'both'];
+const mode = () => { const m = AI.getS(0, 'courtdata_mode', 'free'); return MODES.includes(m) ? m : 'free'; };
+const paidMode = (t) => mode() === 'paid' || (mode() === 'both' && AI.getS(t, 'ecourts_paid', '0') === '1');
+const on = (t) => allowed(t) && AI.getS(t, 'ecourts_on', '1') === '1' && !!keyOf(t) && paidMode(t);
+// the courts' own public pages (no data is fetched from them by the server; the user opens them and types the captcha there)
+const OFFICIAL = {
+  district: { name: 'District courts (eCourts)', url: 'https://services.ecourts.gov.in/ecourtindia_v6/' },
+  hc: { name: 'High Courts (eCourts)', url: 'https://hcservices.ecourts.gov.in/' },
+  calcutta: { name: 'Calcutta High Court', url: 'https://www.calcuttahighcourt.gov.in/' },
+  sc: { name: 'Supreme Court of India - case status', url: 'https://www.sci.gov.in/case-status-case-no/' },
+  sc_cl: { name: 'Supreme Court cause lists', url: 'https://www.sci.gov.in/cause-list/' },
+  njdg: { name: 'National Judicial Data Grid', url: 'https://njdg.ecourts.gov.in/' } };
 const rate = (t) => { const n = Number(AI.getS(t, 'ecourts_rate', '0.60')); return Math.round((Number.isFinite(n) && n >= 0 ? n : 0.6) * 100); };
 const FREE = new Set(['states', 'districts', 'complexes', 'courts', 'dates', 'status', 'enums']);
 // estimated cost in paise at the published pay-as-you-go prices (search 0.60, case 1.50, order PDF 3.75, order+AI 7.50, refresh 0.15, cause list 3.00); scaled if the firm's own search rate differs (e.g. subscription 0.20)
@@ -236,21 +250,50 @@ module.exports = (app) => {
   APP = app;
   const T = (req) => req.user.tenant_id;
   const OFF = L.need('admin', 'advocate', 'staff');
-  const gate = [OFF, (req, res, next) => (!allowed(T(req)) ? res.status(403).json({ error: 'This service is not active for your firm. Please contact the portal provider.' }) : AI.getS(T(req), 'ecourts_on', '1') !== '1' ? res.status(403).json({ error: 'This service is not active for your firm. Please contact the portal provider.' }) : !keyOf(T(req)) ? res.status(409).json({ error: 'Court data is not set up for your firm yet. Please contact the portal provider.', setup: true }) : next())];
+  const gate = [OFF, (req, res, next) => (allowed(T(req)) && !paidMode(T(req)) ? res.status(409).json({ error: 'The paid court-data service is switched off. Use the free tools on this page: our own judgment database, the court websites and the daily cause lists.', free: true }) : !allowed(T(req)) ? res.status(403).json({ error: 'This service is not active for your firm. Please contact the portal provider.' }) : AI.getS(T(req), 'ecourts_on', '1') !== '1' ? res.status(403).json({ error: 'This service is not active for your firm. Please contact the portal provider.' }) : !keyOf(T(req)) ? res.status(409).json({ error: 'Court data is not set up for your firm yet. Please contact the portal provider.', setup: true }) : next())];
   const wrap = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { if (e.status && e.status < 500 || e.status === 502) return res.status(e.status === 502 ? 502 : e.status).json({ error: e.message }); console.error('ecourts', e.message); res.status(502).json({ error: 'The court-data service could not be reached. Please try again.' }); } };
   const month = () => new Date().toISOString().slice(0, 7);
   const matterOf = (req, id) => { const m = db.prepare('SELECT * FROM matters WHERE id=? AND tenant_id=?').get(L.int(id), T(req)); return m && (!app.locals.matterLevel || app.locals.matterLevel(req, m)) ? m : undefined; };
+
+  // ---- free tools (owner 11.12.2026): no charge, no paid service ----
+  // 1. our own judgment database: judgments and orders already held for a case number or party
+  app.get('/api/ecourts/free/own', OFF, wrap(async (req, res) => {
+    const q = L.str(req.query.q, 200).trim(); if (q.length < 3) return res.status(400).json({ error: 'Enter a case number, CNR or party name.' });
+    let SC; try { SC = require('../lib/searchclient')({ store: { get: () => AI.getS(0, 'search_backend', 'old'), set: (m) => AI.setS(0, 'search_backend', m) } }); } catch (e) { return res.json({ results: [] }); }
+    const j = await SC.search({ q, limit: 15 }).catch(() => null);
+    res.json({ cost: 0, results: ((j && j.results) || []).map((x) => ({ folder: x.folder, id: x.id, title: x.title, court: x.court, date: x.decision_date, citation: x.citation || '' })) });
+  }));
+  // 2. the courts' own websites, opened by the user (the user types any captcha there)
+  app.get('/api/ecourts/free/official', OFF, (req, res) => res.json({ cost: 0, sites: OFFICIAL, mode: mode() }));
+  // 3. what the user read on the court website, entered once: next date, stage, court, item. Free; the daily cause lists keep it current.
+  app.post('/api/matters/:id/ecourt/manual', OFF, (req, res) => {
+    const t = T(req), m = matterOf(req, req.params.id); if (!m) return res.status(404).json({ error: 'Not found.' });
+    const b = req.body || {}, cnr = String(b.cnr || '').trim().toUpperCase(), nd = L.isDate(b.next_date) ? b.next_date : '', stage = L.str(b.stage, 100), court = L.str(b.court_no, 20), item = L.str(b.item_no, 20), note = L.str(b.note, 250);
+    if (cnr && !CNR_RE.test(cnr)) return res.status(400).json({ error: 'A CNR is 16-character code (4 letters then 12 letters or digits).' });
+    if (!cnr && !nd && !stage) return res.status(400).json({ error: 'Enter the next date, the stage or the CNR.' });
+    if (cnr && db.prepare('SELECT 1 FROM matter_ecourt WHERE tenant_id=? AND cnr=? AND matter_id<>?').get(t, cnr, m.id)) return res.status(409).json({ error: 'That CNR is already linked to another case.' });
+    const prev = db.prepare('SELECT * FROM matter_ecourt WHERE matter_id=?').get(m.id);
+    db.prepare(`INSERT INTO matter_ecourt(matter_id,tenant_id,cnr,status,next_date,fetched_at,fails) VALUES (?,?,?,?,?,datetime('now'),0)
+      ON CONFLICT(matter_id) DO UPDATE SET cnr=COALESCE(NULLIF(excluded.cnr,''),cnr),status=COALESCE(NULLIF(excluded.status,''),status),next_date=COALESCE(NULLIF(excluded.next_date,''),next_date),fetched_at=excluded.fetched_at`)
+      .run(m.id, t, cnr || (prev && prev.cnr) || '', stage, nd || null);
+    if (stage) db.prepare('UPDATE matters SET stage=? WHERE id=?').run(stage, m.id);
+    if (nd && !db.prepare('SELECT 1 FROM hearings WHERE matter_id=? AND next_date=?').get(m.id, nd))
+      db.prepare("INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,outcome,next_date,source) VALUES (?,?,?,?,?,?,'manual')").run(t, m.id, new Date().toISOString().slice(0, 10), L.str([stage, court ? 'Court ' + court : '', item ? 'item ' + item : ''].filter(Boolean).join(', '), 250), note || 'From the court website', nd);
+    try { require('./causelist').onCase(m.id); } catch (e) {}
+    audit(t, req.user.id, 'ecourts_manual', 'matter', m.id, cnr || nd, L.ip(req)); res.json({ ok: true, cost: 0 });
+  });
 
   // ---- settings ----
   app.get('/api/ecourts/config', L.need('admin', 'advocate', 'staff'), (req, res) => {
     const t = T(req), u = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(cost_paise),0) c FROM ecourt_usage WHERE tenant_id=? AND created_at>=date('now','start of month')").get(t);
     res.json({ allowed: allowed(t), on: AI.getS(t, 'ecourts_on', '1') === '1', ready: on(t), key_own: !!AI.secret(t, 'ecourts_key'), key_platform: !!AI.secret(0, 'platform_ecourt_key') || !!AI.secret(0, 'platform_ecourts_key') || !!process.env.ECOURTS_KEY,
       key_hint: AI.secret(t, 'ecourts_key') ? '…' + AI.secret(t, 'ecourts_key').slice(-4) : '', autosync: AI.getS(t, 'ecourts_autosync', '1') === '1', archive: AI.getS(t, 'ecourts_archive', '1') === '1', daily_cap: AI.getS(t, 'ecourts_daily_cap', '40'), rate: AI.getS(t, 'ecourts_rate', '0.60'),
-      usage: { calls: u.n, est_cost_paise: u.c, month: month() }, linked: db.prepare('SELECT COUNT(*) n FROM matter_ecourt WHERE tenant_id=?').get(t).n, last_sync: AI.getS(0, 'ecourts_last_sync', '') });
+      mode: mode(), paid: paidMode(t), paid_opt: AI.getS(t, 'ecourts_paid', '0') === '1', official: OFFICIAL, usage: { calls: u.n, est_cost_paise: u.c, month: month() }, linked: db.prepare('SELECT COUNT(*) n FROM matter_ecourt WHERE tenant_id=?').get(t).n, last_sync: AI.getS(0, 'ecourts_last_sync', '') });
   });
   app.put('/api/ecourts/config', L.need('admin'), (req, res) => {
     const t = T(req), b = req.body || {};
     if (b.on !== undefined) AI.setS(t, 'ecourts_on', b.on ? '1' : '0');
+    if (b.paid !== undefined) { if (b.paid && mode() !== 'both') return res.status(400).json({ error: mode() === 'paid' ? 'The paid service is already on for all firms.' : 'The paid court-data service is not offered at present.' }); AI.setS(t, 'ecourts_paid', b.paid ? '1' : '0'); }
     if (b.archive !== undefined) AI.setS(t, 'ecourts_archive', b.archive ? '1' : '0');
     if (b.autosync !== undefined) AI.setS(t, 'ecourts_autosync', b.autosync ? '1' : '0');
     if (b.daily_cap !== undefined) { const n = L.int(b.daily_cap); if (!(n >= 1 && n <= 200)) return res.status(400).json({ error: 'Daily limit must be between 1 and 200 cases.' }); AI.setS(t, 'ecourts_daily_cap', String(n)); }
@@ -401,4 +444,4 @@ async function listing(t, rows) {
   const by = new Map(rows.map((x) => [x.cnr, x])), arr = Array.isArray(d) ? d : d.data || [];
   return arr.filter((x) => x.hasCauselist).map((x) => ({ cnr: x.cnr, mid: (by.get(x.cnr) || {}).mid, date: String(pick(x, 'nextListing', 'listingDate', 'date') || '').slice(0, 10), court: String(pick(x, 'courtNo', 'courtNumber', 'court_no') || ''), item: String(pick(x, 'listingNo', 'itemNo', 'serialNo', 'srNo') || '') })).filter((x) => x.mid && /^\d{4}-\d{2}-\d{2}$/.test(x.date));
 }
-Object.assign(module.exports, { listing, identity, splitNo, setTransport, archiveMatter, syncMatter, call, brief, orderList, syncAll, startWorker, on, allowed, store });
+Object.assign(module.exports, { mode, paidMode, OFFICIAL, listing, identity, splitNo, setTransport, archiveMatter, syncMatter, call, brief, orderList, syncAll, startWorker, on, allowed, store });

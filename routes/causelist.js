@@ -1,15 +1,23 @@
 'use strict';
-// Daily cause lists from the courts' own websites. Calcutta High Court is built in; other courts, tribunals and forums are added
-// by the Super Admin as a "list page + link pattern" (Platform → Server and renewals → Cause list sources). Every list found is
-// read once, each firm's open cases are matched by case number (and party name), and every listing is recorded permanently as a
-// hearing date on the case. Runs at 8:00, 8:30, 9:00, 10:00 and 11:30 pm India time; a missed run is made up when the server is back.
+// Nightly cause lists from the courts' own websites (owner's design, 11.12.2026). Runs inside the portal on the VPS: no Claude, no API.
+// - Only the cause lists of courts / benches where some firm has an open case with a case number are read (the watchlist).
+// - 21:00 IST main run, catch-up runs at 23:00 and 06:30 (supplementary and late lists). Each run is idempotent: only new or changed
+//   PDFs are read (ETag / Last-Modified, then SHA-256), one at a time, at low priority, under one lock.
+// - pdftotext page by page; bench, court room, list type and stage headings are carried forward; a list stops being read once every
+//   watched case for it is found. Exact key match only: BENCH|TYPE|NUMBER|YEAR. Connected ("with") cases take the lead item's details.
+// - The PDF and its text are deleted after reading; the temp folder is swept at start. Kept: the hit (date, room, item, bench, list type,
+//   stage, matched line, connected flag, confidence) and a source log (URL, date, hash, ETag, pages, hits, status). Never: the PDF, the
+//   unmatched text, or any publisher name.
+// - One digest per firm after the 21:00 run; later runs send changes only. "Not listed" is said only when every expected list was read
+//   cleanly; otherwise "could not verify". Canaries go to the Super Admin's alerts.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { execFile } = require('child_process');
 const L = require('../lib');
 const AI = require('../aicore');
-const { db, audit } = L;
+const { db } = L;
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS cause_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, ext_id TEXT NOT NULL, title TEXT, list_date TEXT, side TEXT, url TEXT,
@@ -18,130 +26,352 @@ CREATE TABLE IF NOT EXISTS cause_hits (id INTEGER PRIMARY KEY AUTOINCREMENT, ten
   source TEXT, court_no TEXT, item_no TEXT, snippet TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(matter_id, list_date, source));
 CREATE INDEX IF NOT EXISTS ix_cause_hits_t ON cause_hits(tenant_id, list_date);
 `);
+for (const c of ['etag TEXT', 'last_mod TEXT', 'hash TEXT', 'pages INTEGER', 'fetched_at TEXT', 'list_type TEXT', 'bench TEXT', 'patterns INTEGER'])
+  try { db.exec('ALTER TABLE cause_lists ADD COLUMN ' + c); } catch (e) { /* exists */ }
+for (const c of ['bench TEXT', 'list_type TEXT', 'stage TEXT', 'connected INTEGER DEFAULT 0', "confidence TEXT DEFAULT 'exact'", 'judges TEXT'])
+  try { db.exec('ALTER TABLE cause_hits ADD COLUMN ' + c); } catch (e) { /* exists */ }
 
-const SLOTS = [[20, 0], [20, 30], [21, 0], [22, 0], [23, 30]];
+const SLOTS = [[21, 0], [23, 0], [6, 30]];
+const UA = 'VakpatiCauseList/2.0 (+https://app.vakpatilabs.com' + (process.env.CL_CONTACT ? '; contact: ' + process.env.CL_CONTACT : '') + ')';
+const GAP_MS = Number(process.env.CL_GAP_MS || 3000);
 const CALCUTTA = { name: 'Calcutta High Court', key: 'calcutta-hc', index: 'https://www.calcuttahighcourt.gov.in/Notices/All', link: '/Notice-Files/CL/(\\d+)', must: 'cause\\s*list', forum: 'calcutta|high court at calcutta|\\bc\\.?h\\.?c\\b' };
+// Supreme Court: daily and advance cause lists are PDFs linked from the cause-list page (no captcha for the files).
+const SC = { name: 'Supreme Court of India', key: 'sc', index: 'https://www.sci.gov.in/cause-list/', link: 'jonew/cl/((?:advance/)?\\d{4}-\\d{2}-\\d{2}/[A-Za-z0-9_]+)\\.pdf', must: '', forum: 'supreme court|\\bsci\\b|^\\s*sc\\s*$|\\bs\\.c\\.' };
 // NCLT publishes every bench's daily cause list as a PDF on one page (newest first).
 const NCLT = { name: 'NCLT (all benches)', key: 'nclt', index: 'https://nclt.gov.in/all-cause-list', link: '/sites/default/files/pdf_cause_list/[^"\']+?\\.pdf', must: '', forum: 'nclt|national company law tribunal' };
+const BUILTIN = ['calcutta-hc', 'sc', 'nclt'];
 const istNow = () => new Date(Date.now() + 5.5 * 3600e3);
 const ymd = (d) => d.toISOString().slice(0, 10);
-const UA = 'Mozilla/5.0 (compatible; KCPortal-CauseList/1.0)';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const sources = () => {
-  let extra = []; try { extra = JSON.parse(AI.getS(0, 'cl_sources', '[]')); } catch (e) {}
-  return [CALCUTTA, NCLT, ...extra.filter((s) => s && s.index && s.link && s.name).map((s) => ({ ...s, key: 'x-' + String(s.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), must: s.must || '', forum: s.forum || '' }))];
+  let extra = []; try { extra = JSON.parse(AI.getS(0, 'cl_sources', '[]')); } catch (e) { /* none */ }
+  return [CALCUTTA, SC, NCLT, ...extra.filter((s) => s && s.index && s.link && s.name).map((s) => ({ ...s, key: 'x-' + String(s.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'), must: s.must || '', forum: s.forum || '' }))];
 };
-
 const forumOk = (src, forum) => { try { return !!src.forum && new RegExp(src.forum, 'i').test(String(forum || '')); } catch (e) { return false; } };
 
-// "27.11.2026", "27/11/2026", "27-Nov-2026" → 2026-11-27
+// ---- dates ----
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 function parseDate(s) {
-  s = String(s || ''); let m = s.match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+  s = String(s || ''); let m = s.match(/((?:19|20)\d{2})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
   if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   m = s.match(/(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -,]*(\d{4})/); if (m && MON[m[2].toLowerCase()]) return `${m[3]}-${String(MON[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   return null;
 }
+// court holidays: weekends + the Super Admin's list (setting cl_holidays = ["2026-12-25", ...])
+function isHoliday(day) {
+  const d = new Date(day + 'T00:00:00Z').getUTCDay(); if (d === 0 || d === 6) return true;
+  try { return JSON.parse(AI.getS(0, 'cl_holidays', '[]')).includes(day); } catch (e) { return false; }
+}
+function nextWorkingDay(day) { let d = new Date(day + 'T00:00:00Z'); for (let i = 0; i < 10; i++) { d = new Date(d.getTime() + 86400e3); const s = ymd(d); if (!isHoliday(s)) return s; } return ymd(d); }
+
 const strip = (h) => String(h).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
-async function get(url, binary) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: '*/*' }, signal: AbortSignal.timeout(60000), redirect: 'follow' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return binary ? Buffer.from(await r.arrayBuffer()) : r.text();
+// ---- polite fetching: one request at a time, a gap between requests, retries with backoff ----
+let lastReq = 0;
+async function req(url, headers = {}, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    const wait = lastReq + GAP_MS - Date.now(); if (wait > 0) await sleep(wait);
+    lastReq = Date.now();
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: '*/*', ...headers }, signal: AbortSignal.timeout(60000), redirect: 'follow' });
+      if (r.status === 304) return { status: 304, headers: r.headers };
+      if (r.status >= 500 || r.status === 429) throw new Error('HTTP ' + r.status);
+      if (!r.ok) return { status: r.status, headers: r.headers };
+      return { status: r.status, headers: r.headers, buf: Buffer.from(await r.arrayBuffer()) };
+    } catch (e) { if (i === tries - 1) throw e; await sleep(GAP_MS * Math.pow(3, i + 1)); }
+  }
+}
+// robots.txt is honoured: a path disallowed for us (or for every robot) is not fetched; checked once a day per host
+const ROBOTS = new Map();
+async function allowedByRobots(url) {
+  const u = new URL(url), day = ymd(istNow()), c = ROBOTS.get(u.host);
+  let rules = c && c.day === day ? c.rules : null;
+  if (!rules) {
+    rules = [];
+    try {
+      const r = await req(u.origin + '/robots.txt', {}, 1);
+      if (r.buf) { let on = false; for (const ln of r.buf.toString('utf8').split(/\r?\n/)) { const l = ln.replace(/#.*/, '').trim(); const m = l.match(/^([A-Za-z-]+)\s*:\s*(.*)$/); if (!m) continue; const k = m[1].toLowerCase(), v = m[2].trim();
+        if (k === 'user-agent') on = v === '*' || /vakpati/i.test(v); else if (on && k === 'disallow' && v) rules.push(v); } }
+    } catch (e) { /* no robots.txt: allowed */ }
+    ROBOTS.set(u.host, { day, rules });
+  }
+  return !rules.some((p) => (u.pathname + u.search).startsWith(p));
 }
 // The notice page lists each file with its title ("Daily Cause List Dated 27.11.2026 - Appellate Side Uploaded:26-Nov-2026 21:10:10").
 function listLinks(html, src) {
-  const out = [], re = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>([\s\S]{0,300})/gi, lk = new RegExp(src.link); let m;
+  const out = [], re = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>((?:(?!<a\b)[\s\S]){0,300})/gi, lk = new RegExp(src.link); let m;
   const mustRe = src.must ? new RegExp(src.must, 'i') : null;
   while ((m = re.exec(html))) {
     const href = m[1], idm = href.match(lk), id = idm && (idm[1] || idm[0]);
     if (!id) continue;
     const title = strip(m[2]) || strip(m[3]).slice(0, 140), ctx = strip(m[2] + ' ' + m[3]);
     if (mustRe && !mustRe.test(title + ' ' + ctx)) continue;
-    out.push({ id, url: new URL(href, src.index).href, title: title.slice(0, 200), date: parseDate(title) || parseDate(ctx) || parseDate((() => { try { return decodeURIComponent(href); } catch (e) { return href; } })()), side: /original/i.test(title) ? 'Original Side' : /appellate/i.test(title) ? 'Appellate Side' : /circuit|jalpaiguri|port blair/i.test(title) ? 'Circuit Bench' : '' });
+    let dec = href; try { dec = decodeURIComponent(href); } catch (e) { /* keep */ }
+    out.push({ id, url: new URL(href, src.index).href, title: title.slice(0, 200), date: parseDate(title) || parseDate(ctx) || parseDate(dec),
+      side: /original/i.test(ctx) ? 'Original Side' : /jalpaiguri/i.test(ctx) ? 'Jalpaiguri' : /port\s*blair|andaman/i.test(ctx) ? 'Port Blair' : /appellate/i.test(ctx) ? 'Appellate Side' : '',
+      list_type: /supplement/i.test(ctx + dec) ? 'Supplementary' : /advance/i.test(ctx + dec) ? 'Advance' : /monthly/i.test(ctx) ? 'Monthly' : 'Daily' });
   }
   return [...new Map(out.map((x) => [x.id, x])).values()];
 }
 
-const gsText = (file) => new Promise((resolve) => execFile('gs', ['-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=txtwrite', '-sOutputFile=-', file], { maxBuffer: 80 * 1024 * 1024, timeout: 120000 }, (e, out) => resolve(e ? '' : String(out))));
-async function toText(buf) {
-  if (buf.slice(0, 4).toString() === '%PDF') {
-    const f = path.join(os.tmpdir(), 'cl-' + process.pid + '-' + Date.now() + '.pdf'); fs.writeFileSync(f, buf);
-    try { return await gsText(f); } finally { fs.rmSync(f, { force: true }); }
-  }
-  return strip(buf.toString('utf8')).length > 200 ? buf.toString('utf8').replace(/<br\s*\/?>|<\/(p|tr|div|li)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ') : '';
+// ---- benches: Calcutta HC sides and circuit benches are numbered separately; so is the SC ----
+const CHC_OS_TYPES = new Set(['CS', 'AP', 'APO', 'APOT', 'WPO', 'EC', 'GA', 'ITAT', 'ITA', 'TS', 'PLA', 'CSCOM', 'APDCOM', 'IPDPTA', 'IPDTM', 'IPDATM', 'EOS', 'APD', 'CP', 'OCO', 'ALP', 'EOPLA']);
+function benchOfMatter(src, m, type) {
+  if (src.key === 'sc') return 'SC';
+  if (src.key !== 'calcutta-hc') return src.key.toUpperCase();
+  const f = String(m.forum || '');
+  if (/jalpaiguri/i.test(f)) return 'CHC-JAL';
+  if (/port\s*blair|andaman/i.test(f)) return 'CHC-PB';
+  if (/original\s*side|\bO\.S\.?(?=\W|$)/i.test(f)) return 'CHC-OS';
+  if (/appellate\s*side/i.test(f)) return 'CHC-AS';
+  return CHC_OS_TYPES.has(type) ? 'CHC-OS' : 'CHC-AS';
+}
+function benchOfList(src, row) {
+  if (src.key === 'sc') return 'SC';
+  if (src.key !== 'calcutta-hc') return src.key.toUpperCase();
+  const s = String((row.side || '') + ' ' + (row.title || ''));
+  return /jalpaiguri/i.test(s) ? 'CHC-JAL' : /port\s*blair|andaman/i.test(s) ? 'CHC-PB' : /original/i.test(s) ? 'CHC-OS' : 'CHC-AS';
 }
 
-// ---- matching ----
-const ALNUM = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
-// "WPA 1234 of 2026" / "W.P.A./1234/2026" / "CRR 567/2025" → { type:'WPA', no:'1234', year:'2026' } (several per field allowed)
-function caseKeys(cn) {
-  const keys = []; const re = /([A-Za-z][A-Za-z.\s()&-]{0,24}?)?[\s./-]*0*(\d{1,6})\s*(?:of|\/|-|\\)\s*((?:19|20)\d{2})/gi; let m;
-  while ((m = re.exec(String(cn || '')))) keys.push({ type: ALNUM(m[1]).replace(/^(NO|CASENO|CASE)+/, ''), no: m[2], year: m[3] });
-  return keys;
+// ---- case-number keys: TYPE|NUMBER|YEAR, exact match only ----
+const ALIAS = { WRITPETITION: 'WP', WRITPETITIONCIVIL: 'WPC', WPCIVIL: 'WPC', WRITPETITIONCRIMINAL: 'WPCRL', WPCRIMINAL: 'WPCRL', CRIMINALREVISION: 'CRR', CRIMINALAPPEAL: 'CRLA', CRLAPPEAL: 'CRLA', CIVILAPPEAL: 'CA',
+  SPECIALLEAVEPETITIONCIVIL: 'SLPC', SPECIALLEAVEPETITIONC: 'SLPC', SLPCIVIL: 'SLPC', SPECIALLEAVEPETITIONCRIMINAL: 'SLPCRL', SLPCRIMINAL: 'SLPCRL', TRANSFERPETITIONCIVIL: 'TPC', TPCIVIL: 'TPC', TRANSFERPETITIONCRIMINAL: 'TPCRL',
+  MISCELLANEOUSAPPLICATION: 'MA', CONTEMPTPETITIONCIVIL: 'CONMTPC', REVIEWPETITIONCIVIL: 'RPC', CURATIVEPETITIONCIVIL: 'CURPC', COMPANYPETITION: 'CP', INTERLOCUTORYAPPLICATION: 'IA' };
+const STOPW = /^(VS|V|VERSUS|AND|WITH|IN|OF|THE|NOS?|ITEM|SL|SR|SRL|CASE|CASENOS?)$/;
+function normType(raw) {
+  // only the words right before the number: "ABC VS XYZ WPA" -> "WPA"; "Civil Appeal" -> "CA"; "SLP (C)" -> "SLPC"
+  const words = String(raw || '').toUpperCase().replace(/[^A-Z.()\s&]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const tail = [];
+  for (let i = words.length - 1; i >= 0 && tail.length < 5; i--) { const w = words[i].replace(/[^A-Z]/g, ''); if (!w) continue; if (STOPW.test(w)) { if (tail.length) break; continue; } tail.unshift({ w, raw: words[i] }); }
+  if (!tail.length) return '';
+  for (let j = 0; j < tail.length; j++) { const t = tail.slice(j).map((x) => x.w).join(''); if (ALIAS[t]) return ALIAS[t]; }
+  const last = tail[tail.length - 1];
+  if (/^\(\w{1,4}\)$/.test(last.raw) && tail.length > 1) return tail[tail.length - 2].w + last.w;   // "SLP (C)"
+  return last.w.length > 14 ? last.w.slice(-14) : last.w;
 }
-function lineHas(line, k) {
-  const re = new RegExp('(^|[^0-9])0*' + k.no + '\\s*(?:of|/|-|\\\\|\\s)\\s*' + k.year + '(?![0-9])', 'i'); const m = re.exec(line); if (!m) return false;
-  if (!k.type) return true;
-  return ALNUM(line.slice(0, m.index + 1)).slice(-(k.type.length + 14)).includes(k.type);
+const normYear = (y) => { y = String(y); return y.length === 2 ? (Number(y) > 50 ? '19' : '20') + y : y; };
+const NO_RE = /([A-Za-z][A-Za-z.()\s&]{0,40}?)[\s.\/:-]*(?:\bNos?\.?)?[\s.\/:-]*0*(\d{1,7})\s*(?:of|\/|-|\\)\s*((?:19|20)\d{2}|\d{2})(?!\d)/gi;
+// all case numbers written in a piece of text
+function keysIn(text) {
+  const out = []; let m; const re = new RegExp(NO_RE.source, 'gi');
+  while ((m = re.exec(String(text || '')))) out.push({ type: normType(m[1]), no: String(parseInt(m[2], 10)), year: normYear(m[3]), at: m.index });
+  return out;
 }
-function scan(text, matters) {
-  const lines = text.split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()), found = [], seen = new Set();
-  const keyed = matters.map((m) => ({ m, keys: caseKeys(m.case_no) })).filter((x) => x.keys.length);
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i]) continue;
-    for (const { m, keys } of keyed) {
-      // the case number may wrap onto the next line, so test the line and the line joined with the next
-      const joined = /(19|20)\d{2}/.test(lines[i]) || /^\d{1,3}[.)]\s/.test(lines[i + 1] || '') ? '' : lines[i] + ' ' + (lines[i + 1] || '');
-      if (seen.has(m.id) || !keys.some((k) => lineHas(lines[i], k) || (joined && lineHas(joined, k)))) continue;
+// keys of a matter's case number field (several allowed: "WPA 12 of 2025 with CAN 3 of 2025")
+function caseKeys(cn) { return keysIn(cn).filter((k) => k.type).map(({ type, no, year }) => ({ type, no, year })); }
+const keyStr = (bench, k) => `${bench}|${k.type}|${k.no}|${k.year}`;
+// kept for older callers: does this line carry this key?
+function lineHas(line, k) { return keysIn(line).some((x) => x.no === String(parseInt(k.no, 10)) && x.year === normYear(k.year) && (!k.type || x.type === k.type)); }
+
+// ---- reading a list: page by page, headings carried forward, stop when everything watched is found ----
+const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { maxBuffer: 80 * 1024 * 1024, timeout: 120000 }, (e, out) => resolve(e ? null : String(out))));
+const nice = async (cmd, args) => { const r = await run('nice', ['-n', '15', cmd, ...args]); return r === null ? run(cmd, args) : r; };
+async function pageCount(file) { const o = await nice('pdfinfo', [file]); const m = o && o.match(/Pages:\s+(\d+)/); return m ? +m[1] : 0; }
+async function pageText(file, p) { return (await nice('pdftotext', ['-layout', '-f', String(p), '-l', String(p), file, '-'])) || ''; }
+const HEAD = {
+  room: /court\s*(?:no\.?|room)\s*[:.-]?\s*(\d{1,3})\b/i,
+  judge: /\b(?:HON'?BLE|HONOURABLE|JUSTICE)\b.{3,120}/i,
+  ltype: /\b(DAILY|SUPPLEMENTARY|ADVANCE|MISCELLANEOUS|REGULAR|CHAMBER|REGISTRAR|FRESH|MONTHLY)\s+(?:CAUSE\s*)?LIST\b/i,
+  stage: /\b(FOR\s+(?:ORDERS?|HEARING|ADMISSION|JUDGMENT|MENTION(?:ING)?|DIRECTIONS?|FINAL\s+DISPOSAL)|AFTER\s+NOTICE|FRESH\s+MATTERS?|ADJOURNED\s+MATTERS?|TO\s+BE\s+MENTIONED|UNLISTED)\b/i,
+  item: /^\s*(\d{1,4})[.)]?\s+\S/,
+  withLine: /^\s*(?:WITH|AND|ALONG\s*WITH|CONNECTED)\b/i };
+// text -> hits for the watched keys of this bench. ctx carries headings across pages.
+function scanPage(text, bench, want, ctx, found) {
+  const lines = String(text || '').split(/\r?\n/);
+  for (const ln of lines) {
+    if (!ln.trim()) continue;
+    let h;
+    if ((h = ln.match(HEAD.room))) ctx.room = h[1];
+    if (HEAD.judge.test(ln) && !/\d+\s*(?:of|\/)\s*\d{2,4}/i.test(ln)) ctx.judges = ln.replace(/\s+/g, ' ').trim().slice(0, 200);
+    if ((h = ln.match(HEAD.ltype))) ctx.ltype = h[1].toUpperCase();
+    if ((h = ln.match(HEAD.stage))) ctx.stage = h[1].replace(/\s+/g, ' ').toUpperCase();
+    const keys = keysIn(ln), it = ln.match(HEAD.item), isWith = HEAD.withLine.test(ln);
+    ctx.patterns = (ctx.patterns || 0) + keys.length;
+    const lead = !!(it && keys.length && !isWith);
+    if (lead) ctx.item = it[1];
+    keys.forEach((k, i) => {
+      if (!k.type) return;
+      const ks = keyStr(bench, k); if (!want.has(ks) || found.has(ks)) return;
+      found.set(ks, { room: ctx.room || '', item: ctx.item || '', judges: ctx.judges || '', ltype: ctx.ltype || '', stage: ctx.stage || '', connected: lead && i === 0 ? 0 : 1, line: ln.replace(/\s+/g, ' ').trim().slice(0, 300) });
+    });
+  }
+}
+async function readList(file, bench, want) {
+  const pages = await pageCount(file), ctx = { patterns: 0 }, found = new Map();
+  let chars = 0;
+  for (let p = 1; p <= Math.max(1, pages); p++) {
+    const t = await pageText(file, p); chars += t.trim().length;
+    scanPage(t, bench, want, ctx, found);
+    if (want.size && found.size >= want.size) break;                       // every watched case for this list is found
+  }
+  return { pages, chars, patterns: ctx.patterns, found };
+}
+
+// ---- the watchlist: open matters with a case number, per source and bench ----
+function watchlist() {
+  const out = new Map();                                                   // src.key -> Map(keyStr -> [{tid, m}])
+  const firms = db.prepare("SELECT id FROM tenants WHERE kind='firm' AND active=1").all().filter((f) => AI.getS(f.id, 'cl_auto', '1') === '1');
+  for (const f of firms) {
+    const ms = db.prepare("SELECT id, tenant_id, title, file_no, case_no, forum FROM matters WHERE tenant_id=? AND status='open' AND case_no IS NOT NULL AND TRIM(case_no)<>''").all(f.id);
+    for (const m of ms) for (const src of sources()) {
+      if (!forumOk(src, m.forum)) continue;
+      for (const k of caseKeys(m.case_no)) {
+        const ks = keyStr(benchOfMatter(src, m, k.type), k);
+        if (!out.has(src.key)) out.set(src.key, new Map());
+        const w = out.get(src.key); if (!w.has(ks)) w.set(ks, []); w.get(ks).push({ tid: f.id, m });
+      }
+    }
+  }
+  return out;
+}
+
+// events collected during a run, sent as one digest per firm at the end
+let EVENTS = new Map();
+function event(tid, m, text) { if (!EVENTS.has(tid)) EVENTS.set(tid, []); EVENTS.get(tid).push(`${m.title || m.file_no}: ${text}`); }
+const where = (f) => [f.room ? 'Court ' + f.room : '', f.item ? 'item ' + f.item : ''].filter(Boolean).join(', ');
+
+// ---- recording: one transaction per list ----
+function record(row, src, found, watch) {
+  let n = 0; const ld = row.list_date; if (!ld) return 0;
+  const before = new Set(db.prepare('SELECT matter_id FROM cause_hits WHERE list_id=?').all(row.id).map((x) => x.matter_id));
+  const seen = new Set();
+  db.transaction(() => {
+    for (const [ks, f] of found) for (const { tid, m } of (watch.get(ks) || [])) {
       seen.add(m.id);
-      let court = '', item = ''; for (let j = i; j >= Math.max(0, i - 60); j--) { const c = lines[j].match(/court\s*(?:no\.?|room)?\s*[:.-]?\s*(\d{1,3})/i) || lines[j].match(/(?:^|\s)(?:Court|Hon'?ble).{0,40}?\b(\d{1,3})\b\s*$/i); if (c) { court = c[1]; break; } }
-      const it = lines[i].match(/^\s*(\d{1,3})[.)\s]/); if (it) item = it[1];
-      found.push({ m, court, item, snippet: lines.slice(Math.max(0, i - 1), i + 3).join(' ').slice(0, 400) });
+      const prev = db.prepare('SELECT * FROM cause_hits WHERE matter_id=? AND list_date=? AND source=?').get(m.id, ld, src.key);
+      const vals = [f.room, f.item, f.line, benchOfList(src, row), f.ltype || row.list_type || '', f.stage, f.connected, f.judges];
+      if (prev) {
+        if ((prev.court_no || '') !== f.room || (prev.item_no || '') !== f.item || (prev.judges || '') !== f.judges) {
+          db.prepare('UPDATE cause_hits SET court_no=?, item_no=?, snippet=?, bench=?, list_type=?, stage=?, connected=?, judges=?, list_id=? WHERE id=?').run(...vals, row.id, prev.id);
+          event(tid, m, `item or bench changed for ${ld}: ${where(f) || 'see list'} (was ${[prev.court_no ? 'Court ' + prev.court_no : '', prev.item_no ? 'item ' + prev.item_no : ''].filter(Boolean).join(', ') || '—'})`);
+        } else if (prev.list_id !== row.id) db.prepare('UPDATE cause_hits SET list_id=? WHERE id=?').run(row.id, prev.id);
+        continue;
+      }
+      db.prepare("INSERT INTO cause_hits(tenant_id,matter_id,list_id,list_date,source,court_no,item_no,snippet,bench,list_type,stage,connected,judges,confidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'exact')")
+        .run(tid, m.id, row.id, ld, src.key, ...vals); n++;
+      const purpose = `Listed in ${src.name} ${(f.ltype || row.list_type || '').toLowerCase()} cause list${row.side ? ' (' + row.side + ')' : ''}${where(f) ? ', ' + where(f) : ''}${f.stage ? ', ' + f.stage.toLowerCase() : ''}${f.connected ? ' (connected matter)' : ''}`;
+      if (!db.prepare("SELECT 1 FROM hearings WHERE matter_id=? AND hearing_date=? AND source='causelist'").get(m.id, ld))
+        db.prepare("INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,next_date,source) VALUES (?,?,?,?,?,'causelist')").run(tid, m.id, ld, L.str(purpose, 250), ld);
+      event(tid, m, `listed on ${ld}${where(f) ? ' — ' + where(f) : ''}${f.connected ? ' (connected)' : ''}`);
     }
-  }
-  return found;
-}
-
-// ---- recording ----
-const upMatters = (tid) => db.prepare("SELECT id, title, file_no, case_no, forum FROM matters WHERE tenant_id=? AND status='open' AND case_no IS NOT NULL AND TRIM(case_no)<>''").all(tid);
-function record(list, text, src, only) {
-  let n = 0; const ld = list.list_date;
-  if (!ld) return 0;
-  const tx = db.transaction((found, tid) => {
-    for (const f of found) {
-      const r = db.prepare('INSERT OR IGNORE INTO cause_hits(tenant_id,matter_id,list_id,list_date,source,court_no,item_no,snippet) VALUES (?,?,?,?,?,?,?,?)').run(tid, f.m.id, list.id, ld, src.key, f.court, f.item, f.snippet);
-      if (!r.changes) continue; n++;
-      const purpose = `Listed in ${src.name} cause list${list.side ? ' (' + list.side + ')' : ''}${f.court ? ', Court ' + f.court : ''}${f.item ? ', item ' + f.item : ''}`;
-      if (!db.prepare("SELECT 1 FROM hearings WHERE matter_id=? AND hearing_date=? AND source='causelist'").get(f.m.id, ld))
-        db.prepare("INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,next_date,source) VALUES (?,?,?,?,?,'causelist')").run(tid, f.m.id, ld, purpose, ld);
+    // a re-read list that no longer carries a case it carried before: dropped
+    for (const mid of before) if (!seen.has(mid)) {
+      const h = db.prepare('SELECT id FROM cause_hits WHERE list_id=? AND matter_id=?').get(row.id, mid); if (h) db.prepare('DELETE FROM cause_hits WHERE id=?').run(h.id);
+      const m = db.prepare('SELECT id, tenant_id, title, file_no FROM matters WHERE id=?').get(mid);
+      if (m) event(m.tenant_id, m, `dropped from the ${ld} list (it was in the earlier copy of that list)`);
     }
-  });
-  for (const f of db.prepare("SELECT id FROM tenants WHERE kind='firm' AND active=1").all()) {
-    if (AI.getS(f.id, 'cl_auto', '1') !== '1' || (only && only.tid && only.tid !== f.id)) continue;
-    // only cases whose forum belongs to this source are searched in its lists
-    const ms = upMatters(f.id).filter((m) => forumOk(src, m.forum) && (!only || (only.ids ? only.ids.has(m.id) : m.id === only.mid)));
-    if (ms.length) tx(scan(text, ms), f.id);
-  }
+  })();
   return n;
 }
 
-// Which cases need a fresh look: new cases with no listing found yet, and cases whose next date is today or tomorrow and not yet found in a list.
-function needy() {
-  return db.prepare(`SELECT m.id, m.tenant_id, m.forum, m.case_no FROM matters m WHERE m.status='open' AND TRIM(COALESCE(m.case_no,''))<>''
-    AND (EXISTS (SELECT 1 FROM hearings h WHERE h.matter_id=m.id AND h.next_date BETWEEN date('now','+330 minutes') AND date('now','+330 minutes','+1 day')
-          AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=m.id ORDER BY hearing_date DESC, id DESC LIMIT 1)
-          AND NOT EXISTS (SELECT 1 FROM cause_hits c WHERE c.matter_id=m.id AND c.list_date=h.next_date))
-      OR (m.created_at>=datetime('now','-3 days') AND NOT EXISTS (SELECT 1 FROM cause_hits c WHERE c.matter_id=m.id)))`).all();
+function canary(key, title, detail) {
+  try {
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 19), r = db.prepare('SELECT id FROM alerts WHERE tenant_id=0 AND akey=?').get(key);
+    if (r) db.prepare("UPDATE alerts SET last_seen=?, times=times+1, status='open', detail=? WHERE id=?").run(now, detail, r.id);
+    else db.prepare("INSERT INTO alerts(tenant_id,akey,severity,area,title,detail,href,status,first_seen,last_seen) VALUES (0,?,'high','Cause lists',?,?,'',?,?,?)").run(key, title, detail, 'open', now, now);
+  } catch (e) { /* alerts table not ready */ }
 }
-// linked eCourts cases (High Courts and district courts): ask the court-data service for only these cases
-async function viaEcourts(rows) {
+
+// one task per firm: the full position after the main run, changes only after the catch-up runs
+function digest(main) {
+  const next = nextWorkingDay(ymd(istNow()));
+  for (const f of db.prepare("SELECT id FROM tenants WHERE kind='firm' AND active=1").all()) {
+    const ev = EVENTS.get(f.id) || [];
+    let lines = [];
+    if (main) {
+      lines = db.prepare(`SELECT h.court_no, h.item_no, h.connected, m.title, m.file_no FROM cause_hits h JOIN matters m ON m.id=h.matter_id WHERE h.tenant_id=? AND h.list_date=? ORDER BY CAST(h.court_no AS INTEGER), CAST(h.item_no AS INTEGER)`).all(f.id, next)
+        .map((x) => `${x.title || x.file_no}: listed ${next}${x.court_no ? ', Court ' + x.court_no : ''}${x.item_no ? ', item ' + x.item_no : ''}${x.connected ? ' (connected)' : ''}`);
+      // cases expected on that date (their next date) but not found in any list
+      for (const m of db.prepare(`SELECT m.id, m.title, m.file_no, m.forum FROM matters m WHERE m.tenant_id=? AND m.status='open' AND TRIM(COALESCE(m.case_no,''))<>''
+          AND EXISTS (SELECT 1 FROM hearings h WHERE h.matter_id=m.id AND h.next_date=?) AND NOT EXISTS (SELECT 1 FROM cause_hits c WHERE c.matter_id=m.id AND c.list_date=?)`).all(f.id, next, next)) {
+        const src = sources().find((s) => forumOk(s, m.forum)); if (!src) continue;
+        const lists = db.prepare('SELECT status, chars FROM cause_lists WHERE source=? AND list_date=?').all(src.key, next);
+        const clean = lists.length > 0 && lists.every((l) => l.status === 'done');
+        lines.push(`${m.title || m.file_no}: ${clean ? 'not listed on ' + next + ' (every list for that date was read)' : 'could not verify the ' + next + ' listing — check the official cause list'}`);
+      }
+    }
+    const extra = ev.filter((x) => !lines.some((l) => l.split(':')[0] === x.split(':')[0]));
+    const all = [...lines, ...(main ? extra : ev)];
+    if (!all.length) continue;
+    const who = (db.prepare("SELECT id FROM users WHERE tenant_id=? AND role='admin' AND active=1 ORDER BY id LIMIT 1").get(f.id) || {}).id || null;
+    try {
+      db.prepare("INSERT INTO tasks(tenant_id,matter_id,title,details,assigned_to,priority,status) VALUES (?,NULL,?,?,?,'high','todo')")
+        .run(f.id, (main ? `Cause list for ${next}` : 'Cause list changes').slice(0, 200), (all.join('\n') + '\n\nVerify against the official cause list before acting.').slice(0, 4000), who);
+    } catch (e) { console.error('causelist digest', e.message); }
+  }
+  EVENTS = new Map();
+}
+
+// ---- one run ----
+let busy = false;
+const TMP = path.join(os.tmpdir(), 'vk-causelist');
+function sweep() { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* */ } try { for (const f of fs.readdirSync(os.tmpdir())) if (/^cl-\d+/.test(f)) fs.rmSync(path.join(os.tmpdir(), f), { force: true }); } catch (e) { /* */ } }
+async function runOnce(why, opt = {}) {
+  if (busy) return { busy: true }; busy = true; const sum = { new: 0, hits: 0, read: 0, unchanged: 0, errors: [], canaries: [] };
+  const main = /21:00|manual/.test(why);
+  sweep(); fs.mkdirSync(TMP, { recursive: true });
+  try {
+    const today = ymd(istNow()), watch = opt.watch || watchlist(), upcoming = nextWorkingDay(today);
+    sum.watched = [...watch.values()].reduce((a, w) => a + w.size, 0);
+    if (!opt.watch) { try { sum.hits += await viaEcourts(); } catch (e) { /* paid service off or failed */ } }
+    for (const src of sources()) {
+      const w = watch.get(src.key); if (!w || !w.size) { sum.skipped = (sum.skipped || 0) + 1; continue; }   // no linked case in this court
+      if (!(await allowedByRobots(src.index).catch(() => true))) { sum.errors.push(src.name + ': robots.txt disallows the list page'); canary('cl:robots:' + src.key, `${src.name}: robots.txt disallows the cause-list page`, 'The list page was not read. Check the court site terms.'); continue; }
+      let idx; try { idx = await req(src.index); } catch (e) { sum.errors.push(src.name + ': ' + e.message); continue; }
+      if (!idx.buf) { sum.errors.push(src.name + ': list page HTTP ' + idx.status); continue; }
+      const links = listLinks(idx.buf.toString('utf8'), src).filter((x) => !x.date || x.date >= today).slice(0, 80);
+      if (main && !opt.watch && !isHoliday(upcoming) && BUILTIN.includes(src.key) && src.key !== 'nclt' && !links.some((x) => x.date === upcoming)) {
+        sum.canaries.push(`${src.name}: no list yet for ${upcoming}`);
+        canary('cl:none:' + src.key, `${src.name}: no cause list found for ${upcoming}`, 'The court page showed no list for the next working day at the 21:00 run. The 23:00 and 06:30 runs look again.');
+      }
+      for (const x of links) {
+        let row = db.prepare('SELECT * FROM cause_lists WHERE source=? AND ext_id=?').get(src.key, x.id);
+        if (!row) { db.prepare('INSERT INTO cause_lists(source,ext_id,title,list_date,side,url,list_type) VALUES (?,?,?,?,?,?,?)').run(src.key, x.id, x.title, x.date, x.side, x.url, x.list_type); row = db.prepare('SELECT * FROM cause_lists WHERE source=? AND ext_id=?').get(src.key, x.id); sum.new++; }
+        if (row.tries >= 6 && row.status !== 'done') continue;
+        const bench = benchOfList(src, row), want = new Set([...w.keys()].filter((k) => k.startsWith(bench + '|')));
+        if (!want.size) continue;                                            // nothing watched on this side / bench
+        const file = path.join(TMP, 'l-' + row.id + '.pdf');
+        try {
+          if (!(await allowedByRobots(row.url).catch(() => true))) { sum.errors.push((row.title || row.url) + ': robots.txt disallows'); continue; }
+          const r = await req(row.url, { ...(row.etag ? { 'If-None-Match': row.etag } : {}), ...(row.last_mod ? { 'If-Modified-Since': row.last_mod } : {}) });
+          db.prepare("UPDATE cause_lists SET fetched_at=datetime('now') WHERE id=?").run(row.id);
+          if (r.status === 304) { sum.unchanged++; continue; }
+          if (!r.buf) throw new Error('HTTP ' + r.status);
+          const hash = crypto.createHash('sha256').update(r.buf).digest('hex');
+          db.prepare('UPDATE cause_lists SET etag=?, last_mod=? WHERE id=?').run(r.headers.get('etag') || null, r.headers.get('last-modified') || null, row.id);
+          if (row.hash === hash && row.status === 'done') { sum.unchanged++; continue; }
+          if (r.buf.slice(0, 4).toString() !== '%PDF') throw new Error('not a PDF');
+          fs.writeFileSync(file, r.buf);
+          const res = await readList(file, bench, want); sum.read++;
+          if (res.chars < 30 * Math.max(1, res.pages)) {
+            canary('cl:scan:' + src.key + ':' + row.id, `${src.name}: a cause list has no readable text`, `${row.title || row.url} (${res.pages} pages) looks scanned; its cases could not be checked.`); sum.canaries.push((row.title || row.url) + ': no text');
+            db.prepare("UPDATE cause_lists SET tries=tries+1, status='retry', note='no readable text (scanned?)', hash=?, pages=?, chars=? WHERE id=?").run(hash, res.pages, res.chars, row.id); continue;
+          }
+          if (res.pages >= 5 && res.patterns === 0) { canary('cl:nopat:' + src.key, `${src.name}: cause list with no case numbers`, `${row.title || row.url} has ${res.pages} pages but no case-number pattern was found. The list format may have changed.`); sum.canaries.push((row.title || row.url) + ': no case numbers'); }
+          const n = record(row, src, res.found, w); sum.hits += n;
+          db.prepare("UPDATE cause_lists SET status='done', chars=?, hits=?, tries=tries+1, note=NULL, hash=?, pages=?, patterns=? WHERE id=?").run(res.chars, res.found.size, hash, res.pages, res.patterns, row.id);
+        } catch (e) {
+          db.prepare("UPDATE cause_lists SET tries=tries+1, status='retry', note=? WHERE id=?").run(String(e.message).slice(0, 200), row.id); sum.errors.push((x.title || x.url) + ': ' + e.message);
+        } finally { try { fs.rmSync(file, { force: true }); } catch (e) { /* */ } }   // the PDF and its text are never kept
+      }
+    }
+    if (!opt.quiet) digest(main); else EVENTS = new Map();
+    sample();
+    if (!opt.watch) AI.setS(0, 'cl_last', JSON.stringify({ at: new Date().toISOString(), why, ...sum }));
+    return sum;
+  } finally { busy = false; sweep(); }
+}
+// linked eCourts cases: only when the paid court-data service is on (Super Admin mode paid / both)
+async function viaEcourts() {
   const E = require('./ecourts'); let n = 0;
-  const byT = new Map(); for (const m of rows) { const e = db.prepare('SELECT cnr FROM matter_ecourt WHERE matter_id=?').get(m.id); if (e && e.cnr) { if (!byT.has(m.tenant_id)) byT.set(m.tenant_id, []); byT.get(m.tenant_id).push({ cnr: e.cnr, mid: m.id }); } }
+  const rows = db.prepare("SELECT e.cnr, e.tenant_id, m.id mid FROM matter_ecourt e JOIN matters m ON m.id=e.matter_id WHERE m.status='open' AND e.cnr<>''").all();
+  const byT = new Map(); for (const r of rows) { if (!E.on(r.tenant_id)) continue; if (!byT.has(r.tenant_id)) byT.set(r.tenant_id, []); byT.get(r.tenant_id).push({ cnr: r.cnr, mid: r.mid }); }
   for (const [t, list] of byT) {
     let r; try { r = await E.listing(t, list.slice(0, 100)); } catch (e) { continue; }
     for (const x of r) {
-      const ins = db.prepare("INSERT OR IGNORE INTO cause_hits(tenant_id,matter_id,list_id,list_date,source,court_no,item_no,snippet) VALUES (?,?,0,?,'ecourts',?,?,?)").run(t, x.mid, x.date, x.court, x.item, 'From the court-data service');
+      const ins = db.prepare("INSERT OR IGNORE INTO cause_hits(tenant_id,matter_id,list_id,list_date,source,court_no,item_no,snippet,confidence) VALUES (?,?,0,?,'ecourts',?,?,?,'service')").run(t, x.mid, x.date, x.court, x.item, 'From the paid court-data service');
       if (!ins.changes) continue; n++;
       if (!db.prepare("SELECT 1 FROM hearings WHERE matter_id=? AND hearing_date=? AND source='causelist'").get(x.mid, x.date))
         db.prepare("INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,next_date,source) VALUES (?,?,?,?,?,'causelist')").run(t, x.mid, x.date, 'Listed in cause list' + (x.court ? ', Court ' + x.court : '') + (x.item ? ', item ' + x.item : ''), x.date);
@@ -149,78 +379,42 @@ async function viaEcourts(rows) {
   }
   return n;
 }
-
-let busy = false;
-async function runOnce(why) {
-  if (busy) return { busy: true }; busy = true; const sum = { new: 0, hits: 0, errors: [] };
-  try {
-    const horizon = ymd(new Date(istNow().getTime() - 2 * 86400e3));
-    const need = needy(), ids = new Set(need.map((m) => m.id)), forums = need.map((m) => m.forum);
-    if (!need.length) { sum.skipped = 'no case needs a listing today'; AI.setS(0, 'cl_last', JSON.stringify({ at: new Date().toISOString(), why, ...sum })); return sum; }
-    sum.hits += await viaEcourts(need);
-    for (const src of sources()) {
-      if (!forums.some((f) => forumOk(src, f))) { sum.skipped = (sum.skipped || 0) + 1; continue; }   // no case of ours in this forum: nothing to fetch
-      let html; try { html = await get(src.index); } catch (e) { sum.errors.push(src.name + ': ' + e.message); continue; }
-      for (const x of listLinks(html, src).slice(0, 150)) {
-        if (x.date && x.date < horizon) continue;                                    // old lists are not needed
-        let row = db.prepare('SELECT * FROM cause_lists WHERE source=? AND ext_id=?').get(src.key, x.id);
-        if (!row) { db.prepare('INSERT INTO cause_lists(source,ext_id,title,list_date,side,url) VALUES (?,?,?,?,?,?)').run(src.key, x.id, x.title, x.date, x.side, x.url); row = db.prepare('SELECT * FROM cause_lists WHERE source=? AND ext_id=?').get(src.key, x.id); sum.new++; }
-        if (row.status === 'done' || row.tries >= 6) continue;
-        try {
-          const text = await toText(await get(x.url, true));
-          if (text.length < 200) { db.prepare("UPDATE cause_lists SET tries=tries+1, status='retry', note='no readable text yet' WHERE id=?").run(row.id); continue; }
-          const n = record(row, text, src, { ids }); sum.hits += n;
-          db.prepare("UPDATE cause_lists SET status='done', chars=?, hits=?, tries=tries+1, note=NULL WHERE id=?").run(text.length, n, row.id);
-        } catch (e) { db.prepare("UPDATE cause_lists SET tries=tries+1, status='retry', note=? WHERE id=?").run(String(e.message).slice(0, 200), row.id); sum.errors.push(x.title + ': ' + e.message); }
-      }
-    }
-    AI.setS(0, 'cl_last', JSON.stringify({ at: new Date().toISOString(), why, ...sum }));
-    return sum;
-  } finally { busy = false; }
+// monthly sample for a human accuracy check: 10 random hits of the last month, shown to the Super Admin
+function sample() {
+  const mon = ymd(istNow()).slice(0, 7); if (AI.getS(0, 'cl_sample_month', '') === mon) return;
+  const rows = db.prepare("SELECT h.list_date, h.source, h.court_no, h.item_no, h.snippet, m.case_no FROM cause_hits h JOIN matters m ON m.id=h.matter_id WHERE h.list_date>=date('now','-31 days') ORDER BY RANDOM() LIMIT 10").all();
+  AI.setS(0, 'cl_sample', JSON.stringify({ month: mon, rows })); AI.setS(0, 'cl_sample_month', mon);
 }
 
-// A list uploaded after a firm adds a case is picked up again at the next slot: lists already read are re-scanned only for hits not recorded yet.
-async function rescanToday() {
-  const today = ymd(istNow());
-  for (const row of db.prepare("SELECT * FROM cause_lists WHERE status='done' AND list_date>=?").all(today)) {
-    try { const src = sources().find((s) => s.key === row.source); if (!src) continue; const text = await toText(await get(row.url, true)); if (text.length > 200) record(row, text, src); } catch (e) {}
-  }
-}
-
-// A case was added or its number/forum changed: run only the fetcher of that case's own court, for that case only.
+// A case was added, linked or its number/forum changed: backfill that case from today's and upcoming lists of its own court.
 const pending = new Map();
 function onCase(matterId) {
   clearTimeout(pending.get(matterId));
   pending.set(matterId, setTimeout(async () => {
     pending.delete(matterId);
     try {
-      const m = db.prepare("SELECT id, tenant_id, forum, case_no FROM matters WHERE id=? AND status='open'").get(matterId);
+      const m = db.prepare("SELECT id, tenant_id, title, file_no, forum, case_no FROM matters WHERE id=? AND status='open'").get(matterId);
       if (!m || !String(m.case_no || '').trim() || AI.getS(m.tenant_id, 'cl_auto', '1') !== '1') return;
-      await viaEcourts([m]);
-      const horizon = ymd(istNow());
-      for (const src of sources().filter((s) => forumOk(s, m.forum))) {
-        const html = await get(src.index);
-        for (const x of listLinks(html, src).slice(0, 150)) {
-          if (x.date && x.date < horizon) continue;
-          let row = db.prepare('SELECT * FROM cause_lists WHERE source=? AND ext_id=?').get(src.key, x.id);
-          if (!row) { db.prepare('INSERT INTO cause_lists(source,ext_id,title,list_date,side,url,status) VALUES (?,?,?,?,?,?,?)').run(src.key, x.id, x.title, x.date, x.side, x.url, 'new'); row = db.prepare('SELECT * FROM cause_lists WHERE source=? AND ext_id=?').get(src.key, x.id); }
-          const text = await toText(await get(x.url, true)); if (text.length < 200) continue;
-          const n = record(row, text, src, { tid: m.tenant_id, mid: m.id });
-          if (n) db.prepare('UPDATE cause_lists SET hits=hits+? WHERE id=?').run(n, row.id);
-        }
-      }
+      const watch = new Map();
+      for (const src of sources()) { if (!forumOk(src, m.forum)) continue; const w = new Map(); for (const k of caseKeys(m.case_no)) w.set(keyStr(benchOfMatter(src, m, k.type), k), [{ tid: m.tenant_id, m }]); if (w.size) watch.set(src.key, w); }
+      if (!watch.size) return;
+      // lists already read are read again for this case (cleared hash), only today's and later ones
+      for (const k of watch.keys()) db.prepare('UPDATE cause_lists SET hash=NULL, etag=NULL, last_mod=NULL WHERE source=? AND list_date>=?').run(k, ymd(istNow()));
+      await runOnce('backfill', { watch, quiet: true });
     } catch (e) { console.error('causelist onCase', e.message); }
   }, 4000));
   if (pending.get(matterId).unref) pending.get(matterId).unref();
 }
 
 function startWorker() {
+  sweep();
   const tick = async () => {
     const n = istNow(), day = ymd(n), mins = n.getUTCHours() * 60 + n.getUTCMinutes();
     const due = SLOTS.filter(([h, m]) => h * 60 + m <= mins && AI.getS(0, 'cl_slot_' + day + '_' + h + m, '') !== '1');
     if (!due.length) return;
     for (const [h, m] of due) AI.setS(0, 'cl_slot_' + day + '_' + h + m, '1');
-    try { await runOnce('slot ' + due.map(([h, m]) => h + ':' + String(m).padStart(2, '0')).join(',')); if (due.length === 1) await rescanToday(); } catch (e) { console.error('causelist', e.message); }
+    const last = due.find(([h]) => h === 21) || due[due.length - 1];
+    try { await runOnce('slot ' + last[0] + ':' + String(last[1]).padStart(2, '0')); } catch (e) { console.error('causelist', e.message); }
   };
   const t = setInterval(tick, 60 * 1000), f = setTimeout(tick, 90 * 1000); t.unref && t.unref(); f.unref && f.unref();
 }
@@ -230,20 +424,24 @@ module.exports = (app) => {
   const SA = L.need('superadmin');
   // upcoming and recent cause-list entries for this firm's cases
   app.get('/api/causelist/hits', L.office, (req, res) => {
-    res.json(db.prepare(`SELECT h.list_date, h.source, h.court_no, h.item_no, h.snippet, m.id matter_id, m.title, m.file_no, m.case_no, l.side
-      FROM cause_hits h JOIN matters m ON m.id=h.matter_id JOIN cause_lists l ON l.id=h.list_id
+    res.json(db.prepare(`SELECT h.list_date, h.source, h.court_no, h.item_no, h.snippet, h.bench, h.list_type, h.stage, h.connected, h.confidence, m.id matter_id, m.title, m.file_no, m.case_no, l.side
+      FROM cause_hits h JOIN matters m ON m.id=h.matter_id LEFT JOIN cause_lists l ON l.id=h.list_id
       WHERE h.tenant_id=? AND h.list_date>=date('now','-7 days') ORDER BY h.list_date DESC, m.title LIMIT 300`).all(T(req)));
   });
   app.get('/api/platform/causelist', SA, (req, res) => {
-    let last = {}; try { last = JSON.parse(AI.getS(0, 'cl_last', '{}')); } catch (e) {}
-    res.json({ last, slots: SLOTS.map(([h, m]) => h + ':' + String(m).padStart(2, '0')), sources: sources().map((s) => ({ name: s.name, index: s.index, link: s.link, must: s.must, forum: s.forum, builtin: s.key === 'calcutta-hc' })),
-      lists: db.prepare('SELECT title, list_date, side, status, hits, tries, note, source FROM cause_lists ORDER BY id DESC LIMIT 20').all() });
+    let last = {}, smp = {}, hol = []; try { last = JSON.parse(AI.getS(0, 'cl_last', '{}')); } catch (e) { /* */ } try { smp = JSON.parse(AI.getS(0, 'cl_sample', '{}')); } catch (e) { /* */ } try { hol = JSON.parse(AI.getS(0, 'cl_holidays', '[]')); } catch (e) { /* */ }
+    res.json({ last, sample: smp, holidays: hol, slots: SLOTS.map(([h, m]) => h + ':' + String(m).padStart(2, '0')), sources: sources().map((s) => ({ name: s.name, index: s.index, link: s.link, must: s.must, forum: s.forum, builtin: BUILTIN.includes(s.key) })),
+      lists: db.prepare('SELECT title, list_date, side, status, hits, tries, note, source, pages, fetched_at FROM cause_lists ORDER BY id DESC LIMIT 20').all() });
   });
   app.post('/api/platform/causelist/run', SA, async (req, res) => { res.json(await runOnce('manual').catch((e) => ({ errors: [e.message] }))); });
+  app.put('/api/platform/causelist/holidays', SA, (req, res) => {
+    const arr = (Array.isArray(req.body.holidays) ? req.body.holidays : String(req.body.holidays || '').split(/[\s,;]+/)).map((x) => parseDate(x)).filter(Boolean);
+    AI.setS(0, 'cl_holidays', JSON.stringify([...new Set(arr)].sort())); res.json({ ok: true, holidays: arr.length });
+  });
   app.put('/api/platform/causelist/sources', SA, (req, res) => {
-    const arr = (Array.isArray(req.body.sources) ? req.body.sources : []).map((s) => ({ name: L.str(s.name, 80), index: L.str(s.index, 300), link: L.str(s.link, 200), must: L.str(s.must, 100), forum: L.str(s.forum, 150) })).filter((s) => s.name && /^https:\/\//.test(s.index) && s.link && s.forum);
+    const arr = (Array.isArray(req.body.sources) ? req.body.sources : []).map((s) => ({ name: L.str(s.name, 80), index: L.str(s.index, 300), link: L.str(s.link, 200), must: L.str(s.must, 100), forum: L.str(s.forum, 150) })).filter((s) => s.name && s.index && s.link);
     for (const s of arr) { try { new RegExp(s.link); if (s.must) new RegExp(s.must); if (s.forum) new RegExp(s.forum); } catch (e) { return res.status(400).json({ error: 'Bad link pattern for ' + s.name }); } }
     AI.setS(0, 'cl_sources', JSON.stringify(arr)); res.json({ ok: true });
   });
 };
-Object.assign(module.exports, { onCase, startWorker, listLinks, caseKeys, scan, parseDate, lineHas });
+Object.assign(module.exports, { onCase, startWorker, listLinks, caseKeys, keysIn, scanPage, readList, parseDate, lineHas, benchOfMatter, benchOfList, normType, runOnce, isHoliday, nextWorkingDay, allowedByRobots });

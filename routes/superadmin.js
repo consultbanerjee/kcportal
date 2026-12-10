@@ -105,7 +105,7 @@ module.exports = (app) => {
         users: db.prepare("SELECT COUNT(*) n FROM users WHERE tenant_id=? AND role<>'client' AND active=1").get(f.id).n };
     });
     res.json({ month, firms, modules: MODULES, plans: Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.label])),
-      claude_all: AI.getS(0, 'sa_claude_all', '1') === '1', ecourts_all: AI.getS(0, 'sa_ecourts_all', '1') === '1', ecourts_key_set: !!AI.secret(0, 'platform_ecourts_key'), rates: { in: R.rin, out: R.rout, fx: R.fx }, key_set: !!AI.secret(0, 'platform_key'), key_env: !!process.env.ANTHROPIC_API_KEY,
+      claude_all: AI.getS(0, 'sa_claude_all', '1') === '1', ecourts_all: AI.getS(0, 'sa_ecourts_all', '1') === '1', courtdata_mode: AI.getS(0, 'courtdata_mode', 'free'), ecourts_key_set: !!AI.secret(0, 'platform_ecourts_key'), rates: { in: R.rin, out: R.rout, fx: R.fx }, key_set: !!AI.secret(0, 'platform_key'), key_env: !!process.env.ANTHROPIC_API_KEY,
       product: AI.getS(0, 'sa_product', ''), auto_bill: AI.getS(0, 'sa_auto', '0') === '1' });
   });
   app.put('/api/platform/firms/:id/plan', SA, (req, res) => {
@@ -129,6 +129,7 @@ module.exports = (app) => {
     const b = req.body || {};
     if (b.claude_all !== undefined) AI.setS(0, 'sa_claude_all', b.claude_all ? '1' : '0');
     if (b.ecourts_all !== undefined) AI.setS(0, 'sa_ecourts_all', b.ecourts_all ? '1' : '0');
+    if (b.courtdata_mode !== undefined) { if (!['free', 'paid', 'both'].includes(b.courtdata_mode)) return res.status(400).json({ error: 'Choose free, paid or both.' }); AI.setS(0, 'courtdata_mode', b.courtdata_mode); }
     if (typeof b.ecourts_key === 'string' && b.ecourts_key !== '') AI.setSecret(0, 'platform_ecourts_key', b.ecourts_key === '__clear__' ? '' : L.str(b.ecourts_key, 200));
     for (const [k, key] of [['rate_in', 'sa_rate_in'], ['rate_out', 'sa_rate_out'], ['usd_inr', 'sa_usd_inr']]) if (b[k] !== undefined) { const n = Number(b[k]); if (!(n >= 0 && n < 100000)) return res.status(400).json({ error: 'Enter valid rates.' }); AI.setS(0, key, String(n)); }
     if (typeof b.platform_key === 'string' && b.platform_key !== '') AI.setSecret(0, 'platform_key', b.platform_key === '__clear__' ? '' : L.str(b.platform_key, 300));
