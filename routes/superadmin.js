@@ -168,6 +168,11 @@ module.exports = (app) => {
     res.json({ ok: true });
   });
   // one tiny request to a provider, so the Super Admin can see the key and address work
+  // models the provider's key can use, for the model drop-downs
+  app.get('/api/platform/ai/models', SA, async (req, res) => {
+    const P = AI.P; const id = String(req.query.provider || ''); if (!P.PROVIDERS[id]) return res.status(400).json({ error: 'Unknown provider.' });
+    try { res.json({ models: await P.listModels(id) }); } catch (e) { res.json({ models: [], error: String(e.detail || e.message).slice(0, 160) }); }
+  });
   app.post('/api/platform/ai/test', SA, async (req, res) => {
     const P = AI.P; const id = (req.body || {}).provider; if (!P.PROVIDERS[id]) return res.status(400).json({ error: 'Unknown provider.' });
     const body = { system: 'Reply with the single word OK.', messages: [{ role: 'user', content: 'Test' }], max_tokens: 20 }; const m = P.modelOf(id, 'fast'); const t0 = Date.now();
