@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Landmark Judgements: subject index, search within landmarks, open in the judgment viewer ===== */
-const LM = { q: '', subject: '', year: '' };
+const LM = { q: '', subject: '', year: '', bench: '' };
 const lmItem = (x) => `<div class="card lm-it" data-id="${x.id}" style="margin:.4rem 0;padding:.7rem 1rem">
   <div style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap"><b>${esc(x.title)}</b>${x.overruled ? '<span class="pill" style="background:#fde8e8;color:#9b1c1c" title="' + esc(x.status_ref || 'Later overruled') + '">Overruled</span>' : ''}</div>
   <div class="mute" style="font-size:12px">${esc(x.court)}${x.year ? ' · ' + esc(x.year) : ''}${x.citation ? ' · ' + esc(x.citation) : ''}${x.bench_size ? ' · ' + esc(x.bench_size) + '-judge bench' : ''}${x.bench ? ' · ' + esc(x.bench) : ''}</div>
@@ -8,17 +8,20 @@ const lmItem = (x) => `<div class="card lm-it" data-id="${x.id}" style="margin:.
   <button class="btn ghost sm lm-open" data-id="${x.id}">Open judgment</button></div>`;
 async function lmLoad() {
   const box = $('#lmList'); if (!box) return; box.innerHTML = '<p class="mute">Loading…</p>';
-  const qs = new URLSearchParams(); if (LM.q) qs.set('q', LM.q); if (LM.subject) qs.set('subject', LM.subject); if (LM.year) qs.set('year', LM.year);
+  const qs = new URLSearchParams(); if (LM.q) qs.set('q', LM.q); if (LM.subject) qs.set('subject', LM.subject); if (LM.year) qs.set('year', LM.year); if (LM.bench) qs.set('bench', LM.bench);
   let r; try { r = await GET('/api/landmarks?' + qs.toString()); } catch (e) { box.innerHTML = `<div class="card"><p>${esc(e.message)}</p></div>`; return; }
   $('#lmSide').innerHTML = `<a href="#" class="lm-sub ${LM.subject ? '' : 'on'}" data-s="">All subjects</a>` + (r.subjects || []).map((s) => `<a href="#" class="lm-sub ${LM.subject === s.subject ? 'on' : ''}" data-s="${esc(s.subject)}">${esc(s.subject)} <span class="mute">(${s.count})</span></a>`).join('');
   box.innerHTML = r.total ? (r.groups || []).map((g) => `<h3 style="margin:1rem 0 .2rem">${esc(g.subject)}</h3>` + g.items.map(lmItem).join('')).join('') : '<p class="mute">No landmark judgment matches.</p>';
+  const ss = $('#lmSubj'); if (ss) ss.innerHTML = '<option value="">All subjects / Acts</option>' + (r.subjects || []).map((s) => `<option value="${esc(s.subject)}" ${LM.subject === s.subject ? 'selected' : ''}>${esc(s.subject)} (${s.count})</option>`).join('');
+  const ys = $('#lmYear'); if (ys && r.years && r.years.length && !ys.dataset.done) { ys.dataset.done = 1; ys.innerHTML = '<option value="">All years</option>' + r.years.map((y) => `<option value="${y.year}" ${String(y.year) === LM.year ? 'selected' : ''}>${y.year} (${y.count})</option>`).join(''); }
   $('#lmCount').textContent = r.total + ' landmark judgment' + (r.total === 1 ? '' : 's');
 }
 route(/^\/landmarks$/, async () => {
-  view(`<div class="card"><h2>Landmark Judgements</h2><p class="mute" id="lmCount"></p>
-    <form id="lmF" class="row" style="gap:.5rem;flex-wrap:wrap" autocomplete="off"><input name="q" placeholder="Search landmarks: case name, citation, bench, point of law" style="flex:1;min-width:220px" aria-label="Search landmarks" value="${esc(LM.q)}"><input name="year" placeholder="Year" size="5" aria-label="Year" value="${esc(LM.year)}"><button class="btn sm">Search</button></form></div>
+  view(`<div class="card"><h2>Landmark Judgements</h2><p class="mute">Landmark judgments of the Supreme Court and the High Courts, arranged by subject and Act. Choose a subject or Act from the list, or search by case name, citation, judge or point of law; filter by year and bench size. These judgments also come first in every Vakpati search.</p><p class="mute" id="lmCount"></p>
+    <form id="lmF" class="row" style="gap:.5rem;flex-wrap:wrap" autocomplete="off"><input name="q" placeholder="Search landmarks: case name, citation, bench, point of law" style="flex:1;min-width:220px" aria-label="Search landmarks" value="${esc(LM.q)}"><select name="subject" id="lmSubj" aria-label="Subject or Act" style="max-width:260px"><option value="">All subjects / Acts</option>${LM.subject ? `<option selected value="${esc(LM.subject)}">${esc(LM.subject)}</option>` : ''}</select><select name="year" id="lmYear" aria-label="Year"><option value="">All years</option>${LM.year ? `<option selected value="${esc(LM.year)}">${esc(LM.year)}</option>` : ''}</select><select name="bench" aria-label="Bench size"><option value="">Any bench</option>${[3, 5, 7, 9].map((n) => `<option value="${n}" ${String(n) === LM.bench ? 'selected' : ''}>${n} or more judges</option>`).join('')}</select><button class="btn sm">Search</button></form></div>
     <div style="display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:1rem"><aside id="lmSide" class="card" style="align-self:start"></aside><section id="lmList"></section></div>`);
-  $('#lmF').onsubmit = (e) => { e.preventDefault(); LM.q = e.target.q.value.trim(); LM.year = e.target.year.value.trim(); lmLoad(); };
+  $('#lmF').onsubmit = (e) => { e.preventDefault(); LM.q = e.target.q.value.trim(); LM.year = e.target.year.value; LM.bench = e.target.bench.value; LM.subject = e.target.subject.value; lmLoad(); };
+  $('#lmF').onchange = (e) => { if (e.target.tagName === 'SELECT') $('#lmF').requestSubmit(); };
   $('#lmSide').onclick = (e) => { const a = e.target.closest('.lm-sub'); if (!a) return; e.preventDefault(); LM.subject = a.dataset.s; lmLoad(); };
   $('#lmList').onclick = (e) => { const b = e.target.closest('.lm-open'); if (b) location.hash = '#/judgment/' + b.dataset.id; };
   lmLoad();
