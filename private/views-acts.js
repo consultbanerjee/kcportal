@@ -5,12 +5,14 @@ const secLabel = (s) => (s.kind === 'a' ? 'Article ' : s.kind === 'r' ? 'Rule ' 
 
 route(/^\/acts$/, async (_m, prm) => {
   const q = (prm && prm.get && prm.get('q')) || (new URLSearchParams(location.hash.split('?')[1] || '')).get('q') || '';
-  view('<div class="row sp"><h1>Central Acts</h1><a class="btn ghost" href="#/books">Books</a></div>'
-    + '<div class="card"><form id="acF" class="row"><input name="q" placeholder="Search an Act by name, e.g. Arbitration" value="' + esc(q) + '" style="flex:1;max-width:480px"><button class="btn">Search</button></form>'
-    + '<p class="mute" style="margin:.4rem 0 0">The official list of Central Acts. Text and sections come from India Code and are re-checked every week; every section shows the judgments that cite it.</p></div>'
+  const st = (new URLSearchParams(location.hash.split('?')[1] || '')).get('state') === 'WB' ? 'WB' : '';
+  view('<div class="row sp"><h1>' + (st ? 'West Bengal Acts' : 'Central Acts') + '</h1><span><a class="btn ghost" href="#/bills">Bills</a> <a class="btn ghost" href="#/books">Books</a></span></div>'
+    + '<div class="card"><div class="row" style="gap:.5rem;margin-bottom:.5rem"><a class="btn sm' + (st ? ' ghost' : '') + '" href="#/acts">Central Acts</a><a class="btn sm' + (st ? '' : ' ghost') + '" href="#/acts?state=WB">West Bengal Acts</a></div>'
+    + '<form id="acF" class="row"><input name="q" placeholder="Search an Act by name, e.g. Arbitration" value="' + esc(q) + '" style="flex:1;max-width:480px"><button class="btn">Search</button></form>'
+    + '<p class="mute" style="margin:.4rem 0 0">' + (st ? 'The official list of West Bengal State Acts. The text of each Act is added from India Code as it is collected.' : 'The official list of Central Acts. Text and sections come from India Code and are re-checked every week; every section shows the judgments that cite it.') + '</p></div>'
     + '<div class="card" id="acL"><span class="mute">Loading...</span></div>');
-  $('#acF').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); location.hash = '#/acts' + (v ? '?q=' + encodeURIComponent(v) : ''); };
-  let r; try { r = await GET('/api/acts?q=' + encodeURIComponent(q)); } catch (e) { $('#acL').innerHTML = '<span class="mute">' + esc(e.message) + '</span>'; return; }
+  $('#acF').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); const u = new URLSearchParams(); if (v) u.set('q', v); if (st) u.set('state', st); location.hash = '#/acts' + (String(u) ? '?' + u : ''); };
+  let r; try { r = await GET('/api/acts?q=' + encodeURIComponent(q) + (st ? '&state=' + st : '')); } catch (e) { $('#acL').innerHTML = '<span class="mute">' + esc(e.message) + '</span>'; return; }
   const A = r.acts || [];
   $('#acL').innerHTML = '<p class="mute">' + A.length + (q ? ' found' : ' of ' + r.total + ' Acts') + '</p>' + (A.length ? '<table class="tbl"><thead><tr><th>#</th><th>Act</th><th>Act No.</th><th>Sections</th><th>Judgments</th><th>Status</th></tr></thead><tbody>'
     + A.map((a) => '<tr><td class="mute">' + (a.sno || '') + '</td><td><a href="#/acts/' + a.id + '"><b>' + esc(a.name) + '</b></a></td><td>' + esc(a.act_no || '') + '</td><td>' + (a.sections || '') + '</td><td>' + (a.judgments || '') + '</td><td>' + actBadge(a.status) + '</td></tr>').join('')
@@ -26,7 +28,7 @@ route(/^\/acts\/(\d+)$/, async ([id]) => {
     + (r.replaced_by ? '<span>Replaced by <a href="#/acts/' + r.replaced_by.id + '"><b>' + esc(r.replaced_by.name) + '</b></a></span>' : '')
     + (a.text_as_on ? '<span class="mute">Text as on ' + esc(a.text_as_on) + '</span>' : '') + '</div>'
     + (a.note ? '<p class="mute" style="margin:.4rem 0 0">' + esc(a.note) + '</p>' : '')
-    + '<div class="row" style="margin-top:.5rem;gap:.5rem"><button class="btn sm" id="acTxt" type="button">Full text</button>' + (a.official ? '<a class="btn sm ghost" target="_blank" rel="noopener" href="' + esc(a.official) + '">Official copy (India Code)</a>' : '')
+    + '<div class="row" style="margin-top:.5rem;gap:.5rem"><button class="btn sm" id="acTxt" type="button">Full text</button>' + '<a class="btn sm ghost" href="#/bills?act=' + id + '">Bills on this Act</a>' + (a.official ? '<a class="btn sm ghost" target="_blank" rel="noopener" href="' + esc(a.official) + '">Official copy (India Code)</a>' : '')
     + '<label class="row" style="gap:.3rem"><input type="checkbox" id="acOn"> Only judgments that interpret or apply a section</label></div></div>'
     + '<div class="card" id="acBody">' + (S.length ? '<ul class="list">' + S.map((s, i) => '<li><a href="#" data-i="' + i + '"><b>' + secLabel(s) + '</b>' + (s.heading ? ' - ' + esc(s.heading) : '') + '</a> <span class="mute">' + (s.judgments ? s.judgments + ' judgment' + (s.judgments > 1 ? 's' : '') : '') + '</span><div data-b="' + i + '" style="display:none;margin:.4rem 0 .6rem 1rem"></div></li>').join('') + '</ul>'
       : '<p class="mute">Sections of this Act are not in the database yet. They are added when the official copy is fetched from India Code.</p>') + '</div>');
