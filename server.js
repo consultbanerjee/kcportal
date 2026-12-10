@@ -131,6 +131,7 @@ require('./routes/aichat')(app);
 require('./routes/aimail')(app);
 require('./routes/webmail')(app);
 require('./routes/landmarks')(app); // LANDMARKS-TAB
+require('./routes/centralacts')(app); // Books > Central Acts (statutes database in VLengine)
 require('./routes/legalai')(app); // AI-TAB
 require('./routes/judgexport')(app);
 require('./routes/clientbooks')(app);
