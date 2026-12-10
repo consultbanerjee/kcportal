@@ -7,7 +7,7 @@ const T = (req) => req.user.tenant_id;
 const URLB = () => String(process.env.SEARCH_URL || 'http://search:3100').replace(/\/+$/, ''), KEY = () => process.env.SEARCH_API_KEY || '';
 const SC = require('../lib/searchclient')({ store: { get: () => AI.getS(0, 'search_backend', 'old'), set: (m) => AI.setS(0, 'search_backend', m) } });
 const configured = () => !!KEY() || !!(process.env.KC_ENGINE_TOKEN || process.env.KC_API_KEY);
-const CREDIT = 'Judgment data: Indian High Court Judgments and Indian Supreme Court Judgments, compiled by Dattam Labs from the eCourts and Supreme Court websites, CC-BY-4.0.';
+const CREDIT = ''; // no publisher or data-source names in Vakpati output (owner 10.12.2026)
 async function sf(path, ms = 15000) {
   if (!configured()) { const e = new Error('The case-law database is not connected yet.'); e.status = 503; throw e; }
   const r = await fetch(URLB() + path, { headers: { 'x-api-key': KEY() }, signal: AbortSignal.timeout(ms) }).catch(() => { const e = new Error('The case-law database did not answer. Please try again shortly.'); e.status = 502; throw e; });
@@ -52,14 +52,14 @@ module.exports = (app) => {
   });
   const specOf = (d) => ({ firm: '', title: d.title || 'Judgment', subtitle: [d.court, d.citation, d.decision_date].filter(Boolean).join(' · '), sections: [
     { heading: 'Details', kv: [['Court', d.court], ['Case number', d.case_no], ['Decided on', d.decision_date], ['Judge', d.judge], ['Citation', d.citation], ['Parties', d.parties], ['Disposal', d.disposal]] },
-    { heading: 'Judgment', text: d.body ? String(d.body).slice(0, 250000) : 'The full text is not stored in the search database. Open the original judgment from the portal.' },
-    { heading: 'Source', text: CREDIT }] });
+    { heading: 'Judgment', text: d.body ? String(d.body).slice(0, 250000) : 'The full text is not stored in the search database. Open the original judgment from the portal.' } ] });
   // download as Word or PDF. PDF is the original court file when we hold it, otherwise a PDF made from the text.
   app.get('/api/research/caselaw/doc/:folder/:id/:fmt', L.office, OFF, lim, async (req, res) => {
     const { folder, id, fmt } = req.params; if (!okFolder(folder) || !okId(id) || !['docx', 'pdf'].includes(fmt)) return res.status(400).json({ error: 'Choose docx or pdf.' });
     try {
       const d = await getDoc(folder, id); if (!d) return res.status(404).json({ error: 'Not found.' });
       const name = String(d.title || 'judgment').replace(/[^\w .-]/g, '_').slice(0, 80) || 'judgment';
+      if (fmt === 'pdf' && d.body) return EX.send(res, await require('../lib/lawreport').build({ ...d, id }), 'pdf', name); // Vakpati Law Report layout (owner 10.12.2026)
       if (fmt === 'pdf') {
         const r = await SC.pdf(folder, id);
         if (r && r.ok) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.subarray(0, 4).toString() === '%PDF') return EX.send(res, buf, 'pdf', name); }
