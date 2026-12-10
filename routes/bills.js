@@ -31,7 +31,7 @@ module.exports = (app) => {
     const j = await engine('/v2/bills', { q: pick(q, 'q', 120), full: q.full === '1' ? '1' : '', house: pick(q, 'house', 30), status: pick(q, 'status', 40), year: (/^\d{4}$/.test(q.year || '') ? q.year : ''),
       type: pick(q, 'type', 30), act: (/^\d{1,7}$/.test(q.act || '') ? q.act : ''), limit: Math.min(100, +q.limit || 50), offset: Math.max(0, +q.offset || 0), facets: q.facets === '1' ? '1' : '' });
     res.json({ total: j.total || 0, ready: j.ready !== false, facets: j.facets || null, bills: (j.bills || []).map((b) => ({ id: b.id, no: b.bill_no, year: b.year, title: titleCase(b.title), house: b.house, type: b.bill_type, category: b.category,
-      ministry: titleCase(b.ministry), introduced: b.introduced_on, passed_ls: b.passed_ls, passed_rs: b.passed_rs, assented: b.assented_on, act_no: b.act_no, act_year: b.act_year, status: b.status,
+      ministry: titleCase(b.ministry), introduced: b.introduced_on, passed_ls: b.passed_ls, passed_rs: b.passed_rs, assented: b.assented_on, act_no: String(b.act_no || '').trim(), act_year: b.act_year, status: b.status,
       amends_act: b.amends_act_id, became_act: b.became_act_id, text: b.text_quality === 'ok' || b.text_quality === 'no-clauses' })) });
   }));
   // one Bill: details and its parts (clauses, Statement of Objects and Reasons, memoranda)

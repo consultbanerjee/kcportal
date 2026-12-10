@@ -22,7 +22,8 @@ module.exports = (app) => {
   const W = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: e.message || 'Could not load the Act.' }); } };
   // list of Central Acts (search by name)
   app.get('/api/acts', gate, W(async (req, res) => {
-    const j = await engine('/v2/acts', { central: '1', q: String(req.query.q || '').trim().slice(0, 120), limit: 1000 });
+    const st = /^[A-Z]{2}$/.test(String(req.query.state || '')) ? String(req.query.state) : ''; // '' = Central Acts; WB = West Bengal State Acts (owner 11.12.2026)
+    const j = await engine('/v2/acts', Object.assign(st ? { state: st } : { central: '1' }, { q: String(req.query.q || '').trim().slice(0, 120), limit: 1000 }));
     res.json({ total: j.total || 0, acts: (j.acts || []).map((a) => ({ id: a.act_id, sno: a.list_sno, name: a.name, year: a.year, act_no: a.act_no, status: a.status, sections: a.sections_n || 0, judgments: a.n_docs || 0, text_as_on: a.text_as_on, note: a.note || '' })) });
   }));
   // one Act: sections with headings and how many judgments cite each
