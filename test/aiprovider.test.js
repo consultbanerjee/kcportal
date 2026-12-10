@@ -7,12 +7,15 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
 const seen = []; let anthropicStatus = 200;
 const srv = http.createServer((req, res) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { const j = b ? JSON.parse(b) : {}; seen.push({ url: req.url, j, h: req.headers });
   res.setHeader('content-type', 'application/json');
+  if (req.url.startsWith('/anthropic/v1/models')) return res.end(JSON.stringify({ data: [{ id: 'claude-sonnet-5-5' }, { id: 'claude-haiku-5-5' }] }));
   if (req.url.startsWith('/anthropic')) { res.statusCode = anthropicStatus; return res.end(JSON.stringify(anthropicStatus === 200 ? { content: [{ type: 'text', text: 'from claude' }], usage: { input_tokens: 10, output_tokens: 5 } } : { error: { message: 'overloaded' } })); }
   if (req.url.includes(':generateContent')) return res.end(JSON.stringify(j.tools ? { candidates: [{ content: { parts: [{ functionCall: { name: j.tools[0].functionDeclarations[0].name, args: { n: 3 } } }] } }], usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 2 } } : { candidates: [{ content: { parts: [{ text: 'from gemini' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 2 } }));
   if (req.url.includes(':streamGenerateContent')) { res.setHeader('content-type', 'text/event-stream'); res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'gem' }] } }] }) + '\n\n'); res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ini' }] } }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2 } }) + '\n\n'); return res.end(); }
   if (req.url.endsWith('/chat/completions')) { const who = req.url.startsWith('/local') ? 'local' : 'openai';
     if (j.stream) { res.setHeader('content-type', 'text/event-stream'); res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: who } }] }) + '\n\n'); res.write('data: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 4, completion_tokens: 1 } }) + '\n\ndata: [DONE]\n\n'); return res.end(); }
     return res.end(JSON.stringify({ choices: [{ message: j.tools ? { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: j.tools[0].function.name, arguments: '{"n":4}' } }] } : { content: 'from ' + who }, finish_reason: 'stop' }], usage: { prompt_tokens: 4, completion_tokens: 3 } })); }
+  if (req.url.startsWith('/gemini/v1beta/models?')) return res.end(JSON.stringify({ models: [{ name: 'models/gemini-pro-latest', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-3.1-flash-tts-preview', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] }));
+  if (req.url === '/openai/v1/models') return res.end(JSON.stringify({ data: [{ id: 'gpt-5' }, { id: 'gpt-5-mini' }, { id: 'gpt-realtime' }, { id: 'dall-e-3' }] }));
   res.statusCode = 404; res.end('{}'); }); });
 srv.listen(0, async () => {
   const port = srv.address().port, B = 'http://127.0.0.1:' + port;
@@ -26,9 +29,9 @@ srv.listen(0, async () => {
   let r = await AI.call(tid, 'drafting', msg); ok(AI.textOf(r) === 'from claude', 'anthropic default');
   // 2. switch to Gemini
   AI.setS(0, 'ai_prov_final', 'gemini'); r = await AI.call(tid, 'research', msg); ok(AI.textOf(r) === 'from gemini', 'gemini final');
-  ok(seen[seen.length - 1].url.includes('gemini-4-argon'), 'gemini strong model'); ok(seen[seen.length - 1].h['x-goog-api-key'] === 'k-gem', 'gemini key header');
+  ok(seen[seen.length - 1].url.includes('gemini-pro-latest'), 'gemini strong model'); ok(seen[seen.length - 1].h['x-goog-api-key'] === 'k-gem', 'gemini key header');
   // 3. fast tier on gemini uses flash, even when the caller asked for a Claude haiku model
-  r = await AI.call(tid, 'legalai_query', { ...msg, model: 'claude-haiku-5-5' }); ok(seen[seen.length - 1].url.includes('gemini-3.8-flash'), 'fast model mapping');
+  r = await AI.call(tid, 'legalai_query', { ...msg, model: 'claude-haiku-5-5' }); ok(seen[seen.length - 1].url.includes('gemini-flash-latest'), 'fast model mapping');
   // 4. ChatGPT with tool use and tool_result round trip
   AI.setS(0, 'ai_prov_final', 'openai');
   r = await AI.call(tid, 'chat', { ...msg, tools: [{ name: 'lookup', description: 'd', input_schema: { type: 'object', properties: { n: { type: 'number' } } } }], tool_choice: { type: 'tool', name: 'lookup' } });
@@ -69,5 +72,9 @@ srv.listen(0, async () => {
   P.status(); r = await AI.call(tid, 'research', msg); ok(AI.textOf(r) !== 'from openai', 'budget used up -> next provider');
   // 13. firm switch off blocks every provider
   AI.setS(tid, 'sa_claude', '0'); threw = false; try { await AI.call(tid, 'drafting', msg); } catch (e) { threw = e.status === 403; } ok(threw, 'firm switch');
+  // 14. model drop-downs: each provider lists the text models its key can use
+  ok(JSON.stringify(await P.listModels('gemini')) === '["gemini-pro-latest"]', 'gemini model list');
+  ok(JSON.stringify(await P.listModels('openai')) === '["gpt-5","gpt-5-mini"]', 'openai model list');
+  ok(JSON.stringify(await P.listModels('anthropic')) === '["claude-haiku-5-5","claude-sonnet-5-5"]', 'claude model list');
   console.log(`aiprovider: ${pass} passed, ${fail} failed`); srv.close(); process.exit(fail ? 1 : 0);
 });
