@@ -1,0 +1,52 @@
+/* ===== Books > Central Acts: the central statutes database, each section linked to the judgments that cite it ===== */
+const ACT_ST = { in_force: ['In force', ''], repealed: ['Repealed', 'color:#b00020'], struck_down: ['Struck down', 'color:#b00020'], spent: ['Spent', 'color:#8a6d00'] };
+const actBadge = (s) => { const b = ACT_ST[s] || ACT_ST.in_force; return '<span class="mute" style="' + b[1] + '">' + b[0] + '</span>'; };
+const secLabel = (s) => (s.kind === 'a' ? 'Article ' : s.kind === 'r' ? 'Rule ' : s.kind === 'o' ? 'Order ' : 'Section ') + String(s.num).toUpperCase();
+
+route(/^\/acts$/, async (_m, prm) => {
+  const q = (prm && prm.get && prm.get('q')) || (new URLSearchParams(location.hash.split('?')[1] || '')).get('q') || '';
+  view('<div class="row sp"><h1>Central Acts</h1><a class="btn ghost" href="#/books">Books</a></div>'
+    + '<div class="card"><form id="acF" class="row"><input name="q" placeholder="Search an Act by name, e.g. Arbitration" value="' + esc(q) + '" style="flex:1;max-width:480px"><button class="btn">Search</button></form>'
+    + '<p class="mute" style="margin:.4rem 0 0">The official list of Central Acts. Text and sections come from India Code and are re-checked every week; every section shows the judgments that cite it.</p></div>'
+    + '<div class="card" id="acL"><span class="mute">Loading...</span></div>');
+  $('#acF').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); location.hash = '#/acts' + (v ? '?q=' + encodeURIComponent(v) : ''); };
+  let r; try { r = await GET('/api/acts?q=' + encodeURIComponent(q)); } catch (e) { $('#acL').innerHTML = '<span class="mute">' + esc(e.message) + '</span>'; return; }
+  const A = r.acts || [];
+  $('#acL').innerHTML = '<p class="mute">' + A.length + (q ? ' found' : ' of ' + r.total + ' Acts') + '</p>' + (A.length ? '<table class="tbl"><thead><tr><th>#</th><th>Act</th><th>Act No.</th><th>Sections</th><th>Judgments</th><th>Status</th></tr></thead><tbody>'
+    + A.map((a) => '<tr><td class="mute">' + (a.sno || '') + '</td><td><a href="#/acts/' + a.id + '"><b>' + esc(a.name) + '</b></a></td><td>' + esc(a.act_no || '') + '</td><td>' + (a.sections || '') + '</td><td>' + (a.judgments || '') + '</td><td>' + actBadge(a.status) + '</td></tr>').join('')
+    + '</tbody></table>' : '<p>No Act found.</p>');
+}, { office: true });
+
+route(/^\/acts\/(\d+)$/, async ([id]) => {
+  view('<div class="card"><span class="mute">Loading...</span></div>');
+  let r; try { r = await GET('/api/acts/' + id); } catch (e) { view('<div class="card"><p>' + esc(e.message) + '</p><a class="btn ghost" href="#/acts">Central Acts</a></div>'); return; }
+  const a = r.act, S = r.sections || [];
+  view('<div class="row sp"><h1>' + esc(a.name) + '</h1><a class="btn ghost" href="#/acts">Central Acts</a></div>'
+    + '<div class="card"><div class="row" style="gap:1rem;flex-wrap:wrap">' + (a.act_no ? '<span>Act No. <b>' + esc(a.act_no) + '</b> of ' + a.year + '</span>' : '') + actBadge(a.status)
+    + (r.replaced_by ? '<span>Replaced by <a href="#/acts/' + r.replaced_by.id + '"><b>' + esc(r.replaced_by.name) + '</b></a></span>' : '')
+    + (a.text_as_on ? '<span class="mute">Text as on ' + esc(a.text_as_on) + '</span>' : '') + '</div>'
+    + (a.note ? '<p class="mute" style="margin:.4rem 0 0">' + esc(a.note) + '</p>' : '')
+    + '<div class="row" style="margin-top:.5rem;gap:.5rem"><button class="btn sm" id="acTxt" type="button">Full text</button>' + (a.official ? '<a class="btn sm ghost" target="_blank" rel="noopener" href="' + esc(a.official) + '">Official copy (India Code)</a>' : '')
+    + '<label class="row" style="gap:.3rem"><input type="checkbox" id="acOn"> Only judgments that interpret or apply a section</label></div></div>'
+    + '<div class="card" id="acBody">' + (S.length ? '<ul class="list">' + S.map((s, i) => '<li><a href="#" data-i="' + i + '"><b>' + secLabel(s) + '</b>' + (s.heading ? ' - ' + esc(s.heading) : '') + '</a> <span class="mute">' + (s.judgments ? s.judgments + ' judgment' + (s.judgments > 1 ? 's' : '') : '') + '</span><div data-b="' + i + '" style="display:none;margin:.4rem 0 .6rem 1rem"></div></li>').join('') + '</ul>'
+      : '<p class="mute">Sections of this Act are not in the database yet. They are added when the official copy is fetched from India Code.</p>') + '</div>');
+  $('#acTxt').onclick = async () => {
+    const box = $('#acBody'); box.innerHTML = '<span class="mute">Loading...</span>';
+    try { const t = await GET('/api/acts/' + id + '/text'); box.innerHTML = t.text ? '<pre style="white-space:pre-wrap;font:inherit">' + esc(t.text) + '</pre>' : '<p class="mute">The text of this Act is not in the database yet.</p>'; }
+    catch (e) { box.innerHTML = '<p>' + esc(e.message) + '</p>'; }
+  };
+  $('#acBody').onclick = async (e) => {
+    const x = e.target.closest('[data-i]'); if (!x) return; e.preventDefault();
+    const s = S[+x.dataset.i], box = document.querySelector('[data-b="' + x.dataset.i + '"]');
+    if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+    box.style.display = ''; box.innerHTML = '<span class="mute">Loading...</span>';
+    try {
+      const j = await GET('/api/acts/' + id + '/section?kind=' + encodeURIComponent(s.kind) + '&num=' + encodeURIComponent(s.num) + ($('#acOn').checked ? '&on=1' : ''));
+      const sec = j.section || {};
+      box.innerHTML = (sec.text ? '<pre style="white-space:pre-wrap;font:inherit;background:#f7f7f9;padding:.5rem;border-radius:6px">' + esc(sec.text) + '</pre>' : '')
+        + ((sec.equivalents || []).length ? '<p class="mute">Corresponding: ' + sec.equivalents.map((q) => esc(q.act + ', ' + secLabel(q))).join('; ') + '</p>' : '')
+        + '<p><b>Judgments citing ' + secLabel(s) + '</b> <span class="mute">' + j.total + '</span></p>'
+        + (j.judgments.length ? '<ul class="list">' + j.judgments.map((d) => '<li><a href="#/judgment/' + d.id + (d.paras && d.paras[0] ? '?p=' + d.paras[0] : '') + '"' + (d.overruled ? ' style="color:#b00020"' : '') + '>' + esc(d.title) + '</a> <span class="mute">' + esc([d.court, d.date, d.citation].filter(Boolean).join(' | ')) + (/interpreted|applied|struck/.test(d.role) ? ' | <b>' + esc(d.role) + '</b>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mute">No judgment in the database cites this section yet.</p>');
+    } catch (err) { box.innerHTML = '<p>' + esc(err.message) + '</p>'; }
+  };
+}, { office: true });
