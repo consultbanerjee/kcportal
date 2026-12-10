@@ -148,7 +148,7 @@ module.exports = (app) => {
   app.get('/api/platform/caselaw/engine', SA, async (req, res) => {
     try { const j = await sp('/state'); delete j.drive.client_id; res.json(j); } catch (e) { fail(res, e); }
   });
-  // Which judgments engine answers firms: old (kcsearch) | new (kcengine, falls back to old if down) | compare (shows new, records old beside it)
+  // Which judgments engine answers firms: old (kcsearch) | new (VLengine, falls back to old if down) | compare (shows new, records old beside it)
   app.get('/api/platform/caselaw/backend', SA, async (req, res) => { try { res.json(await SC.health()); } catch (e) { fail(res, e); } });
   app.post('/api/platform/caselaw/backend', SA, (req, res) => { try { const m = SC.setMode(String((req.body || {}).mode || '')); D.audit(null, req.user.id, 'caselaw_backend', 'search', 0, m, L.ip(req)); res.json({ ok: true, mode: m }); } catch (e) { fail(res, e); } });
   app.get('/api/platform/caselaw/compare', SA, async (req, res) => { const q = L.str(req.query.q, 300).trim(); if (q.length < 3) return res.json({ results: [] }); try { const j = await SC.search(new URLSearchParams({ q, limit: '20' }), { mode: 'compare' }); res.json({ via: j.via, compare: j.compare || null, new: j.results.map((x) => ({ folder: x.folder, id: x.id, title: x.title, court: x.court, decision_date: x.decision_date })) }); } catch (e) { fail(res, e); } });

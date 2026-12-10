@@ -1,7 +1,7 @@
 // GET /api/judgment/:court/:id/export?fmt=docx|pdf  -- white-label Manupatra-style export, metadata stripped
 const L = require('../lib');
 const X = require('../lib/exportjudgment');
-const ENGINE = process.env.KCENGINE_URL || 'http://kcengine:3200';
+const ENGINE = process.env.KCENGINE_URL || 'http://vlengine:3210';
 module.exports = (app) => {
   app.get('/api/judgment/:court/:id/export', L.need('judgments'), async (req, res) => {
     try {

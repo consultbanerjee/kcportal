@@ -4,7 +4,7 @@
 // The portal stores nothing here; if the engine is unreachable the tab says so and the old search is unaffected.
 const L = require('../lib');
 const SEED = require('./landmarks_seed.json');
-const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://kcengine:3200').replace(/\/+$/, '');
+const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://vlengine:3210').replace(/\/+$/, '');
 const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const STOP = new Set(['ltd', 'limited', 'union', 'india', 'state', 'of', 'and', 'the', 'others', 'ors', 'anr', 'co', 'v', 'vs', 'sc', 'in', 're', 'by']);
 const toks = (s) => norm(s).split(' ').filter((t) => t.length > 2 && !STOP.has(t));

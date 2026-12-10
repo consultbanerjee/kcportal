@@ -59,7 +59,7 @@ FORMAT: plain text. Headings as separate lines beginning "## ". Numbered paragra
 
 // ---------- engine (our own search server) ----------
 // the portal has used two names for the engine settings; accept either
-const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://kcengine:3200').replace(/\/+$/, '');
+const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://vlengine:3210').replace(/\/+$/, '');
 const TOKEN = () => process.env.KC_ENGINE_TOKEN || process.env.ENGINE_TOKEN || process.env.KC_API_KEY || '';
 async function engine(path) {
   const r = await fetch(BASE() + path, { headers: { accept: 'application/json', 'x-api-key': TOKEN() }, signal: AbortSignal.timeout(12000) });
