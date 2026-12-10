@@ -174,7 +174,12 @@ module.exports = (app) => {
     try {
       const r = id === 'gemini' ? await P.callGemini(body, m, { timeoutMs: 30000 }) : id === 'anthropic' ? await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', { method: 'POST', headers: { 'x-api-key': P.keyOf('anthropic'), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ ...body, model: m }) }).then(async (x) => { const j = await x.json().catch(() => ({})); if (!x.ok) throw Object.assign(new Error('HTTP ' + x.status), { detail: j.error && j.error.message }); return j; }) : await P.callOpenAICompat(id, body, m, { timeoutMs: 60000 });
       res.json({ ok: true, model: m, ms: Date.now() - t0, reply: AI.textOf(r).slice(0, 40) });
-    } catch (e) { res.json({ ok: false, model: m, ms: Date.now() - t0, error: String(e.detail || e.httpStatus || e.message).slice(0, 200) }); }
+    } catch (e) {
+      let error = String(e.detail || e.httpStatus || e.message).slice(0, 200);
+      // a model this key may not use (e.g. Gemini 2.5 for new keys): show which models the key can use
+      if (id === 'gemini') { try { const ms = await P.listGemini(); if (ms.length) error += ' | Models this key can use: ' + ms.slice(0, 15).join(', '); } catch (e2) { /* key itself failed */ } }
+      return res.json({ ok: false, model: m, ms: Date.now() - t0, error });
+    }
   });
 
   // ---- token and cost meter ----
