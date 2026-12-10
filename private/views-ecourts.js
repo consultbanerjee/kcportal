@@ -19,6 +19,8 @@ async function pickClient(then, title) {
 
 /* ---------- Court search ---------- */
 route(/^\/ecourts$/, async (_, p) => {
+  const cfg = await GET('/api/ecourts/config').catch(() => ({}));
+  if (!cfg.paid) return freeCourts(cfg); // owner 11.12.2026: free by default; the paid service only when switched on
   const tabs = [['cnr', 'CNR number'], ['party', 'Party name'], ['adv', 'Advocate'], ['judge', 'Judge'], ['words', 'Act or words']];
   const t0 = p.get('t') || 'cnr', form = (t) => ({
     cnr: '<label>CNR number (16 characters, e.g. WBCHCA0100012025)</label><input name="cnr" placeholder="WBCHCA0100012025" maxlength="16" style="text-transform:uppercase">',
@@ -28,7 +30,7 @@ route(/^\/ecourts$/, async (_, p) => {
     <div class="card"><div class="row" id="tabs" style="gap:.3rem;flex-wrap:wrap">${tabs.map(([k, l]) => `<button type="button" class="btn sm ${k === t0 ? '' : 'ghost'}" data-t="${k}">${l}</button>`).join('')}</div>
     <form id="sf" style="margin-top:.6rem">${form(t0)}<div class="grid2"><div><label>Court level</label><select name="level"><option value="">All courts</option><option value="SC">Supreme Court</option><option value="HC">High Courts</option><option value="DC">District courts</option><option value="TRIBUNAL">Tribunals</option></select></div>
       <div><label>Name matching</label><select name="mode"><option value="">Standard</option><option value="fuzzy">Allow spelling differences</option><option value="phrase">Exact phrase</option><option value="all">All words</option><option value="any">Any word</option></select></div></div>
-      <p class="err" hidden></p><button class="btn gold" style="margin-top:.6rem">Search</button> <span class="mute" id="cost"></span></form></div>
+      <p class="err" hidden></p><button class="btn gold" style="margin-top:.6rem">Search</button> <span class="mute" id="cost"></span> <span class="pill warn">Paid service: each lookup is charged</span></form></div>
     <div id="res"></div>
     <div class="card"><div class="row sp"><h3 style="margin:0">Litigation check</h3><button class="btn sm ghost" id="lcb">Check a person or company</button></div><p class="mute" style="margin:.3rem 0 0">A background report of every court case found against a name — useful before taking a client, a lease or a loan matter. Charged by the service for each report.</p><div id="lcr"></div></div>`);
   $$('#tabs [data-t]').forEach((b) => (b.onclick = () => (location.hash = '#/ecourts?t=' + b.dataset.t)));
@@ -76,7 +78,7 @@ route(/^\/ecourt\/([A-Za-z]{4}[A-Za-z0-9]{12})$/, async ([cnr]) => {
 route(/^\/causelist$/, async () => {
   view(`<div class="row sp"><h1>Cause list</h1><span class="mute">Today's and tomorrow's lists from courts across India</span></div>
     <div class="card"><div class="row sp"><h3 style="margin:0">My linked cases listed</h3><button class="btn sm gold" id="mine">Check my cases now</button></div><div id="mr"><p class="mute">Checks every case you have linked to the court record against the cause lists.</p></div></div>
-    <div class="card"><h3 style="margin:0 0 .4rem">Listed in the courts' daily cause lists</h3><div id="clh"><p class="mute">Loading…</p></div><p class="mute">Read automatically every evening (8:00, 8:30, 9:00, 10:00 and 11:30 pm) from the court websites. Each listing is saved on the case as a hearing date.</p></div>
+    <div class="card"><h3 style="margin:0 0 .4rem">Listed in the courts' daily cause lists</h3><div id="clh"><p class="mute">Loading…</p></div><p class="mute">Read automatically from the court websites at 9:00 pm, 11:00 pm and 6:30 am, only for courts where you have an open case. Each listing is saved on the case as a hearing date. <b>Verify against the official cause list before acting.</b></p></div>
     <div class="card"><form id="cf"><div class="grid2"><div><label>Advocate</label><input name="advocate" placeholder="e.g. advocate full name"></div><div><label>Party name</label><input name="litigant"></div></div>
       <div class="grid2"><div><label>Date</label><input name="date" type="date" value="${today()}"></div><div><label>Judge (optional)</label><input name="judge"></div></div>
       <details style="margin:.5rem 0"><summary>Pick a particular court</summary><div class="grid2" style="margin-top:.4rem"><div><label>State</label><select name="state" id="cs"><option value="">— state —</option></select></div><div><label>District / High Court</label><select name="district" id="cd"><option value="">—</option></select></div><div><label>Court complex</label><select name="complex" id="cx"><option value="">—</option></select></div><div><label>Court</label><select name="court" id="cc"><option value="">—</option></select></div></div></details>
@@ -93,10 +95,30 @@ route(/^\/causelist$/, async () => {
     catch (x) { $('#res').innerHTML = ''; err.hidden = false; err.innerHTML = courtErr(x); } };
 });
 
+
+/* ---------- free court tools (owner 11.12.2026): no charge ---------- */
+function freeCourts(cfg) {
+  const S = cfg.official || {};
+  view(`<div class="row sp"><h1>Court cases</h1><span class="pill ok">Free</span></div>
+    <div class="card"><h3 style="margin:0 0 .4rem">1. Our judgment database</h3><p class="mute" style="margin:0 0 .4rem">Judgments and orders already in Vakpati for a case number or a party. No charge.</p>
+      <form id="ownf" class="row"><input name="q" placeholder="e.g. WPA 1234 of 2025, or a party name" style="flex:1"><button class="btn gold">Search</button></form><div id="ownr"></div></div>
+    <div class="card"><h3 style="margin:0 0 .4rem">2. The courts' own websites</h3><p class="mute" style="margin:0 0 .4rem">Opens the official site in a new tab. Search there (you type the court's captcha), then enter the next date and stage on the case page with <b>Record from court website</b>. No charge.</p>
+      <div class="row" style="flex-wrap:wrap;gap:.4rem">${Object.values(S).map((x) => `<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.name)} ↗</a>`).join('')}</div></div>
+    <div class="card"><h3 style="margin:0 0 .4rem">3. Daily cause lists — automatic</h3><p class="mute" style="margin:0">Every evening at 9:00 pm (again at 11:00 pm and 6:30 am) Vakpati reads the free cause lists of the Calcutta High Court, the Supreme Court and the NCLT, but only for courts where you have an open case, and records each listing on the case. See <a href="#/causelist">Cause list</a>. Always verify against the official cause list.</p></div>
+    ${cfg.mode === 'both' && cfg.allowed ? `<div class="card"><h3 style="margin:0 0 .4rem">Paid court-data service</h3><p class="mute" style="margin:0 0 .4rem">Hands-off updates for district courts, live search by party or advocate, order PDFs. Charged per lookup.</p><button class="btn sm" id="paidon">Switch on for my firm</button></div>` : ''}`);
+  $('#ownf').onsubmit = async (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q.length < 3) return; $('#ownr').innerHTML = '<p class="mute">Searching…</p>';
+    try { const r = await GET('/api/ecourts/free/own?' + qs({ q })); $('#ownr').innerHTML = r.results.length ? `<div class="tw"><table><tr><th>Judgment</th><th>Court</th><th>Date</th></tr>${r.results.map((x) => `<tr><td><a href="#" data-oj="${esc(x.folder)}|${esc(x.id)}">${esc(x.title)}</a>${x.citation ? `<div class="mute">${esc(x.citation)}</div>` : ''}</td><td>${esc(x.court || '')}</td><td>${x.date ? dt(String(x.date).slice(0, 10)) : '—'}</td></tr>`).join('')}</table></div>` : '<p class="mute">Nothing in our database for that. Try the court website.</p>';
+      $$('[data-oj]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const [f, i] = a.dataset.oj.split('|'); if (typeof openJudgment === 'function') openJudgment(f, i); })); }
+    catch (x) { $('#ownr').innerHTML = `<p class="err">${esc(x.message)}</p>`; } };
+  if ($('#paidon')) $('#paidon').onclick = async () => { if (!sure('Switch on the paid court-data service for your firm? Each lookup is charged.')) return; try { await PUT('/api/ecourts/config', { paid: true }); toast('Paid service switched on.'); go(); } catch (x) { toast(x.message, true); } };
+}
+
 /* ---------- Court data card on a case page (called from the case view) ---------- */
 async function courtCard(mid, edit, m) {
   const host = $('#ecard'); if (!host) return; let e; try { e = await GET(`/api/matters/${mid}/ecourt`); } catch (x) { return; }
   const pane = (k) => $(`[data-mp="${k}"]`), I = (m && m.ident) || {};
+  const manual = () => ask('Record from court website', [{ name: 'cnr', label: 'CNR number (optional)', ph: 'WBCHCA0100012025' }, { name: 'next_date', label: 'Next date', type: 'date' }, { name: 'stage', label: 'Stage / purpose' }, { name: 'court_no', label: 'Court no. (optional)' }, { name: 'item_no', label: 'Item no. (optional)' }, { name: 'note', label: 'Note (optional)' }], 'Save', async (v) => { await POST(`/api/matters/${mid}/ecourt/manual`, v); toast('Saved. The daily cause lists will keep it current.'); go(); });
+  if (!e.ready && edit) { const mb = document.createElement('div'); mb.className = 'row'; mb.style.marginTop = '.4rem'; mb.innerHTML = '<button class="btn sm ghost" id="ecman">Record from court website</button> <span class="mute">Free: read the court site yourself, enter the date here.</span>'; setTimeout(() => { host.appendChild(mb); $('#ecman').onclick = manual; }, 0); }
   if (!e.linked) { host.innerHTML = `<div class="row sp"><b>Court record</b>${edit && e.ready ? '<div class="row"><button class="btn sm gold" id="ecf">Find in court records</button><button class="btn sm" id="ecl">I have the CNR</button></div>' : ''}</div><div class="mute" style="margin-top:.3rem">${e.ready ? 'Link this case to the eCourts record to get the status, next date, history and orders automatically — and a reminder when anything changes.' : 'Court data is not switched on for your firm. Please contact the portal provider.'}</div>`;
     if (pane('orders')) pane('orders').innerHTML = '<p class="mute">Orders appear here once the case is linked to its court record.</p>';
     if ($('#ecl')) $('#ecl').onclick = () => ask('Link to the court record', [{ name: 'cnr', label: 'CNR number', required: true, ph: 'WBCHCA0100012025' }], 'Link', async (v) => { await POST(`/api/matters/${mid}/ecourt`, { cnr: v.cnr }); go(); });
