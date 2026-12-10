@@ -66,7 +66,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
   </style><div class="card jp">
     <div class="row sp" style="align-items:flex-start;gap:.5rem"><div><b>${esc(d.title || 'Judgment')}</b>${d.kcl ? ` <span class="pill" style="background:#14213d;color:#fff;padding:.1rem .5rem;border-radius:999px;font-size:.8em">${esc(d.kcl)}</span>` : ''}${d.treat || redTr ? ' <span style="color:#b00020;font-weight:700">● Marked</span>' : ''}<div class="mute">${esc(meta)}</div>${redTr}</div>${opt.onClose ? '<button class="btn sm ghost" id="jx">Close</button>' : ''}</div>
     <div class="jtabs">
-      <a class="btn sm" href="${base}/pdf">Download PDF</a>
+      <button class="btn sm" id="jpdf">Download PDF</button><button class="btn sm ghost" id="jprint">Print</button>
       <button class="btn sm" id="jaw" hidden>Marked Word</button><button class="btn sm" id="jap" hidden>Marked PDF</button>
       <button class="btn sm ghost" id="jb">Bookmark</button><button class="btn sm ghost" id="jc">Save to a case</button><button class="btn sm ghost" id="jcl">Save in client folder</button>
     </div>
@@ -121,6 +121,16 @@ async function judgmentPanel(host, folder, id, opt = {}) {
   paint(); setTool(null);
   if (opt.onClose) Q('#jx').onclick = opt.onClose;
   // download the marked copy, bookmark, save to a case / client folder
+  // print / download options: font size, line gap, headnote (owner 10.12.2026)
+  const popt = (print) => { let pv = {}; try { pv = JSON.parse(localStorage.getItem('vk_pdfopt') || '{}'); } catch (e) { pv = {}; }
+    ask(print ? 'Print judgment' : 'Download PDF', [
+      { name: 'size', label: 'Font size', type: 'select', value: String(pv.size || 11), options: [['10', '10 pt'], ['11', '11 pt'], ['12', '12 pt'], ['13', '13 pt'], ['14', '14 pt']] },
+      { name: 'lh', label: 'Line gap', type: 'select', value: String(pv.lh || '1.42'), options: [['1.15', 'Single'], ['1.42', 'Normal'], ['1.5', '1.5 lines'], ['2', 'Double']] },
+      { name: 'hn', label: 'Include headnote', type: 'checkbox', value: pv.hn !== false }], print ? 'Print' : 'Download', async (v) => {
+      try { localStorage.setItem('vk_pdfopt', JSON.stringify({ size: v.size, lh: v.lh, hn: !!v.hn })); } catch (e) { /* ignore */ }
+      const u = `${base}/pdf?size=${encodeURIComponent(v.size)}&lh=${encodeURIComponent(v.lh)}&hn=${v.hn ? 1 : 0}`;
+      if (print) window.open(u + '&print=1', '_blank'); else location.href = u; }); };
+  Q('#jpdf').onclick = () => popt(false); Q('#jprint').onclick = () => popt(true);
   const mk = (fm) => async () => { try { await jBlob(`${base}/annotated/${fm}`, { marks }, (d.title || 'Judgment').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + ' - marked.' + fm); } catch (e) { toast(e.message, true); } };
   Q('#jaw').onclick = mk('docx'); Q('#jap').onclick = mk('pdf');
   Q('#jb').onclick = async () => { try { await saveResearch({ title: d.title || 'Judgment', body: meta, kind: 'Judgment', ref: key }); } catch (e) { toast(e.message, true); } };
