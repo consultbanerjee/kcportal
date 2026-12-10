@@ -49,7 +49,7 @@ module.exports = (app) => {
   app.get('/api/research/caselaw/doc/:folder/:id', L.office, OFF, lim, async (req, res) => {
     if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
     try { const d = await getDoc(req.params.folder, req.params.id); if (!d) return res.status(404).json({ error: 'Not found.' });
-      try { const HN = require('../lib/headnote'); if (d.body && !HN.get(req.params.folder, req.params.id)) HN.make(T(req), d, req.params.folder, req.params.id, require('../lib/lawreport').parse(d).headnote).catch(() => {}); } catch (e) { /* the view never waits for the headnote */ }
+      try { const HN = require('../lib/headnote'); if (d.body && !HN.get(req.params.folder, req.params.id)) HN.make(T(req), d, req.params.folder, req.params.id, require('../lib/lawreport').parse(d).headnote, 15).catch(() => {}); } catch (e) { /* the view never waits for the headnote */ }
       res.json({ credit: CREDIT, doc: { ...d, body: String(d.body || '').slice(0, 300000), raw_html: undefined } }); } catch (e) { fail(res, e); }
   });
   const specOf = (d) => ({ firm: '', title: d.title || 'Judgment', subtitle: [d.court, d.citation, d.decision_date].filter(Boolean).join(' · '), sections: [
@@ -63,8 +63,8 @@ module.exports = (app) => {
       const name = String(d.title || 'judgment').replace(/[^\w .-]/g, '_').slice(0, 80) || 'judgment';
       if (fmt === 'pdf' && d.body) { // Vakpati Law Report layout with print options (owner 10.12.2026)
         const q = req.query || {}; const HN = require('../lib/headnote'); let notes = HN.get(folder, id);
-        if (!notes) notes = await Promise.race([HN.make(T(req), d, folder, id, require('../lib/lawreport').parse(d).headnote).catch(() => null), new Promise((r) => setTimeout(() => r(null), 120000))]);
-        const buf = await require('../lib/lawreport').build({ ...d, id }, { notes, size: +q.size || 12, lh: +q.lh || 1.42, headnote: q.hn !== '0', firm: (db.prepare("SELECT name FROM tenants WHERE id=? AND kind='firm'").get(T(req)) || {}).name || '' });
+        if (!notes) notes = await Promise.race([HN.make(T(req), d, folder, id, require('../lib/lawreport').parse(d).headnote, 20).catch(() => null), new Promise((r) => setTimeout(() => r(null), 120000))]);
+        const buf = await require('../lib/lawreport').build({ ...d, id }, { notes, pending: !notes, size: +q.size || 12, lh: +q.lh || 1.42, headnote: q.hn !== '0', firm: (db.prepare("SELECT name FROM tenants WHERE id=? AND kind='firm'").get(T(req)) || {}).name || '' });
         if (q.print === '1') { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}.pdf"`, 'Cache-Control': 'no-store' }); return res.end(buf); }
         return EX.send(res, buf, 'pdf', name); }
       if (fmt === 'pdf') {
