@@ -60,57 +60,74 @@ let transport = null; // tests replace this
 const setTransport = (fn) => { transport = fn; };
 const apiKey = (tid) => secret(tid, 'ai_key') || secret(0, 'platform_key') || process.env.ANTHROPIC_API_KEY || '';
 const model = (tid) => getS(tid, 'ai_model') || process.env.AI_MODEL || 'claude-sonnet-5-5';
-const configured = (tid) => !!transport || !!apiKey(tid);
+const configured = (tid) => !!transport || !!apiKey(tid) || ['gemini', 'openai', 'local'].some((p) => require('./aiproviders').ready(p));
 
-async function call(tid, feature, { system, messages, tools, tool_choice, max_tokens = 4000, model: useModel, timeoutMs = 170000, onText }) {
-  if (!allowed(tid)) throw Object.assign(new Error('AI (Claude) is switched off for this firm by the platform administrator.'), { status: 403 });
-  const body = { model: useModel || model(tid), max_tokens, system, messages };
-  if (tools) { body.tools = tools; if (tool_choice) body.tool_choice = tool_choice; }
-  let res;
-  if (transport) { res = await transport(body, { tid, feature }); if (onText) try { onText(textOf(res)); } catch (e) { /* ignore */ } }
-  else {
-    const key = apiKey(tid);
-    if (!key) throw Object.assign(new Error('The AI service is not active yet. Please contact the portal provider.'), { status: 503 });
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
-    let r;
-    try {
-      r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
-        method: 'POST', signal: ctl.signal,
-        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(onText ? { ...body, stream: true } : body),
-      });
-    } catch (e) { clearTimeout(timer); throw Object.assign(new Error('Could not reach the AI service. Please try again.'), { status: 502 }); }
-    if (onText && r.ok && r.body) {
-      // streamed answer: pass each piece of text on as it arrives, then return the same shape as a normal call
-      const out = { content: [{ type: 'text', text: '' }], usage: { input_tokens: 0, output_tokens: 0 }, stop_reason: null };
-      try {
-        const dec = new TextDecoder(); let buf = '';
-        for await (const chunk of r.body) {
-          buf += dec.decode(chunk, { stream: true }); let i;
-          while ((i = buf.indexOf('\n')) >= 0) {
-            const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-            if (!ln.startsWith('data:')) continue; let ev; try { ev = JSON.parse(ln.slice(5)); } catch (e) { continue; }
-            if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') { out.content[0].text += ev.delta.text; try { onText(ev.delta.text); } catch (e) { /* ignore */ } }
-            else if (ev.type === 'message_start' && ev.message && ev.message.usage) out.usage.input_tokens = ev.message.usage.input_tokens || 0;
-            else if (ev.type === 'message_delta') { if (ev.delta && ev.delta.stop_reason) out.stop_reason = ev.delta.stop_reason; if (ev.usage) out.usage.output_tokens = ev.usage.output_tokens || 0; }
-            else if (ev.type === 'error') throw Object.assign(new Error('The AI service could not complete this. Please try again.'), { status: 502 });
-          }
-        }
-      } catch (e) { clearTimeout(timer); throw e.status ? e : Object.assign(new Error('The AI answer was interrupted. Please try again.'), { status: 502 }); }
-      clearTimeout(timer);
-      try { db.prepare('INSERT INTO ai_usage(tenant_id,feature,in_tok,out_tok) VALUES (?,?,?,?)').run(tid, feature, out.usage.input_tokens, out.usage.output_tokens); } catch (e) {}
-      return out;
-    }
-    clearTimeout(timer);
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      console.error('AI error', r.status, j && j.error && j.error.message);
-      const msg = r.status === 401 ? 'The AI service is not available right now. Please contact the portal provider.' : r.status === 429 ? 'The AI service is busy or the usage limit is reached. Please try again shortly.' : 'The AI service could not complete this request.';
-      throw Object.assign(new Error(msg), { status: 502 });
-    }
-    res = j;
+const P = require('./aiproviders');
+// One AI job. The Super Admin's provider switch (aiproviders.js) decides which company's model answers; if it fails the next ready one is tried.
+async function call(tid, feature, opts) {
+  const { system, messages, tools, tool_choice, max_tokens = 4000, model: asked, timeoutMs = 170000, onText } = opts;
+  if (!allowed(tid)) throw Object.assign(new Error('AI is switched off for this firm by the platform administrator.'), { status: 403 });
+  const body = { system, messages, max_tokens }; if (tools) { body.tools = tools; if (tool_choice) body.tool_choice = tool_choice; }
+  if (transport) { // tests
+    const res = await transport({ ...body, model: asked || model(tid) }, { tid, feature }); if (onText) try { onText(textOf(res)); } catch (e) { /* ignore */ }
+    meter(tid, feature, 'anthropic', asked || model(tid), res.usage || {}); return res;
   }
-  try { db.prepare('INSERT INTO ai_usage(tenant_id,feature,in_tok,out_tok) VALUES (?,?,?,?)').run(tid, feature, (res.usage && res.usage.input_tokens) || 0, (res.usage && res.usage.output_tokens) || 0); } catch (e) {}
-  return res;
+  const rt = P.route(tid, feature);
+  if (!rt.chain.length) throw Object.assign(new Error(rt.tier === 'bulk' ? 'The local AI model is not reachable and paid fallback is off.' : 'The AI service is not active yet. Please contact the portal provider.'), { status: 503 });
+  let last = null;
+  for (const { p, size } of rt.chain) {
+    const m = p === 'anthropic' ? (asked || (size === 'fast' ? P.modelOf(p, 'fast') : getS(tid, 'ai_model') || P.modelOf(p, 'strong'))) : P.pickModel(p, size, asked);
+    try {
+      const res = p === 'anthropic' ? await callAnthropic({ ...body, model: m }, secret(tid, 'ai_key') || P.keyOf(p), { timeoutMs, onText })
+        : p === 'gemini' ? await P.callGemini(body, m, { timeoutMs, onText }) : await P.callOpenAICompat(p, body, m, { timeoutMs, onText });
+      meter(tid, feature, p, m, res.usage || {}); P.noteOk(p); if (last) console.warn('AI fallback used:', feature, '->', p); return res;
+    } catch (e) {
+      last = e; if (e.retry || e.status >= 500) P.noteFail(p); console.error('AI provider failed', p, feature, e.httpStatus || e.status, (e.detail && String(e.detail).slice(0, 200)) || e.message);
+      if (e.started) throw e; // part of the answer was already shown
+    }
+  }
+  throw Object.assign(new Error(last && last.status === 422 ? last.message : 'The AI service could not complete this request. Please try again shortly.'), { status: 502 });
+}
+function meter(tid, feature, provider, mdl, u) {
+  try { db.prepare('INSERT INTO ai_usage(tenant_id,feature,in_tok,out_tok,provider,model,cost_usd) VALUES (?,?,?,?,?,?,?)').run(tid, feature, u.input_tokens || 0, u.output_tokens || 0, provider, mdl || '', P.costUsd(provider, u)); }
+  catch (e) { try { db.prepare('INSERT INTO ai_usage(tenant_id,feature,in_tok,out_tok) VALUES (?,?,?,?)').run(tid, feature, u.input_tokens || 0, u.output_tokens || 0); } catch (e2) { /* ignore */ } }
+}
+async function callAnthropic(body, key, { timeoutMs, onText }) {
+  if (!key) throw Object.assign(new Error('No Anthropic key.'), { status: 503, retry: true });
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
+  let r;
+  try {
+    r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(onText ? { ...body, stream: true } : body),
+    });
+  } catch (e) { clearTimeout(timer); throw Object.assign(new Error('Could not reach the AI service. Please try again.'), { status: 502, retry: true }); }
+  if (onText && r.ok && r.body) {
+    const out = { content: [{ type: 'text', text: '' }], usage: { input_tokens: 0, output_tokens: 0 }, stop_reason: null }; let started = false;
+    try {
+      const dec = new TextDecoder(); let buf = '';
+      for await (const chunk of r.body) {
+        buf += dec.decode(chunk, { stream: true }); let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!ln.startsWith('data:')) continue; let ev; try { ev = JSON.parse(ln.slice(5)); } catch (e) { continue; }
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') { started = true; out.content[0].text += ev.delta.text; try { onText(ev.delta.text); } catch (e) { /* ignore */ } }
+          else if (ev.type === 'message_start' && ev.message && ev.message.usage) out.usage.input_tokens = ev.message.usage.input_tokens || 0;
+          else if (ev.type === 'message_delta') { if (ev.delta && ev.delta.stop_reason) out.stop_reason = ev.delta.stop_reason; if (ev.usage) out.usage.output_tokens = ev.usage.output_tokens || 0; }
+          else if (ev.type === 'error') throw Object.assign(new Error('The AI service could not complete this. Please try again.'), { status: 502, retry: !started, started });
+        }
+      }
+    } catch (e) { clearTimeout(timer); throw e.status ? e : Object.assign(new Error('The AI answer was interrupted. Please try again.'), { status: 502, retry: !started, started }); }
+    clearTimeout(timer);
+    return out;
+  }
+  clearTimeout(timer);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const st = r.status; const msg = st === 401 ? 'The AI service is not available right now. Please contact the portal provider.' : st === 429 ? 'The AI service is busy or the usage limit is reached. Please try again shortly.' : 'The AI service could not complete this request.';
+    throw Object.assign(new Error(msg), { status: 502, retry: st === 401 || st === 403 || st === 429 || st === 529 || st >= 500, httpStatus: st, detail: j && j.error && j.error.message });
+  }
+  return j;
 }
 const textOf = (res) => (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
 
@@ -120,4 +137,6 @@ function firmInfo(tid) {
   return { name: t.name || 'the firm', phone: s.phone || '', email: s.email || '', address: s.address || '', website: s.website || '', signatory: [s.signatory_name, s.signatory_title].filter(Boolean).join(', ') };
 }
 
-module.exports = { allowed, svc, svcFirm, svcMaster, setSvcFirm, setSvcMaster, firstFirm, getS, setS, on, enc, dec, secret, setSecret, setTransport, call, textOf, configured, apiKey, model, firmInfo };
+module.exports = { P, allowed, svc, svcFirm, svcMaster, setSvcFirm, setSvcMaster, firstFirm, getS, setS, on, enc, dec, secret, setSecret, setTransport, call, textOf, configured, apiKey, model, firmInfo };
+
+P.init(Object.assign({ db: () => db }, module.exports));

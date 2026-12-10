@@ -287,6 +287,10 @@ CREATE INDEX IF NOT EXISTS idx_exp_client ON expenses(tenant_id, client_id);
 const hasCol = (t, c) => db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
 if (!hasCol('ai_drafts', 'client_id')) db.exec('ALTER TABLE ai_drafts ADD COLUMN client_id INTEGER');
 if (!hasCol('appointments', 'pay_claim')) db.exec('ALTER TABLE appointments ADD COLUMN pay_claim TEXT');
+// AI provider switch (10.12.2026): which company's model answered, and its estimated cost
+if (!hasCol('ai_usage', 'provider')) db.exec("ALTER TABLE ai_usage ADD COLUMN provider TEXT DEFAULT 'anthropic'");
+if (!hasCol('ai_usage', 'model')) db.exec('ALTER TABLE ai_usage ADD COLUMN model TEXT');
+if (!hasCol('ai_usage', 'cost_usd')) db.exec('ALTER TABLE ai_usage ADD COLUMN cost_usd REAL');
 for (const [c, d] of [['party_kind', 'TEXT'], ['party_id', 'INTEGER'], ['party_name', 'TEXT'], ['head', 'TEXT'], ['remark', 'TEXT'], ['import_id', 'INTEGER'], ['source', 'TEXT'], ['conf', 'REAL'], ['by_ai', 'INTEGER DEFAULT 0']]) if (!hasCol('bank_txns', c)) db.exec(`ALTER TABLE bank_txns ADD COLUMN ${c} ${d}`);
 for (const [c, d] of [['bank_txn_id', 'INTEGER'], ['bank_created', 'INTEGER DEFAULT 0']]) if (!hasCol('payee_payments', c)) db.exec(`ALTER TABLE payee_payments ADD COLUMN ${c} ${d}`);
 if (!hasCol('clients', 'no_reminders')) db.exec('ALTER TABLE clients ADD COLUMN no_reminders INTEGER NOT NULL DEFAULT 0');

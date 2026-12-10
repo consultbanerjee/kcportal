@@ -4,3 +4,5 @@
 
 ## 09-12-2026 health-chat: lib.js ip()
 Shared helper L.ip(req) now returns req.ip (Express trust proxy = 1, i.e. the address Caddy saw) instead of the first value of the client-sent X-Forwarded-For header. Affects audit-log addresses and every per-address limit. No API change.
+
+- 10-Dec-2026 (health-chat) AI PROVIDER SWITCH - touches the shared AI core (aicore.js) used by every AI feature. All AI jobs now go through aiproviders.js: Super Admin chooses the paid provider (Claude / Gemini / ChatGPT) for final answers and drafts, a fallback order, and the local Mac mini model for bulk background jobs; per-job routing table; per-call provider/model/cost in ai_usage (3 added columns). Existing callers unchanged (same Anthropic-shaped request and answer). Test: test/aiprovider.test.js (21 checks). Open: owner to decide on a Fable review.
