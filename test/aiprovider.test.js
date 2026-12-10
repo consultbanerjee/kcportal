@@ -26,9 +26,9 @@ srv.listen(0, async () => {
   let r = await AI.call(tid, 'drafting', msg); ok(AI.textOf(r) === 'from claude', 'anthropic default');
   // 2. switch to Gemini
   AI.setS(0, 'ai_prov_final', 'gemini'); r = await AI.call(tid, 'research', msg); ok(AI.textOf(r) === 'from gemini', 'gemini final');
-  ok(seen[seen.length - 1].url.includes('gemini-2.5-pro'), 'gemini strong model'); ok(seen[seen.length - 1].h['x-goog-api-key'] === 'k-gem', 'gemini key header');
+  ok(seen[seen.length - 1].url.includes('gemini-4-argon'), 'gemini strong model'); ok(seen[seen.length - 1].h['x-goog-api-key'] === 'k-gem', 'gemini key header');
   // 3. fast tier on gemini uses flash, even when the caller asked for a Claude haiku model
-  r = await AI.call(tid, 'legalai_query', { ...msg, model: 'claude-haiku-5-5' }); ok(seen[seen.length - 1].url.includes('gemini-2.5-flash'), 'fast model mapping');
+  r = await AI.call(tid, 'legalai_query', { ...msg, model: 'claude-haiku-5-5' }); ok(seen[seen.length - 1].url.includes('gemini-3.8-flash'), 'fast model mapping');
   // 4. ChatGPT with tool use and tool_result round trip
   AI.setS(0, 'ai_prov_final', 'openai');
   r = await AI.call(tid, 'chat', { ...msg, tools: [{ name: 'lookup', description: 'd', input_schema: { type: 'object', properties: { n: { type: 'number' } } } }], tool_choice: { type: 'tool', name: 'lookup' } });
