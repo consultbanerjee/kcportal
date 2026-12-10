@@ -20,6 +20,7 @@ const FEATURES = [
   ['legalai', 'Vakpati legal AI answers', 'final'], ['chat', 'Client and website chat', 'final'], ['email', 'E-mail reply drafts', 'final'],
   ['legalai_query', 'Search-query helper', 'fast'], ['bank_pdf', 'Bank statement reading', 'bulk'], ['bank_sort', 'Bank entry sorting', 'bulk'],
   ['reader', 'Judgment reading (headnotes, tags) - background', 'bulk'], ['screen', 'Judgment screening - background', 'bulk'],
+  ['headnote', 'Judgment headnotes and details for the Law Report (Claude first)', 'final'],
 ];
 const TIERS = ['final', 'fast', 'bulk'];
 
@@ -55,6 +56,7 @@ function route(tid, feature) {
   const tier = tierOf(feature); let paid = [finalProvider(), ...order().filter((p) => p !== finalProvider())].filter(ready);
   if (autoOn()) { const good = paid.filter((p) => !down(p) && !overBudget(p)); paid = good.length ? [...good, ...paid.filter((p) => !good.includes(p) && !overBudget(p))] : paid; }
   if (tier === 'bulk') { const local = ready('local') && !(autoOn() && down('local')) ? ['local'] : []; return { tier, chain: (g('ai_bulk_paid_fallback', '1') === '1' ? [...local, ...paid] : local).map((p) => ({ p, size: p === 'local' ? 'strong' : 'fast' })) }; }
+  if (feature === 'headnote' && paid.includes('anthropic')) paid = ['anthropic', ...paid.filter((p) => p !== 'anthropic')]; // owner 11.12.2026: Claude writes headnotes
   return { tier, chain: paid.map((p) => ({ p, size: tier === 'fast' ? 'fast' : 'strong' })) };
 }
 function rates(p) { const d = { anthropic: [3, 15], gemini: [1.25, 10], openai: [1.25, 10], local: [0, 0] }[p]; return { rin: parseFloat(g(`ai_rate_in_${p}`, '')) || (p === 'anthropic' ? parseFloat(g('sa_rate_in', '')) || d[0] : d[0]), rout: parseFloat(g(`ai_rate_out_${p}`, '')) || (p === 'anthropic' ? parseFloat(g('sa_rate_out', '')) || d[1] : d[1]) }; }
