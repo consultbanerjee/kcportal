@@ -124,7 +124,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
   // print / download options: font size, line gap, headnote (owner 10.12.2026)
   const popt = (print) => { let pv = {}; try { pv = JSON.parse(localStorage.getItem('vk_pdfopt') || '{}'); } catch (e) { pv = {}; }
     ask(print ? 'Print judgment' : 'Download PDF', [
-      { name: 'size', label: 'Font size', type: 'select', value: String(pv.size || 11), options: [['10', '10 pt'], ['11', '11 pt'], ['12', '12 pt'], ['13', '13 pt'], ['14', '14 pt']] },
+      { name: 'size', label: 'Font size', type: 'select', value: String(pv.size || 12), options: [['10', '10 pt'], ['11', '11 pt'], ['12', '12 pt'], ['13', '13 pt'], ['14', '14 pt']] },
       { name: 'lh', label: 'Line gap', type: 'select', value: String(pv.lh || '1.42'), options: [['1.15', 'Single'], ['1.42', 'Normal'], ['1.5', '1.5 lines'], ['2', 'Double']] },
       { name: 'hn', label: 'Include headnote', type: 'checkbox', value: pv.hn !== false }], print ? 'Print' : 'Download', async (v) => {
       try { localStorage.setItem('vk_pdfopt', JSON.stringify({ size: v.size, lh: v.lh, hn: !!v.hn })); } catch (e) { /* ignore */ }
