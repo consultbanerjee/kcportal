@@ -125,7 +125,7 @@ function saAiCard(A) {
       <div class="tw"><table><tr><th>Provider</th><th>On</th><th>Status</th><th>Key</th><th>Strong model</th><th>Fast model</th><th>US$ per million in / out</th><th>Monthly budget US$</th><th>This month</th><th></th></tr>
       ${A.providers.map((p) => `<tr data-p="${p.id}"><td>${esc(p.label)}</td><td><input type="checkbox" name="on_${p.id}" ${p.enabled ? 'checked' : ''}></td><td>${stx(p)}</td>
         <td><input name="key_${p.id}" type="text" autocomplete="off" data-lpignore="true" style="-webkit-text-security:disc;width:9em" placeholder="${p.key_set ? 'saved - leave empty' : p.id === 'local' ? 'token (optional)' : 'paste key'}"></td>
-        <td><input name="strong_${p.id}" value="${esc(p.strong)}" placeholder="${esc(p.strong_default)}" style="width:9em"></td><td><input name="fast_${p.id}" value="${esc(p.fast)}" placeholder="${esc(p.fast_default)}" style="width:9em"></td>
+        <td>${saModelSel('strong_' + p.id, p.strong || p.strong_default)}</td><td>${saModelSel('fast_' + p.id, p.fast || p.fast_default)}</td>
         <td><input name="rin_${p.id}" type="number" step="0.01" value="${p.rates.rin}" style="width:4.5em"> / <input name="rout_${p.id}" type="number" step="0.01" value="${p.rates.rout}" style="width:4.5em"></td>
         <td><input name="bud_${p.id}" type="number" step="1" value="${lv(p.id).budget || ''}" placeholder="no limit" style="width:5em"></td><td class="mute">${use(p)}</td><td><button type="button" class="btn sm" data-test="${p.id}">Test</button></td></tr>`).join('')}</table></div>
       <div class="grid2"><div><label>Local model address on the Mac mini (https://…, OpenAI-compatible, e.g. Ollama behind a tunnel)</label><input name="local_url" value="${esc(A.local_url)}" placeholder="https://ai.vakpatilabs.com"></div>
@@ -135,8 +135,27 @@ function saAiCard(A) {
       <p class="mute">Drafting and research quality drops on the small local model, so keep final drafting on a strong paid model. Type __clear__ in a key box to remove a saved key.</p>
       <button class="btn">Save AI provider</button></form></div>`;
 }
+// built-in choices shown before the key's own list arrives (or when no key is saved yet)
+const SA_KNOWN = { anthropic: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'], gemini: ['gemini-pro-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest'], openai: ['gpt-5', 'gpt-5-mini'], local: ['qwen2.5:14b', 'qwen2.5:7b', 'llama3.1:8b'] };
+const saModelSel = (name, cur) => { const p = name.replace(/^(strong|fast)_/, ''); const names = [...new Set([cur].concat(SA_KNOWN[p] || []))].filter(Boolean);
+  return `<select name="${name}" data-msel style="width:11em">${names.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__other__">Other (type a name)…</option></select>`; };
+// fill each provider's model drop-downs with the models its key can use (kept: the saved choice)
+async function saFillModels(f, p) {
+  let r; try { r = await GET('/api/platform/ai/models?provider=' + p); } catch (e) { return; }
+  const list = r.models || [];
+  ['strong_', 'fast_'].forEach((k) => { const s = f.elements[k + p]; if (!s) return; const cur = s.value;
+    const names = [...new Set([cur].concat(list.length ? list : (SA_KNOWN[p] || [])))].filter((x) => x && x !== '__other__');
+    s.innerHTML = names.map((n) => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}${n === cur && list.length && !list.includes(n) ? ' (not available to this key)' : ''}</option>`).join('') + '<option value="__other__">Other (type a name)…</option>'; });
+  if (r.error && !list.length) { const row = f.querySelector(`tr[data-p="${p}"] td:nth-child(3)`); if (row) row.title = r.error; }
+}
 function saAiWire(A) {
   const f = $('#aif'); if (!f) return;
+  f.querySelectorAll('[data-msel]').forEach((s) => { s.dataset.prev = s.value; s.onchange = () => {
+    if (s.value !== '__other__') { s.dataset.prev = s.value; return; }
+    const n = (prompt('Model name exactly as the provider writes it:') || '').trim();
+    if (!n) { s.value = s.dataset.prev; return; }
+    const o = document.createElement('option'); o.value = n; o.textContent = n; s.insertBefore(o, s.lastElementChild); s.value = n; s.dataset.prev = n; }; });
+  A.providers.filter((p) => p.ready || p.key_set || (p.id === 'local' && A.local_url)).forEach((p) => saFillModels(f, p.id));
   f.querySelectorAll('[data-test]').forEach((b) => { b.onclick = async () => { b.disabled = true; b.textContent = '…';
     try { const r = await POST('/api/platform/ai/test', { provider: b.dataset.test }); toast(r.ok ? `${b.dataset.test}: working (${r.model}, ${r.ms} ms)` : `${b.dataset.test}: ${r.error}`, !r.ok); } catch (ex) { toast(ex.message, true); }
     b.disabled = false; b.textContent = 'Test'; }; });
