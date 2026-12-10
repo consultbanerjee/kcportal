@@ -191,7 +191,7 @@ function allNavItems() {
   if (mod('accounts') && ['admin', 'advocate', 'staff', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
-  if (r !== 'telecaller' && r !== 'accounts') n.push(['#/books', 'Books']);
+  if (r !== 'telecaller' && r !== 'accounts') n.push(['#/books', 'Books'], ['#/acts', 'Central Acts']);
   if (mod('repository')) REPO_CATS.forEach(([sl, nm]) => n.push(['#/repository/' + sl, nm, 'Repository']));
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
@@ -211,7 +211,7 @@ const SECTIONS = [
   ['shulk', 'Payments', 'शुल्क', []],
   ['lekha', 'Accounts', 'लेखा', ['#/accounts']],
   ['kosh', 'Documents', 'कोश', ['#/files']],
-  ['vidhi', 'Acts and Books', 'विधि', ['#/books', '#/statutes']],
+  ['vidhi', 'Acts and Books', 'विधि', ['#/books', '#/acts', '#/statutes']],
   ['anuvad', 'Translation', 'अनुवाद', []],
   ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents']],
   ['samadhan', 'Grievance', 'समाधान', ['#/messages', '#/tickets']],
