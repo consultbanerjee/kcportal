@@ -59,7 +59,10 @@ module.exports = (app) => {
     try {
       const d = await getDoc(folder, id); if (!d) return res.status(404).json({ error: 'Not found.' });
       const name = String(d.title || 'judgment').replace(/[^\w .-]/g, '_').slice(0, 80) || 'judgment';
-      if (fmt === 'pdf' && d.body) return EX.send(res, await require('../lib/lawreport').build({ ...d, id }), 'pdf', name); // Vakpati Law Report layout (owner 10.12.2026)
+      if (fmt === 'pdf' && d.body) { // Vakpati Law Report layout with print options (owner 10.12.2026)
+        const q = req.query || {}; const buf = await require('../lib/lawreport').build({ ...d, id }, { size: +q.size || 11, lh: +q.lh || 1.42, headnote: q.hn !== '0' });
+        if (q.print === '1') { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name}.pdf"`, 'Cache-Control': 'no-store' }); return res.end(buf); }
+        return EX.send(res, buf, 'pdf', name); }
       if (fmt === 'pdf') {
         const r = await SC.pdf(folder, id);
         if (r && r.ok) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.subarray(0, 4).toString() === '%PDF') return EX.send(res, buf, 'pdf', name); }
