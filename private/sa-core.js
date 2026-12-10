@@ -84,8 +84,8 @@ async function saBilling(head) {
 }
 
 async function saSettings(head) {
-  const O = await GET('/api/platform/overview');
-  view(`${head}<div class="card"><h2>Claude (AI)</h2>
+  const O = await GET('/api/platform/overview'); const A = await GET('/api/platform/ai').catch(() => null);
+  view(`${head}${A ? saAiCard(A) : ''}<div class="card"><h2>Claude (AI)</h2>
     <p class="mute">Claude stays connected through your own Anthropic account, so a firm needs no AI account of its own. Key: ${O.key_set ? 'saved in the portal' : O.key_env ? 'set on the server' : '<b>not set</b>'}.</p>
     <form id="sf" class="grid2">
       <label class="chk"><input type="checkbox" name="claude_all" ${O.claude_all ? 'checked' : ''}> Claude allowed on the whole platform (master switch)</label>
@@ -99,6 +99,7 @@ async function saSettings(head) {
       <div><label>Product name shown to firms (optional)</label><input name="product" value="${esc(O.product)}"></div>
       <p class="mute">The price boxes are placeholders. Set them from Anthropic's current price list for the model you use; the meter then shows a close estimate of what each firm costs you.</p>
       <button class="btn">Save</button></form></div>`);
+  if (A) saAiWire(A);
   $('#sf').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target.elements;
     try { await PUT('/api/platform/settings', { ecourts_all: f.ecourts_all.checked, ecourts_key: f.ecourts_key.value.trim(), claude_all: f.claude_all.checked, auto_bill: f.auto_bill.checked, platform_key: f.platform_key.value.trim(), rate_in: f.rate_in.value, rate_out: f.rate_out.value, usd_inr: f.usd_inr.value, product: f.product.value }); toast('Saved'); go(); }
@@ -106,6 +107,47 @@ async function saSettings(head) {
   };
 }
 
+
+/* ===== AI provider switch: which company's model does which job ===== */
+function saAiCard(A) {
+  const paid = A.providers.filter((p) => p.paid), loc = A.providers.find((p) => p.id === 'local');
+  const st = (p) => p.ready ? '<span style="color:#1a7f37">ready</span>' : p.enabled ? '<span style="color:#b42318">no key</span>' : '<span class="mute">off</span>';
+  const use = (p) => p.usage ? `${p.usage.calls} calls, US$ ${(+p.usage.usd).toFixed(2)}` : '—';
+  const lv = (id) => (A.live || []).find((x) => x.id === id) || {};
+  const st0 = st; const stx = (p) => lv(p.id).down_until ? '<span style="color:#b54708">set aside till ' + esc(new Date(lv(p.id).down_until).toLocaleTimeString()) + '</span>' : lv(p.id).over_budget ? '<span style="color:#b54708">budget used up</span>' : st0(p);
+  return `<div class="card"><h2>AI provider</h2>
+    <p class="mute">One switch for every Vakpati feature. Search and templates use no AI. Background bulk work goes to the local model on the Mac mini. Final research answers and drafts go to the paid model chosen here; if it fails, the next ready one in the order takes over.</p>
+    <form id="aif">
+      <div class="grid2"><label class="chk"><input type="checkbox" name="auto" ${A.auto ? 'checked' : ''}> Automatic change-over (when I am not available): a provider that fails ${'<input name="auto_fails" type="number" min="1" max="20" style="width:3.5em" value="' + esc(A.auto_fails) + '">'} times in 10 minutes, or uses up its monthly budget, is set aside and the next one takes over; it is tried again after ${'<input name="auto_rest" type="number" min="5" max="1440" style="width:4.5em" value="' + esc(A.auto_rest) + '">'} minutes and comes back by itself.</label>
+      <div class="mute">${(A.switches || []).length ? 'Recent change-overs: ' + A.switches.map((x) => esc(x.provider + ' - ' + x.why + ' (' + new Date(x.at).toLocaleString() + ')')).join('; ') : 'No change-over so far.'}</div></div>
+      <div class="grid2"><div><label>Paid model for final answers and drafts</label><select name="final">${paid.map((p) => `<option value="${p.id}" ${A.final === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
+      <div><label>Fallback order (first to last)</label><input name="order" value="${esc(A.order.join(', '))}" placeholder="anthropic, gemini, openai"></div></div>
+      <div class="tw"><table><tr><th>Provider</th><th>On</th><th>Status</th><th>Key</th><th>Strong model</th><th>Fast model</th><th>US$ per million in / out</th><th>Monthly budget US$</th><th>This month</th><th></th></tr>
+      ${A.providers.map((p) => `<tr data-p="${p.id}"><td>${esc(p.label)}</td><td><input type="checkbox" name="on_${p.id}" ${p.enabled ? 'checked' : ''}></td><td>${stx(p)}</td>
+        <td><input name="key_${p.id}" type="text" autocomplete="off" data-lpignore="true" style="-webkit-text-security:disc;width:9em" placeholder="${p.key_set ? 'saved - leave empty' : p.id === 'local' ? 'token (optional)' : 'paste key'}"></td>
+        <td><input name="strong_${p.id}" value="${esc(p.strong)}" placeholder="${esc(p.strong_default)}" style="width:9em"></td><td><input name="fast_${p.id}" value="${esc(p.fast)}" placeholder="${esc(p.fast_default)}" style="width:9em"></td>
+        <td><input name="rin_${p.id}" type="number" step="0.01" value="${p.rates.rin}" style="width:4.5em"> / <input name="rout_${p.id}" type="number" step="0.01" value="${p.rates.rout}" style="width:4.5em"></td>
+        <td><input name="bud_${p.id}" type="number" step="1" value="${lv(p.id).budget || ''}" placeholder="no limit" style="width:5em"></td><td class="mute">${use(p)}</td><td><button type="button" class="btn sm" data-test="${p.id}">Test</button></td></tr>`).join('')}</table></div>
+      <div class="grid2"><div><label>Local model address on the Mac mini (https://…, OpenAI-compatible, e.g. Ollama behind a tunnel)</label><input name="local_url" value="${esc(A.local_url)}" placeholder="https://ai.vakpatilabs.com"></div>
+      <label class="chk"><input type="checkbox" name="bulk_fb" ${A.bulk_paid_fallback ? 'checked' : ''}> If the Mac mini is off, send bulk work to the paid model's fast (cheap) model</label></div>
+      <h3>Which job goes where</h3><div class="tw"><table><tr><th>Job</th><th>Goes to</th></tr>
+      ${A.features.map((f) => `<tr><td>${esc(f.label)}</td><td><select name="tier_${f.id}">${[['final', 'Paid model (strong)'], ['fast', 'Paid model (fast, cheap)'], ['bulk', 'Local model (Mac mini)']].map(([v, l]) => `<option value="${v}" ${f.tier === v ? 'selected' : ''}>${l}${v === f.def ? ' - default' : ''}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+      <p class="mute">Drafting and research quality drops on the small local model, so keep final drafting on a strong paid model. Type __clear__ in a key box to remove a saved key.</p>
+      <button class="btn">Save AI provider</button></form></div>`;
+}
+function saAiWire(A) {
+  const f = $('#aif'); if (!f) return;
+  f.querySelectorAll('[data-test]').forEach((b) => { b.onclick = async () => { b.disabled = true; b.textContent = '…';
+    try { const r = await POST('/api/platform/ai/test', { provider: b.dataset.test }); toast(r.ok ? `${b.dataset.test}: working (${r.model}, ${r.ms} ms)` : `${b.dataset.test}: ${r.error}`, !r.ok); } catch (ex) { toast(ex.message, true); }
+    b.disabled = false; b.textContent = 'Test'; }; });
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const v = (n) => (f.elements[n] ? f.elements[n].value : undefined);
+    const body = { auto: f.elements.auto.checked, auto_fails: v('auto_fails'), auto_rest: v('auto_rest'), final: v('final'), order: v('order').split(/[\s,]+/).filter(Boolean), local_url: v('local_url'), bulk_paid_fallback: f.elements.bulk_fb.checked,
+      providers: A.providers.map((p) => ({ id: p.id, enabled: f.elements['on_' + p.id].checked, key: v('key_' + p.id).trim(), strong: v('strong_' + p.id), fast: v('fast_' + p.id), rate_in: v('rin_' + p.id), rate_out: v('rout_' + p.id), budget: v('bud_' + p.id) })),
+      features: A.features.map((x) => ({ id: x.id, tier: v('tier_' + x.id) === x.def ? '' : v('tier_' + x.id) })) };
+    try { const r = await PUT('/api/platform/ai', body); toast(r.warning || 'Saved', !!r.warning); go(); } catch (ex) { toast(ex.message, true); }
+  };
+}
 
 /* ===== services matrix: platform master switch and one switch per firm for every running-cost service ===== */
 async function saServices(head) {
