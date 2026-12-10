@@ -35,9 +35,9 @@ const RATE = () => ({
 });
 // usage cost in paise for one firm and one month (YYYY-MM); markup is the firm's own percentage
 function usageOf(tid, month) {
-  const r = db.prepare("SELECT COUNT(*) calls, COALESCE(SUM(in_tok),0) i, COALESCE(SUM(out_tok),0) o FROM ai_usage WHERE tenant_id=? AND substr(created_at,1,7)=?").get(tid, month);
   const R = RATE(), mk = parseFloat(AI.getS(tid, 'sa_markup', '0')) || 0;
-  const usd = (r.i / 1e6) * R.rin + (r.o / 1e6) * R.rout;
+  const r = db.prepare("SELECT COUNT(*) calls, COALESCE(SUM(in_tok),0) i, COALESCE(SUM(out_tok),0) o, COALESCE(SUM(COALESCE(cost_usd, in_tok/1e6*?+out_tok/1e6*?)),0) usd FROM ai_usage WHERE tenant_id=? AND substr(created_at,1,7)=?").get(R.rin, R.rout, tid, month);
+  const usd = r.usd;
   const raw = Math.round(usd * R.fx * 100);
   return { calls: r.calls, in_tok: r.i, out_tok: r.o, usd: +usd.toFixed(4), cost_paise: raw, bill_paise: Math.round(raw * (1 + mk / 100)), markup: mk };
 }
@@ -136,6 +136,45 @@ module.exports = (app) => {
     if (b.auto_bill !== undefined) AI.setS(0, 'sa_auto', b.auto_bill ? '1' : '0');
     audit(null, req.user.id, 'platform_settings', 'platform', 0, Object.keys(b).join(','), L.ip(req));
     res.json({ ok: true });
+  });
+
+  // ---- AI provider switch: which company's model does which job (10.12.2026) ----
+  app.get('/api/platform/ai', SA, (req, res) => {
+    const P = AI.P; const month = monthOf(todayStr());
+    const used = db.prepare("SELECT COALESCE(provider,'anthropic') provider, COUNT(*) calls, COALESCE(SUM(in_tok),0) in_tok, COALESCE(SUM(out_tok),0) out_tok, COALESCE(SUM(cost_usd),0) usd FROM ai_usage WHERE substr(created_at,1,7)=? GROUP BY 1").all(month);
+    res.json({ auto: P.autoOn(), auto_fails: AI.getS(0, 'ai_auto_fails', '3'), auto_rest: AI.getS(0, 'ai_auto_rest_min', '30'), live: P.status(), switches: P.switches.slice(0, 10), final: P.finalProvider(), order: P.order(), bulk_paid_fallback: AI.getS(0, 'ai_bulk_paid_fallback', '1') === '1', local_url: P.localUrl(), month,
+      providers: Object.entries(P.PROVIDERS).map(([id, d]) => ({ id, label: d.label, paid: d.paid, enabled: P.enabled(id), ready: P.ready(id), key_set: id === 'local' ? !!AI.secret(0, d.key) : !!P.keyOf(id), strong: P.modelOf(id, 'strong'), fast: P.modelOf(id, 'fast'), strong_default: d.strong, fast_default: d.fast, rates: P.rates(id), usage: used.find((u) => u.provider === id) || null })),
+      features: P.FEATURES.map(([id, label, def]) => ({ id, label, def, tier: P.tierOf(id) })) });
+  });
+  app.put('/api/platform/ai', SA, (req, res) => {
+    const P = AI.P; const b = req.body || {};
+    if (b.final !== undefined) { if (!P.PROVIDERS[b.final] || !P.PROVIDERS[b.final].paid) return res.status(400).json({ error: 'Choose Claude, Gemini or ChatGPT.' }); AI.setS(0, 'ai_prov_final', b.final); }
+    if (Array.isArray(b.order)) AI.setS(0, 'ai_prov_order', b.order.filter((x) => P.PROVIDERS[x] && P.PROVIDERS[x].paid).join(','));
+    if (b.bulk_paid_fallback !== undefined) AI.setS(0, 'ai_bulk_paid_fallback', b.bulk_paid_fallback ? '1' : '0');
+    if (b.auto !== undefined) AI.setS(0, 'ai_auto', b.auto ? '1' : '0');
+    for (const [k, key, lo, hi] of [['auto_fails', 'ai_auto_fails', 1, 20], ['auto_rest', 'ai_auto_rest_min', 5, 1440]]) if (b[k] !== undefined && b[k] !== '') { const n = parseInt(b[k], 10); if (!(n >= lo && n <= hi)) return res.status(400).json({ error: 'Enter valid change-over values.' }); AI.setS(0, key, String(n)); }
+    if (typeof b.local_url === 'string') { const u = b.local_url.trim(); if (u && !/^https:\/\/[^\s]+$/.test(u)) return res.status(400).json({ error: 'The local model address must start with https://' }); AI.setS(0, 'ai_local_url', u); }
+    for (const pr of b.providers || []) {
+      const d = P.PROVIDERS[pr.id]; if (!d) continue;
+      if (pr.enabled !== undefined) AI.setS(0, 'ai_on_' + pr.id, pr.enabled ? '1' : '0');
+      if (typeof pr.key === 'string' && pr.key !== '') AI.setSecret(0, d.key, pr.key === '__clear__' ? '' : L.str(pr.key, 400));
+      for (const size of ['strong', 'fast']) if (typeof pr[size] === 'string') AI.setS(0, `ai_m_${pr.id}_${size}`, L.str(pr[size].trim(), 80));
+      if (pr.budget !== undefined && pr.budget !== '') { const n = Number(pr.budget); if (!(n >= 0 && n < 1e6)) return res.status(400).json({ error: 'Enter a valid budget.' }); AI.setS(0, 'ai_budget_' + pr.id, String(n)); }
+      for (const k of ['rate_in', 'rate_out']) if (pr[k] !== undefined && pr[k] !== '') { const n = Number(pr[k]); if (!(n >= 0 && n < 1000)) return res.status(400).json({ error: 'Enter valid prices.' }); AI.setS(0, `ai_${k}_${pr.id}`, String(n)); }
+    }
+    for (const f of b.features || []) if (P.FEATURES.some((x) => x[0] === f.id) && (P.TIERS.includes(f.tier) || f.tier === '')) AI.setS(0, 'ai_tier_' + f.id, f.tier);
+    if (b.final !== undefined && !P.ready(P.finalProvider())) { audit(null, req.user.id, 'ai_provider', 'platform', 0, JSON.stringify({ final: b.final }), L.ip(req)); return res.json({ ok: true, warning: 'Saved, but ' + P.PROVIDERS[P.finalProvider()].label + ' is not ready (switched off or no key). Jobs will go to the next ready provider.' }); }
+    audit(null, req.user.id, 'ai_provider', 'platform', 0, Object.keys(b).join(','), L.ip(req));
+    res.json({ ok: true });
+  });
+  // one tiny request to a provider, so the Super Admin can see the key and address work
+  app.post('/api/platform/ai/test', SA, async (req, res) => {
+    const P = AI.P; const id = (req.body || {}).provider; if (!P.PROVIDERS[id]) return res.status(400).json({ error: 'Unknown provider.' });
+    const body = { system: 'Reply with the single word OK.', messages: [{ role: 'user', content: 'Test' }], max_tokens: 20 }; const m = P.modelOf(id, 'fast'); const t0 = Date.now();
+    try {
+      const r = id === 'gemini' ? await P.callGemini(body, m, { timeoutMs: 30000 }) : id === 'anthropic' ? await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', { method: 'POST', headers: { 'x-api-key': P.keyOf('anthropic'), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ ...body, model: m }) }).then(async (x) => { const j = await x.json().catch(() => ({})); if (!x.ok) throw Object.assign(new Error('HTTP ' + x.status), { detail: j.error && j.error.message }); return j; }) : await P.callOpenAICompat(id, body, m, { timeoutMs: 60000 });
+      res.json({ ok: true, model: m, ms: Date.now() - t0, reply: AI.textOf(r).slice(0, 40) });
+    } catch (e) { res.json({ ok: false, model: m, ms: Date.now() - t0, error: String(e.detail || e.httpStatus || e.message).slice(0, 200) }); }
   });
 
   // ---- token and cost meter ----

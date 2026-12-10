@@ -236,7 +236,7 @@ module.exports = (app) => {
       else if (M.ai && M.research && (q || caseA)) {
         // short question, no papers: a small fast model only suggests search words (a second or two) instead of a full reading step
         const prevQ = prev.length ? String(prev[0].q || '') : '';
-        const rq = await AI.call(t, 'legalai', { model: process.env.AI_FAST_MODEL || 'claude-haiku-5-5', max_tokens: 400, timeoutMs: 20000, system: 'You help an Indian advocate search a judgment database. Return JSON only.',
+        const rq = await AI.call(t, 'legalai_query', { model: process.env.AI_FAST_MODEL || 'claude-haiku-5-5', max_tokens: 400, timeoutMs: 20000, system: 'You help an Indian advocate search a judgment database. Return JSON only.',
           messages: [{ role: 'user', content: `${prevQ ? 'Earlier question in this conversation: ' + prevQ.slice(0, 800) + '\n' : ''}${forumTxt ? 'Forum: ' + forumTxt + '\n' : ''}Question: ${(q || caseA).slice(0, 3000)}\n\nReturn JSON: {"queries": ["3 short search queries (4-10 words) to find Indian judgments on this, using legal terms and section numbers"]}` }] }).catch(() => null);
         const jq = rq ? (parseJson(AI.textOf(rq)) || {}) : {};
         queries = [q || caseA, ...(Array.isArray(jq.queries) ? jq.queries : []).map(String)].filter(Boolean);
