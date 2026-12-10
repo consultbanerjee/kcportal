@@ -11,7 +11,7 @@
 
 const PROVIDERS = {
   anthropic: { label: 'Claude (Anthropic)', paid: true, strong: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5', key: 'platform_key', env: 'ANTHROPIC_API_KEY' },
-  gemini: { label: 'Gemini (Google)', paid: true, strong: 'gemini-2.5-pro', fast: 'gemini-2.5-flash', key: 'platform_gemini_key', env: 'GEMINI_API_KEY' },
+  gemini: { label: 'Gemini (Google)', paid: true, strong: 'gemini-4-argon', fast: 'gemini-3.8-flash', key: 'platform_gemini_key', env: 'GEMINI_API_KEY' },
   openai: { label: 'ChatGPT (OpenAI)', paid: true, strong: 'gpt-5', fast: 'gpt-5-mini', key: 'platform_openai_key', env: 'OPENAI_API_KEY' },
   local: { label: 'Local model (Mac mini)', paid: false, strong: 'qwen2.5:14b', fast: 'qwen2.5:7b', key: 'platform_local_token', env: 'LOCAL_AI_TOKEN' },
 };
@@ -121,9 +121,9 @@ function fromGemini(j) {
 }
 
 // ---------------------------------------------------------------- HTTP per provider (Anthropic stays in aicore.js)
-async function post(url, headers, payload, timeoutMs) {
+async function post(url, headers, payload, timeoutMs, method) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); if (timer.unref) timer.unref(); // also bounds the streamed body
-  try { return await fetch(url, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(payload) }); }
+  try { return await fetch(url, method === 'GET' ? { method: 'GET', signal: ctl.signal, headers } : { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(payload) }); }
   catch (e) { throw err('Could not reach the AI service.', 502, { retry: true }); }
 }
 async function sse(r, onLine) { const dec = new TextDecoder(); let buf = ''; for await (const chunk of r.body) { buf += dec.decode(chunk, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (ln.startsWith('data:')) { const d = ln.slice(5).trim(); if (d && d !== '[DONE]') { let ev; try { ev = JSON.parse(d); } catch (e) { continue; } onLine(ev); } } } } }
@@ -144,6 +144,12 @@ async function callOpenAICompat(p, body, model, { timeoutMs, onText }) {
   const r = await post(base + '/chat/completions', headers, payload, timeoutMs); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw httpFail(r, j); const out = fromOpenAI(j); if (onText) try { onText((out.content.find((b) => b.type === 'text') || {}).text || ''); } catch (e) { /* ignore */ }
   return out;
+}
+// models this Gemini key may call (Google closes older models to new keys, e.g. Gemini 2.5 from late 2026)
+async function listGemini() {
+  const r = await post((process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com') + '/v1beta/models?pageSize=200', { 'x-goog-api-key': keyOf('gemini') }, null, 20000, 'GET');
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw httpFail(r, j);
+  return (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => String(m.name || '').replace(/^models\//, '')).filter((n) => /^gemini-/.test(n) && !/tts|image|audio|live|embedding|robotics|computer/.test(n));
 }
 async function callGemini(body, model, { timeoutMs, onText }) {
   const key = keyOf('gemini'); const base = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + encodeURIComponent(model);
@@ -170,4 +176,4 @@ function pickModel(p, size, asked) {
 }
 
 module.exports = { noteFail, noteOk, status, switches, autoOn, PROVIDERS, FEATURES, TIERS, init, enabled, keyOf, localUrl, ready, modelOf, tierOf, finalProvider, order, route, rates, costUsd, pickModel,
-  callOpenAICompat, callGemini, toOpenAI, fromOpenAI, toGemini, fromGemini };
+  callOpenAICompat, callGemini, listGemini, toOpenAI, fromOpenAI, toGemini, fromGemini };
