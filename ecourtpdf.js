@@ -8,7 +8,7 @@ const T = (s) => String(s == null ? '' : s).replace(new RegExp('['+String.fromCh
 const dmy = (d) => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d || ''); };
 
 async function summaryPdf(o) { // o: {firm, matter, client, brief, detail, orders, saved:{key->name}, fetchedAt}
-  const doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
+  const doc = await PDFDocument.create({ updateMetadata: false }); doc.registerFontkit(fontkit);
   const emb = async (s) => doc.embedFont(fs.readFileSync(fontPath('Times New Roman', s)), { subset: true });
   const R = await emb('r'), B = await emb('b');
   const W = 595.28, H = 841.89, mx = 48, tw = W - 2 * mx, ink = rgb(.1, .12, .2), mute = rgb(.4, .43, .5);
@@ -48,7 +48,7 @@ async function summaryPdf(o) { // o: {firm, matter, client, brief, detail, order
 
 // plain, paginated text copy of a judgment fetched from a web page (used for authorities saved in Files)
 async function textPdf({ title, source, text }) {
-  const doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
+  const doc = await PDFDocument.create({ updateMetadata: false }); doc.registerFontkit(fontkit);
   const R = await doc.embedFont(fs.readFileSync(fontPath('Times New Roman', 'r')), { subset: true }), B = await doc.embedFont(fs.readFileSync(fontPath('Times New Roman', 'b')), { subset: true });
   const W = 595.28, H = 841.89, mx = 60, tw = W - 2 * mx, S = 11, LH = 15; let page, y, n = 0;
   const np = () => { if (page) page.drawText(T('Page ' + n), { x: W / 2 - 18, y: 28, size: 8, font: R }); page = doc.addPage([W, H]); n++; y = H - 60; };

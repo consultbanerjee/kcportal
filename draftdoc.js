@@ -50,7 +50,7 @@ const clean = (s) => String(s || '').replace(/[\u2028\u2029]/g, ' ').replace(/\t
 
 // ---- PDF ----
 async function toPdf(text, fmt, opts = {}) {
-  const g = geo(fmt), doc = await PDFDocument.create(); doc.registerFontkit(fontkit);
+  const g = geo(fmt), doc = await PDFDocument.create({ updateMetadata: false }); doc.registerFontkit(fontkit);
   const F = {}; for (const s of ['r', 'b', 'i']) F[s] = await doc.embedFont(fs.readFileSync(fontPath(fmt.font, s)), { subset: canSubset(fontPath(fmt.font, s)) });
   const size = fmt.size, lh = size * 1.15 * (fmt.spacing || 1), tw = g.w - g.left - g.right;
   const width = (t, f) => f.widthOfTextAtSize(clean(t), size);
@@ -135,7 +135,7 @@ async function toDocx(text, fmt, opts = {}) {
 
 // ---- annexures: one stamped PDF per annexure; page numbers continue from the petition ----
 async function annexurePdf({ buf, name, mime }, label, startNo, fmt, opts = {}) {
-  const g = geo(fmt), out = await PDFDocument.create(); out.registerFontkit(fontkit);
+  const g = geo(fmt), out = await PDFDocument.create({ updateMetadata: false }); out.registerFontkit(fontkit);
   const fb = await out.embedFont(fs.readFileSync(fontPath(fmt.font, 'b')), { subset: canSubset(fontPath(fmt.font, 'b')) }), fr = await out.embedFont(fs.readFileSync(fontPath(fmt.font, 'r')), { subset: canSubset(fontPath(fmt.font, 'r')) });
   const ext = (name.match(/\.[A-Za-z0-9]+$/) || [''])[0].toLowerCase();
   if (ext === '.pdf') { const src = await PDFDocument.load(buf, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); }
