@@ -15,6 +15,8 @@ async function engine(path, qs) {
   } catch (e) { if (e.status) throw e; const x = new Error('The statutes database is not reachable right now. Please try again shortly.'); x.status = 503; throw x; }
   finally { clearTimeout(t); }
 }
+const LM = require('../lib/lawmap'); // repeal links of the law map decide the status shown (owner 11.12.2026)
+const lmStatus = (name, year, st) => { try { return LM.statusOf(LM.keyOf(name, year), st); } catch (e) { return st; } };
 const num = (v) => String(v || '').toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 12);
 
 module.exports = (app) => {
@@ -24,13 +26,13 @@ module.exports = (app) => {
   app.get('/api/acts', gate, W(async (req, res) => {
     const st = /^[A-Z]{2}$/.test(String(req.query.state || '')) ? String(req.query.state) : ''; // '' = Central Acts; WB = West Bengal State Acts (owner 11.12.2026)
     const j = await engine('/v2/acts', Object.assign(st ? { state: st } : { central: '1' }, { q: String(req.query.q || '').trim().slice(0, 120), limit: 1000 }));
-    res.json({ total: j.total || 0, acts: (j.acts || []).map((a) => ({ id: a.act_id, sno: a.list_sno, name: a.name, year: a.year, act_no: a.act_no, status: a.status, sections: a.sections_n || 0, judgments: a.n_docs || 0, text_as_on: a.text_as_on, note: a.note || '' })) });
+    res.json({ total: j.total || 0, acts: (j.acts || []).map((a) => ({ id: a.act_id, sno: a.list_sno, name: a.name, year: a.year, act_no: a.act_no, status: lmStatus(a.name, a.year, a.status), sections: a.sections_n || 0, judgments: a.n_docs || 0, text_as_on: a.text_as_on, note: a.note || '' })) });
   }));
   // one Act: sections with headings and how many judgments cite each
   app.get('/api/acts/:id', gate, W(async (req, res) => {
     const j = await engine('/v2/act/' + (parseInt(req.params.id, 10) || 0));
     const s = j.source || {};
-    res.json({ act: { id: j.act.act_id, name: j.act.name, year: j.act.year, status: j.act.status, text_as_on: j.act.text_as_on, act_no: s.act_no || null, official: s.pdf_url || null, checked: s.checked_at || null, note: s.note || '' },
+    res.json({ act: { id: j.act.act_id, name: j.act.name, year: j.act.year, status: lmStatus(j.act.name, j.act.year, j.act.status), text_as_on: j.act.text_as_on, act_no: s.act_no || null, official: s.pdf_url || null, checked: s.checked_at || null, note: s.note || '' },
       replaced_by: j.replaced_by ? { id: j.replaced_by.act_id, name: j.replaced_by.name } : null,
       sections: (j.provisions || []).map((p) => ({ kind: p.kind, num: p.num, heading: p.heading || '', has_text: !!p.has_text, judgments: p.n_docs || 0, on_point: p.n_on || 0 })) });
   }));
