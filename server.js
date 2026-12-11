@@ -15,6 +15,8 @@ app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], frameAncestors: ["'none'"], formAction: ["'self'"] } },
 }));
+// Fetch Desk uploads arrive from the source page as raw bytes (JSON text or a PDF), up to 40 MB (owner 11.12.2026)
+app.use('/api/fetchdesk/up', express.raw({ type: () => true, limit: '40mb' }));
 app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/whatsapp/webhook/') || req.url === '/api/payments/razorpay-webhook' || req.url === '/api/payments/cashfree-webhook') req.rawBody = buf; } }));
 app.use(cookieParser());
 app.use(L.loadUser);
@@ -167,6 +169,7 @@ require('./routes/land')(app);
 require('./routes/schedsend')(app);
 require('./routes/voicenotes')(app);
 require('./routes/causelist')(app);
+require('./routes/fetchdesk')(app);
 require('./routes/serverinfo')(app);
 require('./routes/guidelines')(app);
 require('./routes/finalaccts')(app);
