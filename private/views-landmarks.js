@@ -42,7 +42,7 @@ route(/^\/judgment\/(\d+)$/, async ([id], prm) => {
 });
 
 /* ===== Foreign & Pre-1950 Decisions (owner 11.12.2026): UK, US, international courts, Privy Council, Federal Court and pre-1950 High Courts, grouped by court ===== */
-route(/^[/]foreign$/, async () => {
+route(/^\/foreign$/, async () => {
   view('<div class="card"><h2>Foreign &amp; Pre-1950 Decisions</h2><p class="mute">Leading decisions of foreign and international courts and of the courts in India before 1950, often cited in Indian law. Grouped by court. These are not part of the Vakpati landmark list.</p><form id="fgF" class="row" style="gap:.5rem" autocomplete="off"><input name="q" placeholder="Search by case name, subject or citation" style="flex:1" aria-label="Search foreign and pre-1950 decisions"><button class="btn sm">Search</button></form></div><section id="fgList"></section>');
   const load = async (q) => {
     const box = $('#fgList'); box.innerHTML = '<p class="mute">Loading…</p>';
