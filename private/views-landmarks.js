@@ -41,8 +41,20 @@ route(/^\/judgment\/(\d+)$/, async ([id], prm) => {
   const m = $('#hpara'); if (m) m.scrollIntoView({ block: 'center' });
 });
 
+/* ===== Foreign & Pre-1950 Decisions (owner 11.12.2026): UK, US, international courts, Privy Council, Federal Court and pre-1950 High Courts, grouped by court ===== */
+route(/^[/]foreign$/, async () => {
+  view('<div class="card"><h2>Foreign &amp; Pre-1950 Decisions</h2><p class="mute">Leading decisions of foreign and international courts and of the courts in India before 1950, often cited in Indian law. Grouped by court. These are not part of the Vakpati landmark list.</p><form id="fgF" class="row" style="gap:.5rem" autocomplete="off"><input name="q" placeholder="Search by case name, subject or citation" style="flex:1" aria-label="Search foreign and pre-1950 decisions"><button class="btn sm">Search</button></form></div><section id="fgList"></section>');
+  const load = async (q) => {
+    const box = $('#fgList'); box.innerHTML = '<p class="mute">Loading…</p>';
+    let r; try { r = await GET('/api/landmarks/foreign' + (q ? '?q=' + encodeURIComponent(q) : '')); } catch (e) { box.innerHTML = '<div class="card"><p>' + esc(e.message) + '</p></div>'; return; }
+    box.innerHTML = r.total ? r.groups.map((g) => '<h3 style="margin:1rem 0 .2rem">' + esc(g.court) + ' <span class="mute" style="font-size:12px">(' + g.items.length + ')</span></h3>' + g.items.map((x) => '<div class="card" style="margin:.4rem 0;padding:.6rem 1rem"><b>' + esc(x.title) + '</b><div class="mute" style="font-size:12px">' + esc([x.year, x.citation, x.subject].filter(Boolean).join(' · ')) + '</div></div>').join('')).join('') : '<p class="mute">Nothing matches.</p>';
+  };
+  $('#fgF').onsubmit = (e) => { e.preventDefault(); load(e.target.q.value.trim()); };
+  load('');
+});
+
 /* ===== Judgments section: top tabs (Judgments, Landmark, Overruled check, Statutes finder) ===== */
-const JT = [['#/judgments', 'Judgments', /^#[/]judgment/], ['#/landmarks', 'Landmark Judgements', /^#[/]landmark/], ['#/overruled', 'Overruled cases', /^#[/]overruled/], ['#/actfind', 'Acts and sections', /^#[/]actfind/]];
+const JT = [['#/judgments', 'Judgments', /^#[/]judgment/], ['#/landmarks', 'Landmark Judgements', /^#[/]landmark/], ['#/foreign', 'Foreign & Pre-1950 Decisions', /^#[/]foreign/], ['#/overruled', 'Overruled cases', /^#[/]overruled/], ['#/actfind', 'Acts and sections', /^#[/]actfind/]];
 function jtStrip() {
   const h = location.hash || '';
   if (!JT.some((x) => x[2].test(h))) return;
