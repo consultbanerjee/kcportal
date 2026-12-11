@@ -25,10 +25,12 @@ CREATE TABLE IF NOT EXISTS cause_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, so
 CREATE TABLE IF NOT EXISTS cause_hits (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL, matter_id INTEGER NOT NULL, list_id INTEGER NOT NULL, list_date TEXT NOT NULL,
   source TEXT, court_no TEXT, item_no TEXT, snippet TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(matter_id, list_date, source));
 CREATE INDEX IF NOT EXISTS ix_cause_hits_t ON cause_hits(tenant_id, list_date);
+CREATE TABLE IF NOT EXISTS cause_possible (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL, list_id INTEGER NOT NULL, list_date TEXT, source TEXT, advocate TEXT,
+  line TEXT, room TEXT, item TEXT, status TEXT NOT NULL DEFAULT 'open', matter_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(tenant_id, list_id, line));
 `);
 for (const c of ['etag TEXT', 'last_mod TEXT', 'hash TEXT', 'pages INTEGER', 'fetched_at TEXT', 'list_type TEXT', 'bench TEXT', 'patterns INTEGER'])
   try { db.exec('ALTER TABLE cause_lists ADD COLUMN ' + c); } catch (e) { /* exists */ }
-for (const c of ['bench TEXT', 'list_type TEXT', 'stage TEXT', 'connected INTEGER DEFAULT 0', "confidence TEXT DEFAULT 'exact'", 'judges TEXT'])
+for (const c of ['bench TEXT', 'list_type TEXT', 'stage TEXT', 'connected INTEGER DEFAULT 0', "confidence TEXT DEFAULT 'exact'", 'judges TEXT', 'board_item TEXT', 'board_at TEXT'])
   try { db.exec('ALTER TABLE cause_hits ADD COLUMN ' + c); } catch (e) { /* exists */ }
 
 const SLOTS = [[21, 0], [23, 0], [6, 30]];
@@ -178,7 +180,7 @@ const HEAD = {
   item: /^\s*(\d{1,4})[.)]?\s+\S/,
   withLine: /^\s*(?:WITH|AND|ALONG\s*WITH|CONNECTED)\b/i };
 // text -> hits for the watched keys of this bench. ctx carries headings across pages.
-function scanPage(text, bench, want, ctx, found) {
+function scanPage(text, bench, want, ctx, found, advs, possible) {
   const lines = String(text || '').split(/\r?\n/);
   for (const ln of lines) {
     if (!ln.trim()) continue;
@@ -196,17 +198,20 @@ function scanPage(text, bench, want, ctx, found) {
       const ks = keyStr(bench, k); if (!want.has(ks) || found.has(ks)) return;
       found.set(ks, { room: ctx.room || '', item: ctx.item || '', judges: ctx.judges || '', ltype: ctx.ltype || '', stage: ctx.stage || '', connected: lead && i === 0 ? 0 : 1, line: ln.replace(/\s+/g, ' ').trim().slice(0, 300) });
     });
+    // the firm's advocate named on a line whose case is not watched: a possible match for a person to confirm, never a case update
+    if (advs && advs.length && possible && possible.length < 200 && !keys.some((k) => want.has(keyStr(bench, k))))
+      for (const a of advs) if (a.re.test(ln)) possible.push({ tid: a.tid, advocate: a.name, room: ctx.room || '', item: ctx.item || '', line: ln.replace(/\s+/g, ' ').trim().slice(0, 300) });
   }
 }
-async function readList(file, bench, want) {
-  const pages = await pageCount(file), ctx = { patterns: 0 }, found = new Map();
+async function readList(file, bench, want, advs) {
+  const pages = await pageCount(file), ctx = { patterns: 0 }, found = new Map(), possible = [];
   let chars = 0;
   for (let p = 1; p <= Math.max(1, pages); p++) {
     const t = await pageText(file, p); chars += t.trim().length;
-    scanPage(t, bench, want, ctx, found);
-    if (want.size && found.size >= want.size) break;                       // every watched case for this list is found
+    scanPage(t, bench, want, ctx, found, advs, possible);
+    if (want.size && found.size >= want.size && !(advs && advs.length)) break;   // every watched case for this list is found
   }
-  return { pages, chars, patterns: ctx.patterns, found };
+  return { pages, chars, patterns: ctx.patterns, found, possible };
 }
 
 // ---- the watchlist: open matters with a case number, per source and bench ----
@@ -225,6 +230,24 @@ function watchlist() {
     }
   }
   return out;
+}
+
+// the firm's advocates, for possible matches by name (setting cl_advocates: "A. K. Sen, R. Banerjee"; empty = off)
+function advocates() {
+  const out = [];
+  for (const f of db.prepare("SELECT id FROM tenants WHERE kind='firm' AND active=1").all()) {
+    if (AI.getS(f.id, 'cl_auto', '1') !== '1') continue;
+    for (const n of String(AI.getS(f.id, 'cl_advocates', '') || '').split(/[,;\n]+/).map((x) => x.trim()).filter((x) => x.replace(/[^A-Za-z]/g, '').length >= 5).slice(0, 20)) {
+      const parts = n.replace(/[^A-Za-z\s.]/g, ' ').split(/[\s.]+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, ''));
+      out.push({ tid: f.id, name: n, re: new RegExp('\\b' + parts.join('[\\s.]*') + '\\b', 'i') });
+    }
+  }
+  return out;
+}
+function recordPossible(row, src, possible) {
+  const ins = db.prepare('INSERT OR IGNORE INTO cause_possible(tenant_id,list_id,list_date,source,advocate,line,room,item) VALUES (?,?,?,?,?,?,?,?)');
+  let n = 0; db.transaction(() => { for (const p of possible) n += ins.run(p.tid, row.id, row.list_date || '', src.key, p.advocate, p.line, p.room, p.item).changes; })();
+  return n;
 }
 
 // events collected during a run, sent as one digest per firm at the end
@@ -313,11 +336,11 @@ async function runOnce(why, opt = {}) {
   const main = /21:00|manual/.test(why);
   sweep(); fs.mkdirSync(TMP, { recursive: true });
   try {
-    const today = ymd(istNow()), watch = opt.watch || watchlist(), upcoming = nextWorkingDay(today);
+    const today = ymd(istNow()), watch = opt.watch || watchlist(), upcoming = nextWorkingDay(today), advs = opt.watch ? [] : advocates();
     sum.watched = [...watch.values()].reduce((a, w) => a + w.size, 0);
     if (!opt.watch) { try { sum.hits += await viaEcourts(); } catch (e) { /* paid service off or failed */ } }
     for (const src of sources()) {
-      const w = watch.get(src.key); if (!w || !w.size) { sum.skipped = (sum.skipped || 0) + 1; continue; }   // no linked case in this court
+      const w = watch.get(src.key); if (!w || !w.size) { sum.skipped = (sum.skipped || 0) + 1; continue; }   // no linked case in this court (advocate names are looked for only in lists read anyway)
       if (!(await allowedByRobots(src.index).catch(() => true))) { sum.errors.push(src.name + ': robots.txt disallows the list page'); canary('cl:robots:' + src.key, `${src.name}: robots.txt disallows the cause-list page`, 'The list page was not read. Check the court site terms.'); continue; }
       let idx; try { idx = await req(src.index); } catch (e) { sum.errors.push(src.name + ': ' + e.message); continue; }
       if (!idx.buf) { sum.errors.push(src.name + ': list page HTTP ' + idx.status); continue; }
@@ -344,13 +367,14 @@ async function runOnce(why, opt = {}) {
           if (row.hash === hash && row.status === 'done') { sum.unchanged++; continue; }
           if (r.buf.slice(0, 4).toString() !== '%PDF') throw new Error('not a PDF');
           fs.writeFileSync(file, r.buf);
-          const res = await readList(file, bench, want); sum.read++;
+          const res = await readList(file, bench, want, advs.filter((x) => (w.get ? [...w.values()].some((arr) => arr.some((o) => o.tid === x.tid)) : false))); sum.read++;
           if (res.chars < 30 * Math.max(1, res.pages)) {
             canary('cl:scan:' + src.key + ':' + row.id, `${src.name}: a cause list has no readable text`, `${row.title || row.url} (${res.pages} pages) looks scanned; its cases could not be checked.`); sum.canaries.push((row.title || row.url) + ': no text');
             db.prepare("UPDATE cause_lists SET tries=tries+1, status='retry', note='no readable text (scanned?)', hash=?, pages=?, chars=? WHERE id=?").run(hash, res.pages, res.chars, row.id); continue;
           }
           if (res.pages >= 5 && res.patterns === 0) { canary('cl:nopat:' + src.key, `${src.name}: cause list with no case numbers`, `${row.title || row.url} has ${res.pages} pages but no case-number pattern was found. The list format may have changed.`); sum.canaries.push((row.title || row.url) + ': no case numbers'); }
           const n = record(row, src, res.found, w); sum.hits += n;
+          if (res.possible.length) sum.possible = (sum.possible || 0) + recordPossible(row, src, res.possible);
           db.prepare("UPDATE cause_lists SET status='done', chars=?, hits=?, tries=tries+1, note=NULL, hash=?, pages=?, patterns=? WHERE id=?").run(res.chars, res.found.size, hash, res.pages, res.patterns, row.id);
         } catch (e) {
           db.prepare("UPDATE cause_lists SET tries=tries+1, status='retry', note=? WHERE id=?").run(String(e.message).slice(0, 200), row.id); sum.errors.push((x.title || x.url) + ': ' + e.message);
@@ -406,8 +430,42 @@ function onCase(matterId) {
   if (pending.get(matterId).unref) pending.get(matterId).unref();
 }
 
+// ---- court display boards: during court hours, only for courts where a firm's case is listed today ----
+// Super Admin setting cl_boards = [{ name, url, source, row }]: row is a pattern with two groups (court room, current item).
+const BOARD_ROW = '(?:court|ct\\.?)\\s*(?:no\\.?|room)?\\s*[:.-]?\\s*(\\d{1,3})\\D{1,60}?(?:item|sl\\.?\\s*no\\.?|serial)?\\s*[:.-]?\\s*(\\d{1,4})\\b';
+const boards = () => { try { return JSON.parse(AI.getS(0, 'cl_boards', '[]')).filter((b) => b && b.url && b.source); } catch (e) { return []; } };
+function parseBoard(text, rowPat) {
+  const out = new Map(); let re; try { re = new RegExp(rowPat || BOARD_ROW, 'gi'); } catch (e) { re = new RegExp(BOARD_ROW, 'gi'); }
+  let m; while ((m = re.exec(String(text || '')))) { if (!out.has(String(+m[1]))) out.set(String(+m[1]), String(+m[2])); if (re.lastIndex === m.index) re.lastIndex++; }
+  return out;
+}
+async function pollBoards() {
+  const today = ymd(istNow()); if (isHoliday(today)) return 0;
+  let n = 0;
+  for (const b of boards()) {
+    const hits = db.prepare("SELECT id, court_no FROM cause_hits WHERE source=? AND list_date=? AND TRIM(COALESCE(court_no,''))<>''").all(b.source, today);
+    if (!hits.length) continue;                                          // nobody's case is listed in this court today
+    try {
+      if (!(await allowedByRobots(b.url).catch(() => true))) continue;
+      const r = await req(b.url, {}, 1); if (!r.buf) continue;
+      const now = parseBoard(strip(r.buf.toString('utf8')), b.row), at = new Date().toISOString().replace('T', ' ').slice(0, 16);
+      const up = db.prepare('UPDATE cause_hits SET board_item=?, board_at=? WHERE id=?');
+      db.transaction(() => { for (const h of hits) { const cur = now.get(String(+h.court_no)); if (cur) { up.run(cur, at, h.id); n++; } } })();
+      if (!now.size) canary('cl:board:' + b.source, `${b.name || b.source}: display board shows no court/item pairs`, 'The board page was read but no court room and item could be found. Its layout may have changed.');
+    } catch (e) { /* board unreachable: try at the next poll */ }
+  }
+  return n;
+}
+
 function startWorker() {
   sweep();
+  let lastBoard = 0;
+  const boardTick = async () => {
+    const n = istNow(), mins = n.getUTCHours() * 60 + n.getUTCMinutes();
+    if (mins < 10 * 60 + 15 || mins > 17 * 60 || Date.now() - lastBoard < 10 * 60e3) return;   // court hours, every 10 minutes
+    lastBoard = Date.now(); try { await pollBoards(); } catch (e) { console.error('causelist board', e.message); }
+  };
+  const bt = setInterval(boardTick, 60 * 1000); bt.unref && bt.unref();
   const tick = async () => {
     const n = istNow(), day = ymd(n), mins = n.getUTCHours() * 60 + n.getUTCMinutes();
     const due = SLOTS.filter(([h, m]) => h * 60 + m <= mins && AI.getS(0, 'cl_slot_' + day + '_' + h + m, '') !== '1');
@@ -424,13 +482,42 @@ module.exports = (app) => {
   const SA = L.need('superadmin');
   // upcoming and recent cause-list entries for this firm's cases
   app.get('/api/causelist/hits', L.office, (req, res) => {
-    res.json(db.prepare(`SELECT h.list_date, h.source, h.court_no, h.item_no, h.snippet, h.bench, h.list_type, h.stage, h.connected, h.confidence, m.id matter_id, m.title, m.file_no, m.case_no, l.side
+    res.json(db.prepare(`SELECT h.list_date, h.source, h.court_no, h.item_no, h.snippet, h.bench, h.list_type, h.stage, h.connected, h.confidence, h.board_item, h.board_at, m.id matter_id, m.title, m.file_no, m.case_no, l.side
       FROM cause_hits h JOIN matters m ON m.id=h.matter_id LEFT JOIN cause_lists l ON l.id=h.list_id
       WHERE h.tenant_id=? AND h.list_date>=date('now','-7 days') ORDER BY h.list_date DESC, m.title LIMIT 300`).all(T(req)));
   });
+  // possible matches by advocate name: shown for a person to confirm against a case, or dismiss. Never applied on their own.
+  app.get('/api/causelist/possible', L.office, (req, res) => {
+    res.json(db.prepare("SELECT id, list_date, source, advocate, line, room, item, status FROM cause_possible WHERE tenant_id=? AND status='open' AND list_date>=date('now','-3 days') ORDER BY list_date DESC, id LIMIT 200").all(T(req)));
+  });
+  app.post('/api/causelist/possible/:id', L.need('admin', 'advocate', 'staff'), (req, res) => {
+    const p = db.prepare("SELECT * FROM cause_possible WHERE id=? AND tenant_id=? AND status='open'").get(L.int(req.params.id), T(req));
+    if (!p) return res.status(404).json({ error: 'Not found.' });
+    if (req.body.dismiss) { db.prepare("UPDATE cause_possible SET status='dismissed' WHERE id=?").run(p.id); return res.json({ ok: true }); }
+    const m = db.prepare("SELECT id FROM matters WHERE id=? AND tenant_id=?").get(L.int(req.body.matter_id), T(req));
+    if (!m || !p.list_date) return res.status(400).json({ error: 'Choose the case this line belongs to.' });
+    db.transaction(() => {
+      db.prepare("INSERT OR IGNORE INTO cause_hits(tenant_id,matter_id,list_id,list_date,source,court_no,item_no,snippet,confidence) VALUES (?,?,?,?,?,?,?,?,'confirmed')").run(T(req), m.id, p.list_id, p.list_date, p.source, p.room, p.item, p.line);
+      if (!db.prepare("SELECT 1 FROM hearings WHERE matter_id=? AND hearing_date=? AND source='causelist'").get(m.id, p.list_date))
+        db.prepare("INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,next_date,source) VALUES (?,?,?,?,?,'causelist')").run(T(req), m.id, p.list_date, L.str('Listed in cause list (confirmed by name)' + (p.room ? ', Court ' + p.room : '') + (p.item ? ', item ' + p.item : ''), 250), p.list_date);
+      db.prepare("UPDATE cause_possible SET status='confirmed', matter_id=? WHERE id=?").run(m.id, p.id);
+    })();
+    res.json({ ok: true });
+  });
+  app.get('/api/causelist/settings', L.office, (req, res) => res.json({ auto: AI.getS(T(req), 'cl_auto', '1') === '1', advocates: AI.getS(T(req), 'cl_advocates', '') }));
+  app.put('/api/causelist/settings', L.need('admin'), (req, res) => {
+    if (req.body.auto !== undefined) AI.setS(T(req), 'cl_auto', req.body.auto ? '1' : '0');
+    if (req.body.advocates !== undefined) AI.setS(T(req), 'cl_advocates', L.str(String(req.body.advocates), 600));
+    res.json({ ok: true });
+  });
+  app.put('/api/platform/causelist/boards', SA, (req, res) => {
+    const arr = (Array.isArray(req.body.boards) ? req.body.boards : []).map((b) => ({ name: L.str(b.name, 80), url: L.str(b.url, 300), source: L.str(b.source, 60), row: L.str(b.row || '', 300) })).filter((b) => b.url && b.source && /^https?:\/\//.test(b.url));
+    for (const b of arr) if (b.row) { try { new RegExp(b.row); } catch (e) { return res.status(400).json({ error: 'Bad row pattern for ' + (b.name || b.url) }); } }
+    AI.setS(0, 'cl_boards', JSON.stringify(arr)); res.json({ ok: true, boards: arr.length });
+  });
   app.get('/api/platform/causelist', SA, (req, res) => {
     let last = {}, smp = {}, hol = []; try { last = JSON.parse(AI.getS(0, 'cl_last', '{}')); } catch (e) { /* */ } try { smp = JSON.parse(AI.getS(0, 'cl_sample', '{}')); } catch (e) { /* */ } try { hol = JSON.parse(AI.getS(0, 'cl_holidays', '[]')); } catch (e) { /* */ }
-    res.json({ last, sample: smp, holidays: hol, slots: SLOTS.map(([h, m]) => h + ':' + String(m).padStart(2, '0')), sources: sources().map((s) => ({ name: s.name, index: s.index, link: s.link, must: s.must, forum: s.forum, builtin: BUILTIN.includes(s.key) })),
+    res.json({ last, sample: smp, holidays: hol, boards: boards(), slots: SLOTS.map(([h, m]) => h + ':' + String(m).padStart(2, '0')), sources: sources().map((s) => ({ name: s.name, index: s.index, link: s.link, must: s.must, forum: s.forum, builtin: BUILTIN.includes(s.key) })),
       lists: db.prepare('SELECT title, list_date, side, status, hits, tries, note, source, pages, fetched_at FROM cause_lists ORDER BY id DESC LIMIT 20').all() });
   });
   app.post('/api/platform/causelist/run', SA, async (req, res) => { res.json(await runOnce('manual').catch((e) => ({ errors: [e.message] }))); });
@@ -444,4 +531,4 @@ module.exports = (app) => {
     AI.setS(0, 'cl_sources', JSON.stringify(arr)); res.json({ ok: true });
   });
 };
-Object.assign(module.exports, { onCase, startWorker, listLinks, caseKeys, keysIn, scanPage, readList, parseDate, lineHas, benchOfMatter, benchOfList, normType, runOnce, isHoliday, nextWorkingDay, allowedByRobots });
+Object.assign(module.exports, { pollBoards, parseBoard, advocates, onCase, startWorker, listLinks, caseKeys, keysIn, scanPage, readList, parseDate, lineHas, benchOfMatter, benchOfList, normType, runOnce, isHoliday, nextWorkingDay, allowedByRobots });
