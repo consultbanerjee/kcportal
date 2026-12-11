@@ -1,0 +1,345 @@
+[
+{
+"title": "Rylands v. Fletcher",
+"court": "House of Lords (UK)",
+"year": 1868,
+"subject": "Torts",
+"citation": "(1868) L.R. 3 H.L. 330"
+},
+{
+"title": "Salomon v. Salomon & Company Ltd",
+"court": "House of Lords (UK)",
+"year": 1895,
+"subject": "Company Law",
+"citation": "(1895-95) All ER Rep 33"
+},
+{
+"title": "Dunlop Pneumatic Tyre Company Limited v. Selfridge and Company",
+"court": "House of Lords (UK)",
+"year": 1915,
+"subject": "Contract",
+"citation": ""
+},
+{
+"title": "Donoghue v. Stevenson",
+"court": "House of Lords (UK)",
+"year": 1932,
+"subject": "Torts",
+"citation": ""
+},
+{
+"title": "Standard Chartered Bank v. Pakistan National Shipping Cop.",
+"court": "House of Lords (UK)",
+"year": 2003,
+"subject": "Company Law",
+"citation": "(2003) 1 All ER 173 (HL)"
+},
+{
+"title": "Cole v. Turner",
+"court": "UK courts (England & Wales)",
+"year": null,
+"subject": "Torts",
+"citation": ""
+},
+{
+"title": "Hadley v. Baxendale",
+"court": "UK courts (England & Wales)",
+"year": 1843,
+"subject": "Contract",
+"citation": "(1843-60) All ER Rep. 461"
+},
+{
+"title": "Foss v. Harbottle",
+"court": "UK courts (England & Wales)",
+"year": 1843,
+"subject": "Company Law",
+"citation": "(1843) 2 Hare 461(1843) 67 ER 189"
+},
+{
+"title": "Rosher v. Rosher",
+"court": "UK courts (England & Wales)",
+"year": 1884,
+"subject": "Transfer of Property",
+"citation": "(1884) 26 Ch D 801"
+},
+{
+"title": "Carlill v. Carbolic Smoke Ball Co. [1891-4] All ER 127",
+"court": "UK courts (England & Wales)",
+"year": 1891,
+"subject": "Contract",
+"citation": "[1891-4] All ER 127"
+},
+{
+"title": "Percival v. Wright",
+"court": "UK courts (England & Wales)",
+"year": 1902,
+"subject": "Company Law",
+"citation": "(1902) 2 Ch. 421"
+},
+{
+"title": "Krell v. Henry",
+"court": "UK courts (England & Wales)",
+"year": 1903,
+"subject": "Contract",
+"citation": ""
+},
+{
+"title": "Hamlyn v. John Houston & Co.",
+"court": "UK courts (England & Wales)",
+"year": 1903,
+"subject": "Partnership",
+"citation": "(1903) 1 K.B. 81"
+},
+{
+"title": "Balfour v. Balfour",
+"court": "UK courts (England & Wales)",
+"year": 1918,
+"subject": "Contract",
+"citation": "(1918-19) All ER 860 (CA)"
+},
+{
+"title": "Donoghue v. Allied Newspapers Ltd.",
+"court": "UK courts (England & Wales)",
+"year": 1937,
+"subject": "Intellectual Property",
+"citation": "(1937) 3 All ER 503"
+},
+{
+"title": "Pharmaceutical Society of Great Britain v. Boots Cash",
+"court": "UK courts (England & Wales)",
+"year": 1953,
+"subject": "Contract",
+"citation": ""
+},
+{
+"title": "Regina v. Wilson",
+"court": "UK courts (England & Wales)",
+"year": 1996,
+"subject": "International Law",
+"citation": ""
+},
+{
+"title": "United States v. Wong Kim Ark",
+"court": "US Supreme Court",
+"year": 1898,
+"subject": "Constitution",
+"citation": ""
+},
+{
+"title": "United Kingdom of Great Britain and Northern Ireland v. Albania",
+"court": "International Court of Justice",
+"year": 1949,
+"subject": "International Law",
+"citation": ""
+},
+{
+"title": "Jadhav Case (India v. Pakistan)",
+"court": "International Court of Justice",
+"year": 2019,
+"subject": "International Law",
+"citation": ""
+},
+{
+"title": "France v. Turkey",
+"court": "Permanent Court of International Justice",
+"year": 1927,
+"subject": "International Law",
+"citation": ""
+},
+{
+"title": "Moonshe Buzul-ul-Raheem v. Luteefut-oon-Nisha",
+"court": "Privy Council",
+"year": 1861,
+"subject": "Muslim Law",
+"citation": ""
+},
+{
+"title": "Mohori Bibee v. Dharmodas Ghose",
+"court": "Privy Council",
+"year": 1903,
+"subject": "Contract",
+"citation": "(1903) 30 I.A. 114"
+},
+{
+"title": "Balwant Rao v. Baji Rao",
+"court": "Privy Council",
+"year": 1920,
+"subject": "Hindu Law",
+"citation": ""
+},
+{
+"title": "Raghunath Prasad v. Sarju Prasad",
+"court": "Privy Council",
+"year": 1923,
+"subject": "Contract",
+"citation": "(1923) 51 I.A. 101"
+},
+{
+"title": "Macmillan & Co. v. K. and J. Cooper",
+"court": "Privy Council",
+"year": 1924,
+"subject": "Intellectual Property",
+"citation": ""
+},
+{
+"title": "Barendra Kumar Ghose v. King Emperor",
+"court": "Privy Council",
+"year": 1925,
+"subject": "Criminal - IPC / BNS",
+"citation": ""
+},
+{
+"title": "Mussa Miya walad Mahammed Shaffi v. Kadar Bax",
+"court": "Privy Council",
+"year": 1928,
+"subject": "Muslim Law",
+"citation": ""
+},
+{
+"title": "Richard Thorold Grant v. Australian Knitting Mill, Ltd",
+"court": "Privy Council",
+"year": 1936,
+"subject": "Sale of Goods",
+"citation": ""
+},
+{
+"title": "Muhammad Husain Khan v. Babu Kishva Nandan Sahai",
+"court": "Privy Council",
+"year": 1937,
+"subject": "Hindu Law",
+"citation": ""
+},
+{
+"title": "Pakala Narayan Swamy v. King Emperor",
+"court": "Privy Council",
+"year": 1939,
+"subject": "Evidence",
+"citation": ""
+},
+{
+"title": "Mirza Akbar v. Emperor",
+"court": "Privy Council",
+"year": 1940,
+"subject": "Evidence",
+"citation": "(1940) PC 176"
+},
+{
+"title": "Pulukuri Kottaya v. King-Emperor",
+"court": "Privy Council",
+"year": 1946,
+"subject": "Evidence",
+"citation": ""
+},
+{
+"title": "Bhuboni Sahu v. The King",
+"court": "Privy Council",
+"year": 1949,
+"subject": "Evidence",
+"citation": ""
+},
+{
+"title": "Durga Prasad v. Baldeo and Ors",
+"court": "Pre-1950 High Courts (India)",
+"year": 1881,
+"subject": "Contract",
+"citation": "(1881) ILR 3 ALL 221"
+},
+{
+"title": "Queen Empress v. Abdullah",
+"court": "Pre-1950 High Courts (India)",
+"year": 1885,
+"subject": "Evidence",
+"citation": ""
+},
+{
+"title": "Kedarnath Bhattacharji v. Gorie Mahomed",
+"court": "Pre-1950 High Courts (India)",
+"year": 1886,
+"subject": "Contract",
+"citation": "(1886) 7 I.D. 64 (CAL.)"
+},
+{
+"title": "Abdul Kadir v. Salima",
+"court": "Pre-1950 High Courts (India)",
+"year": 1886,
+"subject": "Muslim Law",
+"citation": "(1886) ILR 8 ALL 149"
+},
+{
+"title": "Emperor v. Mushnooru Suryanarayana Murthy",
+"court": "Pre-1950 High Courts (India)",
+"year": 1912,
+"subject": "Criminal - IPC / BNS",
+"citation": "(1912) 22 MLJ 333"
+},
+{
+"title": "Lalman Shukla v. Gauri Dutt",
+"court": "Pre-1950 High Courts (India)",
+"year": 1913,
+"subject": "Contract",
+"citation": "(1913) XL ALJR 489 (All.)"
+},
+{
+"title": "In Re: Palani Goundan v. Unknown",
+"court": "Pre-1950 High Courts (India)",
+"year": 1919,
+"subject": "Criminal - IPC / BNS",
+"citation": ""
+},
+{
+"title": "Ram Newaz v. Nankoo",
+"court": "Pre-1950 High Courts (India)",
+"year": 1926,
+"subject": "Transfer of Property",
+"citation": ""
+},
+{
+"title": "In re Sir Dinshaw Maneckjee Petit, Re AIR 1927 Bom",
+"court": "Pre-1950 High Courts (India)",
+"year": 1927,
+"subject": "Company Law",
+"citation": "AIR 1927 Bom"
+},
+{
+"title": "Khan Gul v. Lakha Singh",
+"court": "Pre-1950 High Courts (India)",
+"year": 1928,
+"subject": "Contract",
+"citation": "AIR 1928 Lah"
+},
+{
+"title": "Osman Jamal And Sons Ltd. v. Gopal Purshottam",
+"court": "Pre-1950 High Courts (India)",
+"year": 1929,
+"subject": "Contract",
+"citation": ""
+},
+{
+"title": "Kotla Venkataswamy v. Chinta Ramamurthy",
+"court": "Pre-1950 High Courts (India)",
+"year": 1934,
+"subject": "Company Law",
+"citation": "(1934) Mad. 579"
+},
+{
+"title": "Ajudhia Prasad v. Chandan Lal",
+"court": "Pre-1950 High Courts (India)",
+"year": 1937,
+"subject": "Contract",
+"citation": "AIR 1937 ALL"
+},
+{
+"title": "Ms. Ghulam Kubra Bibi v. Mohd. Shafi Mohd. Din",
+"court": "Pre-1950 High Courts (India)",
+"year": 1940,
+"subject": "Muslim Law",
+"citation": "AIR 1940 Pesh"
+},
+{
+"title": "Rahmat Ullah And Ors. v. Maqsood Ahmad And Ors",
+"court": "Pre-1950 High Courts (India)",
+"year": 1949,
+"subject": "Muslim Law",
+"citation": ""
+}
+]

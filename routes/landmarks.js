@@ -7,6 +7,11 @@ const SEED = require('./landmarks_seed.json');
 const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://vlengine:3210').replace(/\/+$/, '');
 const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const STOP = new Set(['ltd', 'limited', 'union', 'india', 'state', 'of', 'and', 'the', 'others', 'ors', 'anr', 'co', 'v', 'vs', 'sc', 'in', 're', 'by']);
+// owner 11.12.2026: foreign (UK, US, ICJ) and pre-1950 (Privy Council, Federal Court, pre-1950 High Courts) decisions are NOT landmarks of Vakpati;
+// they live in their own section, grouped by court. Facts only (title, court, year, subject, citation).
+const FOREIGN = require('./foreign_seed.json');
+const FKEY = new Set(FOREIGN.map((x) => norm(x.title)));
+const isForeign = (title) => { const n = norm(title); return FKEY.has(n) || FOREIGN.some((x) => { const k = norm(x.title); return k.length > 12 && n.startsWith(k); }); };
 const toks = (s) => norm(s).split(' ').filter((t) => t.length > 2 && !STOP.has(t));
 const SEEDT = SEED.map((x) => ({ subject: x.subject, t: toks(x.case.replace(/\(.*$/, '')) }));
 // subject of one engine row: the engine's own subject when present, else the best overlap with the curated list, else General.
@@ -43,7 +48,7 @@ module.exports = (app) => {
     // the engine filters by year and bench size and, for a typed search, ranks the landmark judgments by relevance
     const qs = { limit: q ? 100 : 1000 }; if (year) qs.year = year; if (bench) qs.bench_min = bench; if (q) qs.q = q;
     const j = await engine('/v1/landmarks', qs);
-    let items = (j.items || j.results || j || []).filter(Boolean).map(row);
+    let items = (j.items || j.results || j || []).filter(Boolean).filter((r) => !isForeign(r.title)).map(row);
     if (year) items = items.filter((x) => !x.year || x.year === year);
     if (bench) items = items.filter((x) => (x.bench_size || 0) >= bench);
     const years = (j.years || []).map((y) => ({ year: y.year, count: y.n }));
@@ -57,9 +62,14 @@ module.exports = (app) => {
     const order = Object.keys(groups).sort((a, b) => (a === 'GENERAL') - (b === 'GENERAL') || (a < b ? -1 : 1));
     res.json({ total: items.length, years, subjects: allSubjects.map((s) => ({ subject: s, count: cnt[s] })), items, groups: order.map((s) => ({ subject: s, items: groups[s] })) });
   }));
+  app.get('/api/landmarks/foreign', gate, (req, res) => {
+    const q = norm(req.query.q || ''); const groups = {};
+    for (const x of FOREIGN) { if (q && !norm(x.title + ' ' + x.subject + ' ' + x.citation).includes(q)) continue; (groups[x.court] = groups[x.court] || []).push(x); }
+    res.json({ total: Object.values(groups).reduce((a, g) => a + g.length, 0), groups: Object.keys(groups).map((c) => ({ court: c, items: groups[c] })) });
+  });
   app.get('/api/landmarks/:id', gate, W(async (req, res) => {
     const id = parseInt(req.params.id, 10); if (!(id > 0)) return res.status(400).json({ error: 'Bad judgment number.' });
     const d = await engine('/v1/doc/' + id); res.json({ doc: d });
   }));
 };
-Object.assign(module.exports, { subjectOf, subjects, row });
+Object.assign(module.exports, { subjectOf, subjects, row, isForeign, FOREIGN });
