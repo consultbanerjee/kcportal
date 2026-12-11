@@ -11,7 +11,7 @@ for (const f of fs.readdirSync(__dirname).filter((x) => /^lawset_[a-z0-9]+\.json
 }
 const pub = (s) => { const o = { ...s }; delete o.verify; return o; }; // verification records stay on the server
 const counts = (s) => ({ sections: (s.act && s.act.chapters || []).reduce((a, c) => a + c.sections.length, 0), rules: (s.rules && s.rules.rules || []).length,
-  schedules: (s.rules && s.rules.schedules || []).length + (s.act && s.act.schedule ? 1 : 0), notifications: (s.notifications || []).length, circulars: (s.circulars || []).length });
+  schedules: (s.rules && s.rules.schedules || []).filter((x) => !x.label).length + (s.act && s.act.schedule ? 1 : 0) + ((s.act && s.act.schedules_extra) || []).length, forms: (s.rules && s.rules.schedules || []).filter((x) => x.label).length, notifications: (s.notifications || []).length, circulars: (s.circulars || []).length, lists: (s.lists || []).reduce((a, l) => a + l.rows.length, 0) });
 const clean = (t) => String(t || '').replace(/\[\^\d+\]/g, '');
 function search(s, q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); if (!words.length) return [];
@@ -27,8 +27,12 @@ function search(s, q) {
     if (hit(all)) out.push({ where: 'rules', ref: x.title.charAt(0) + x.title.slice(1).toLowerCase(), title: x.caption || '', no: 'S' + x.no, snip: snip(all) }); }
   for (const n of s.notifications || []) { const all = [n.number, n.subject, n.effect, ...(n.text || [])].join(' ');
     if (hit(all)) out.push({ where: 'notifications', ref: n.number, title: n.subject, no: n.id, snip: snip((n.text || []).find(hit) || n.subject) }); }
-  for (const c of s.circulars || []) { const all = [c.number, c.subject, c.status].join(' ');
-    if (hit(all)) out.push({ where: 'circulars', ref: c.number, title: c.subject, no: c.id, snip: snip(c.status || c.subject) }); }
+  for (const [i, x] of ((s.act && s.act.schedules_extra) || []).entries()) { const all = x.paras.map((p) => p.t).join(' ');
+    if (hit(all)) out.push({ where: 'act', ref: x.title.charAt(0) + x.title.slice(1).toLowerCase(), title: x.caption || '', no: 'sx' + i, snip: snip(x.paras.map((p) => p.t).find(hit) || all) }); }
+  for (const l of s.lists || []) for (const r of l.rows) { const all = r.join(' '); if (hit(all)) out.push({ where: 'lists', ref: l.title, title: r[1] + ' — ' + r[2], no: '', snip: r.join(' | ') }); }
+  for (const d of s.docs || []) { const all = d.paras.map((p) => p.t).join(' '); if (hit(all)) out.push({ where: 'docs', ref: d.title, title: d.kind, no: '', snip: snip(d.paras.map((p) => p.t).find(hit) || all) }); }
+  for (const c of s.circulars || []) { const all = [c.number, c.subject, c.status, ...(c.text || [])].join(' ');
+    if (hit(all)) out.push({ where: 'circulars', ref: c.number, title: c.subject, no: c.id, snip: snip((c.text || []).find(hit) || c.status || c.subject) }); }
   return out.slice(0, 200);
 }
 module.exports = (app) => {
