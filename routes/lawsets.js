@@ -9,7 +9,9 @@ const SETS = {};
 for (const f of fs.readdirSync(__dirname).filter((x) => /^lawset_[a-z0-9]+\.json$/.test(x))) {
   try { const j = JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8')); SETS[j.id] = j; } catch (e) { console.error('lawset ' + f + ': ' + e.message); }
 }
-const pub = (s) => { const o = { ...s }; delete o.verify; return o; }; // verification records stay on the server
+// texts fetched later through the Fetch Desk are merged in at read time (lib/deskwire.js, owner 11.12.2026)
+const withAdds = (s) => { try { return require('../lib/deskwire').merged(s); } catch (e) { return s; } };
+const pub = (s) => { const o = { ...withAdds(s) }; delete o.verify; return o; }; // verification records stay on the server
 const counts = (s) => ({ sections: (s.act && s.act.chapters || []).reduce((a, c) => a + c.sections.length, 0), rules: (s.rules && s.rules.rules || []).length,
   schedules: (s.rules && s.rules.schedules || []).filter((x) => !x.label).length + (s.act && s.act.schedule ? 1 : 0) + ((s.act && s.act.schedules_extra) || []).length, forms: (s.rules && s.rules.schedules || []).filter((x) => x.label).length, notifications: (s.notifications || []).length, circulars: (s.circulars || []).length, lists: (s.lists || []).reduce((a, l) => a + l.rows.length, 0) });
 const clean = (t) => String(t || '').replace(/\[\^\d+\]/g, '');
@@ -37,17 +39,17 @@ function search(s, q) {
 }
 module.exports = (app) => {
   const gate = L.need('admin', 'advocate', 'staff');
-  app.get('/api/lawsets', gate, (req, res) => res.json({ sets: Object.values(SETS).map((s) => ({ id: s.id, title: s.title, short: s.short, category: s.category, as_on: s.as_on, counts: counts(s) })) }));
+  app.get('/api/lawsets', gate, (req, res) => res.json({ sets: Object.values(SETS).map((s) => ({ id: s.id, title: s.title, short: s.short, category: s.category, as_on: s.as_on, counts: counts(withAdds(s)) })) }));
   app.get('/api/lawsets/:id', gate, (req, res) => { const s = SETS[req.params.id]; if (!s) return res.status(404).json({ error: 'Not found.' }); res.json(pub(s)); });
   app.get('/api/lawsets/:id/search', gate, (req, res) => { const s = SETS[req.params.id]; if (!s) return res.status(404).json({ error: 'Not found.' });
-    res.json({ results: search(s, String(req.query.q || '').slice(0, 120)) }); });
+    res.json({ results: search(withAdds(s), String(req.query.q || '').slice(0, 120)) }); });
   // PDF in the house format; ?part=act|rules|notifications|all, size 10-14, lh 1-2, print=1 to open inline
   app.get('/api/lawsets/:id/pdf', gate, async (req, res) => {
     const s = SETS[req.params.id]; if (!s) return res.status(404).json({ error: 'Not found.' });
     try {
       const q = req.query || {}, part = ['act', 'rules', 'notifications', 'all'].includes(q.part) ? q.part : 'all';
       const firm = (L.db.prepare("SELECT name FROM tenants WHERE id=? AND kind='firm'").get(req.user.tenant_id) || {}).name || '';
-      const buf = await require('../lib/lawsetpdf').build(s, { part, size: +q.size || 12, lh: +q.lh || 1.42, firm });
+      const buf = await require('../lib/lawsetpdf').build(withAdds(s), { part, size: +q.size || 12, lh: +q.lh || 1.42, firm });
       const name = (s.short + ' ' + ({ act: 'Act', rules: 'Rules', notifications: 'Notifications', all: 'Act Rules Notifications' }[part])).replace(/[^\w .-]/g, '_');
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `${q.print === '1' ? 'inline' : 'attachment'}; filename="${name}.pdf"`, 'Cache-Control': 'no-store' });
       res.end(buf);

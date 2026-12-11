@@ -62,6 +62,7 @@ const DOC_TASK = (post) => `Find the official text of the item above (Act, Rules
   const b=await (await fetch(PDF_URL)).blob(); await fetch('${post}&step=pdf&part=<short name>',{method:'POST',headers:{'Content-Type':'text/plain'},body:b}).then(r=>r.text())
   The server keeps only the text and deletes the file; it answers how many characters it read (a scanned PDF reads as almost nothing: say so in the final summary).
 - Several parts (Act, Rules, each notification) may be posted, each with its own part name.
+- If the only copy is scanned or garbled (the server answers scanned:true, or the text is unreadable) and no other official copy has clear text: post step=convert with {reason:"...", url:"<the document URL>"} instead of bad text.
 - Finish with step=done and a one-line summary: body JSON {summary:"..."}; or step=skip with {skip:"<what you tried>"} if not found or a sign-in/captcha is asked.`;
 
 module.exports = (app) => {
@@ -69,6 +70,13 @@ module.exports = (app) => {
   const EDIT = (req, res, next) => (editorOk(req) ? next() : res.status(403).json({ error: 'Not allowed.' }));
 
   app.get('/api/fetchdesk/status', L.office, EDIT, (req, res) => { FD.importSeeds(); res.json({ counts: FD.counts() }); });
+  // texts that could not be read (scanned PDFs): waiting for conversion by a scheduled Claude session
+  app.get('/api/fetchdesk/convert', L.office, EDIT, (req, res) => { const DW = require('../lib/deskwire'); res.json({ items: DW.convertList(req.query.status === 'done' ? 'done' : 'pending') }); });
+  app.post('/api/fetchdesk/convert/:id/requeue', L.office, EDIT, (req, res) => {
+    const id = L.int(req.params.id); const c = db.prepare('SELECT * FROM desk_convert WHERE item_id=?').get(id); if (!c) return res.status(404).json({ error: 'Not found.' });
+    db.prepare("UPDATE desk_convert SET status='done', done_at=datetime('now') WHERE item_id=?").run(id);
+    db.prepare("UPDATE desk_items SET status='queued', tries=0, note='requeued after conversion request', updated_at=datetime('now') WHERE id=?").run(id);
+    res.json({ ok: true }); });
 
   app.get('/api/fetchdesk/next', L.office, EDIT, async (req, res) => {
     const kind = String(req.query.kind || ''); if (!FD.KINDS.includes(kind)) return res.status(400).json({ error: 'kind: ' + FD.KINDS.join(' | ') });
@@ -140,7 +148,11 @@ module.exports = (app) => {
 
   // ---- Acts, Bills, SEZ material: clear text only ----
   async function docText(it, step, body, buf, isPdf, part) {
-    if (step === 'done') { const n = db.prepare('SELECT count(*) n, sum(chars) c FROM desk_texts WHERE item_id=?').get(it.id); FD.finish(it.id, n.n ? 'done' : 'skipped', (body && body.summary) || (n.n ? `${n.n} part(s), ${n.c} characters` : 'nothing posted')); return { ok: true, parts: n.n, chars: n.c || 0 }; }
+    if (step === 'done') { const n = db.prepare('SELECT count(*) n, sum(chars) c FROM desk_texts WHERE item_id=?').get(it.id);
+      if (!n.n) { FD.finish(it.id, 'skipped', (body && body.summary) || 'nothing posted'); return { ok: true, parts: 0, chars: 0 }; }
+      const w = require('../lib/deskwire').onDone(it);                       // into the Bills / Acts / SEZ screens (owner 11.12.2026)
+      return { ok: true, parts: n.n, chars: n.c || 0, wired: w.wired || false, convert: !!w.convert }; }
+    if (step === 'convert') { require('../lib/deskwire').toConvert(it, (body && body.reason) || 'text not readable', (body && body.url) || ''); return { ok: true, queued: 'convert' }; }
     if (step === 'text') { if (!body || !body.text) throw Object.assign(new Error('Send {title, text}.'), { status: 400 }); const t = String(body.text).split('\n').filter((l) => !FD.PUB.test(l)).join('\n'); return { ok: true, part, chars: FD.putText(it.id, part, body.title || it.title, t, '') }; }
     if (step === 'pdf') {
       if (!isPdf) throw Object.assign(new Error('That is not a PDF.'), { status: 400 });
@@ -149,7 +161,7 @@ module.exports = (app) => {
         const chars = FD.putText(it.id, part, it.title, t, ''); return { ok: true, part, chars, pages: pages ? +pages[1] : null, scanned: chars < 200 * (pages ? +pages[1] : 1) * 0.2 };
       } finally { try { fs.rmSync(file, { force: true }); } catch (e) { /* */ } }   // the PDF is never kept
     }
-    throw Object.assign(new Error('step: text | pdf | done | skip'), { status: 400 });
+    throw Object.assign(new Error('step: text | pdf | done | convert | skip'), { status: 400 });
   }
 
   // ---- cause lists: the session sends the court's list page, then each list PDF; only linked cases found are kept ----
@@ -200,6 +212,6 @@ module.exports = (app) => {
   }
 
   // engine results back into the portal: headnote queue + private reference notes
-  const tick = () => { try { FD.importSeeds(); FD.applyResolved(); } catch (e) { console.error('fetchdesk', e.message); } };
+  const tick = () => { try { FD.importSeeds(); FD.applyResolved(); require('../lib/deskwire').applyTextResults(); } catch (e) { console.error('fetchdesk', e.message); } };
   const t = setInterval(tick, 2 * 60 * 1000); t.unref && t.unref();
 };
