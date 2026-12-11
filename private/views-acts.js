@@ -28,10 +28,12 @@ route(/^\/acts\/(\d+)$/, async ([id]) => {
     + (r.replaced_by ? '<span>Replaced by <a href="#/acts/' + r.replaced_by.id + '"><b>' + esc(r.replaced_by.name) + '</b></a></span>' : '')
     + (a.text_as_on ? '<span class="mute">Text as on ' + esc(a.text_as_on) + '</span>' : '') + '</div>'
     + (a.note ? '<p class="mute" style="margin:.4rem 0 0">' + esc(a.note) + '</p>' : '')
+    + '<div id="lmBox"></div>'
     + '<div class="row" style="margin-top:.5rem;gap:.5rem"><button class="btn sm" id="acTxt" type="button">Full text</button>' + '<a class="btn sm ghost" href="#/bills?act=' + id + '">Bills on this Act</a>' + (a.official ? '<a class="btn sm ghost" target="_blank" rel="noopener" href="' + esc(a.official) + '">Official copy (India Code)</a>' : '')
     + '<label class="row" style="gap:.3rem"><input type="checkbox" id="acOn"> Only judgments that interpret or apply a section</label></div></div>'
     + '<div class="card" id="acBody">' + (S.length ? '<ul class="list">' + S.map((s, i) => '<li><a href="#" data-i="' + i + '"><b>' + secLabel(s) + '</b>' + (s.heading ? ' - ' + esc(s.heading) : '') + '</a> <span class="mute">' + (s.judgments ? s.judgments + ' judgment' + (s.judgments > 1 ? 's' : '') : '') + '</span><div data-b="' + i + '" style="display:none;margin:.4rem 0 .6rem 1rem"></div></li>').join('') + '</ul>'
       : '<p class="mute">Sections of this Act are not in the database yet. They are added when the official copy is fetched from India Code.</p>') + '</div>');
+  if (typeof lmActPanel === 'function') lmActPanel(id, '#lmBox'); // repeal banner, Repeals panel, subjects (views-lawmap.js)
   $('#acTxt').onclick = async () => {
     const box = $('#acBody'); box.innerHTML = '<span class="mute">Loading...</span>';
     try { const t = await GET('/api/acts/' + id + '/text'); box.innerHTML = t.text ? '<pre style="white-space:pre-wrap;font:inherit">' + esc(t.text) + '</pre>' : '<p class="mute">The text of this Act is not in the database yet.</p>'; }
@@ -49,6 +51,11 @@ route(/^\/acts\/(\d+)$/, async ([id]) => {
         + ((sec.equivalents || []).length ? '<p class="mute">Corresponding: ' + sec.equivalents.map((q) => esc(q.act + ', ' + secLabel(q))).join('; ') + '</p>' : '')
         + '<p><b>Judgments citing ' + secLabel(s) + '</b> <span class="mute">' + j.total + '</span></p>'
         + (j.judgments.length ? '<ul class="list">' + j.judgments.map((d) => '<li><a href="#/judgment/' + d.id + (d.paras && d.paras[0] ? '?p=' + d.paras[0] : '') + '"' + (d.overruled ? ' style="color:#b00020"' : '') + '>' + esc(d.title) + '</a> <span class="mute">' + esc([d.court, d.date, d.citation].filter(Boolean).join(' | ')) + (/interpreted|applied|struck/.test(d.role) ? ' | <b>' + esc(d.role) + '</b>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mute">No judgment in the database cites this section yet.</p>');
+      if (typeof lmSectionExtra === 'function') lmSectionExtra(id, s, box); // old <-> new sections, notes (views-lawmap.js)
     } catch (err) { box.innerHTML = '<p>' + esc(err.message) + '</p>'; }
   };
+  // #/acts/<id>?s=s:302 opens that section at once (links from the subject map and from the old / new law)
+  const want = (new URLSearchParams(location.hash.split('?')[1] || '')).get('s');
+  if (want) { const [k, n] = want.includes(':') ? want.split(':') : ['s', want]; const i = S.findIndex((x) => x.kind === k && String(x.num).toLowerCase() === String(n).toLowerCase());
+    const x = i >= 0 && document.querySelector('[data-i="' + i + '"]'); if (x) { x.click(); x.scrollIntoView({ block: 'center' }); } }
 }, { office: true });

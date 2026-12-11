@@ -11,7 +11,7 @@ route(/^\/books$/, async () => {
   const list = S.filter((s) => !q || s[1].toLowerCase().includes(q.toLowerCase()));
   const lk = (id) => '#/files?open=' + id;
   view('<div class="row sp"><h1>Books</h1><span class="mute">' + list.length + ' of ' + S.length + ' subjects</span></div>'
-    + '<div class="card"><div class="row sp"><input id="bq" placeholder="Search subjects" value="' + esc(q) + '" style="flex:1;max-width:420px">' + '<a class="btn" href="#/acts">Central Acts</a><a class="btn" href="#/lawsets">Law Sets</a><a class="btn" href="#/bills">Bills</a>' + (B.root ? '<a class="btn" href="' + lk(B.root) + '">Folder</a>' : '') + '</div></div>'
+    + '<div class="card"><div class="row sp"><input id="bq" placeholder="Search subjects" value="' + esc(q) + '" style="flex:1;max-width:420px">' + '<a class="btn" href="#/subjects">Subjects and Acts</a><a class="btn" href="#/acts">Central Acts</a><a class="btn" href="#/lawsets">Law Sets</a><a class="btn" href="#/bills">Bills</a>' + (B.root ? '<a class="btn" href="' + lk(B.root) + '">Folder</a>' : '') + '</div></div>'
     + '<div class="card"><ul class="list">' + list.map((s) => { const id = B.folders[fname(s[1])]; return '<li><span><b>' + (id ? '<a href="#" data-sub="' + id + '">' + esc(s[1]) + '</a>' : esc(s[1])) + '</b></span><div data-sl="' + (id || '') + '" style="margin:.3rem 0 .3rem 1rem"></div></li>'; }).join('') + '</ul></div>');
   const bq = $('#bq');
   if (bq) bq.oninput = () => { location.hash = '#/books' + (bq.value ? '?q=' + encodeURIComponent(bq.value) : ''); };
