@@ -31,13 +31,15 @@ const kind = (n) => { const st = JSON.stringify((n && n.statutes) || []).toLower
     if (prev) { out.items.push(prev); process.stderr.write(`kept ${c.folder}/${c.id}\n`); continue; }
     for (let attempt = 1; attempt <= 5; attempt++) { err = '';
     try {
-      const res = await P.callGemini({ system: SYSTEM, max_tokens: 3000, messages: [{ role: 'user', content: `Judgment (court: ${c.court}; stored title: ${c.title || ''}; stored date: ${c.date || ''}).\n\n${text}\n\nReturn JSON in exactly this shape:\n${SHAPE}` }] }, model, { timeoutMs: 170000 });
+      const res = await P.callGemini({ system: SYSTEM, max_tokens: 16000, messages: [{ role: 'user', content: `Judgment (court: ${c.court}; stored title: ${c.title || ''}; stored date: ${c.date || ''}).\n\n${text}\n\nReturn JSON in exactly this shape:\n${SHAPE}` }] }, model, { timeoutMs: 170000 });
       g = parseJson(AI.textOf(res)); usage = res.usage || null; try { db.prepare('INSERT INTO ai_usage(tenant_id,feature,in_tok,out_tok,provider,model,cost_usd) VALUES (?,?,?,?,?,?,?)').run(0, 'headnote-trial', (res.usage||{}).input_tokens||0, (res.usage||{}).output_tokens||0, 'gemini', model, P.costUsd('gemini', res.usage||{})); } catch (e) {}
     } catch (e) { err = String(e.detail || e.message || e).slice(0, 300); }
+    if (!err && !g) err = 'unparseable output (out_tok ' + ((usage||{}).output_tokens||0) + ')';
     if (!err && g) break; await new Promise((r) => setTimeout(r, 30000 * attempt)); }
     const ref = HN.refGet(c.folder, c.id); const off = [c.official, ref].filter(Boolean).join('\n');
     out.items.push({ folder: c.folder, id: c.id, court: c.court, title: c.title, date: c.date, case_no: c.case_no, judge: c.judge, len: c.len, kind: c.kind, secs: Math.round((Date.now() - t0) / 1000), usage, err,
       claude: c.claude, gemini: g, copy_claude: off ? HN.copied(c.claude.headnote, off) : 0, copy_gemini: off && g ? HN.copied(g.headnote, off) : 0, has_official: !!off, body: c.body.slice(0, 250000) });
+    fs.writeFileSync('/data/hn-trial.json', JSON.stringify(Object.assign({}, out, { items: out.items.concat((PREV.items || []).filter((x) => !out.items.some((y) => y.folder === x.folder && y.id === x.id))) })));
     process.stderr.write(`done ${c.folder}/${c.id} ${c.kind} ${c.len} ${err ? 'ERR ' + err : 'ok'}\n`);
   }
   fs.writeFileSync('/data/hn-trial.json', JSON.stringify(out)); console.log(JSON.stringify({ model, pool: cand.length, picked: out.items.map((i) => [i.folder, i.id, i.kind, i.len, i.err ? 'ERR' : 'ok']) }));
