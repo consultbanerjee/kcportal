@@ -33,6 +33,7 @@
     "views-acts",
     "views-lawsets",
     "views-bills",
+    "views-fetchdesk",
     "views-sarthac"
   ],
   "sa": [
