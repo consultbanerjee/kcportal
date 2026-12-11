@@ -98,7 +98,7 @@ Privacy`;
   ok(fs.readdirSync(require('os').tmpdir()).filter((x) => /^desk-/.test(x) && /\.pdf$/.test(x)).length === tmpBefore, 'PDF file deleted');
   const r2 = await fetch(`http://127.0.0.1:${port}/api/fetchdesk/up/${it.id}?lease=wrong&step=done`, { method: 'POST', body: '{}' }); ok(r2.status === 403, 'upload without the lease token refused');
   const r3 = await fetch(`http://127.0.0.1:${port}/api/fetchdesk/up/${it.id}?lease=${it.lease}&step=done`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ summary: 'Act text' }) });
-  ok((await r3.json()).parts === 2 && db.prepare('SELECT status FROM desk_items WHERE id=?').get(it.id).status === 'done', 'done step closes the item');
+  const j3 = await r3.json(); ok(j3.parts === 2 && ['wiring', 'convert'].includes(db.prepare('SELECT status FROM desk_items WHERE id=?').get(it.id).status) && (j3.wired || j3.convert), 'done step closes the item and hands the text on (engine, or conversion for a thin text)');
   const r4 = await fetch(`http://127.0.0.1:${port}/api/fetchdesk/up/${it.id}?lease=${it.lease}&step=done`, { method: 'POST', body: '{}' }); ok(r4.status === 403, 'finished item takes no more uploads');
   const r5 = await fetch(`http://127.0.0.1:${port}/api/fetchdesk/up/1`, { method: 'OPTIONS' }); ok(r5.status === 204 && /POST/.test(r5.headers.get('access-control-allow-methods')), 'CORS preflight');
   srv.close();
