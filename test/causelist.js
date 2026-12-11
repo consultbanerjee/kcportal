@@ -82,6 +82,22 @@ const istDay = (o) => new Date(Date.now() + 5.5 * 3600e3 + o * 86400e3).toISOStr
   ok(db.prepare("SELECT COUNT(*) n FROM alerts WHERE tenant_id=0 AND akey LIKE 'cl:scan:%'").get().n === 1, 'scanned list raises a Super Admin alert');
   ok(C.isHoliday('2026-12-12') && !C.isHoliday('2026-12-14'), 'weekend holiday calendar');
   AI.setS(0, 'cl_holidays', JSON.stringify(['2026-12-25'])); ok(C.isHoliday('2026-12-25'), 'listed holiday');
+  // advocate-name possible match: never updates a case, a person confirms it
+  AI.setS(t, 'cl_advocates', 'R. K. Mitra');
+  pdfBuf = await pdf([[`DAILY CAUSE LIST DATED ${ddmmyyyy}`, 'COURT NO. 9', '  8  WPA/1234/2025 RAM VS STATE', '  9  WPA/555/2026 NEW CLIENT VS STATE  MR. R.K. MITRA']]);
+  const hearings0 = db.prepare("SELECT COUNT(*) n FROM hearings WHERE tenant_id=?").get(t).n;
+  s = await C.runOnce('slot 23:00');
+  const pos = db.prepare("SELECT * FROM cause_possible WHERE tenant_id=?").all(t);
+  ok(pos.length === 1 && /555/.test(pos[0].line) && pos[0].room === '9' && pos[0].status === 'open', 'advocate name gives a possible match only');
+  ok(db.prepare("SELECT COUNT(*) n FROM hearings WHERE tenant_id=?").get(t).n === hearings0, 'possible match changes no case by itself');
+  ok(C.advocates().length === 1 && !C.advocates()[0].re.test('MR. R. MITRA'), 'name pattern is specific');
+  // display board: court room -> current item
+  const bm = C.parseBoard('Court No. 12  Item 7   | Court No 9 : Sl. No. 21 | Ct. 3 - 4');
+  ok(bm.get('12') === '7' && bm.get('9') === '21' && bm.get('3') === '4', 'display board parsed: room and current item');
+  AI.setS(0, 'cl_boards', JSON.stringify([{ name: 'Test board', url: 'https://board.example/now', source: 'calcutta-hc' }]));
+  db.prepare("UPDATE cause_hits SET list_date=date('now','+5 hours','+30 minutes') WHERE matter_id=?").run(a);
+  global.fetch = async (u) => ({ ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => Buffer.from(/robots/.test(u) ? '' : '<table><tr><td>Court No. 9</td><td>Item 6</td></tr></table>') });
+  if (!C.isHoliday(istDay(0))) { await C.pollBoards(); ok(db.prepare('SELECT board_item FROM cause_hits WHERE matter_id=?').get(a).board_item === '6', 'board polled for a case listed today'); }
   global.fetch = async (u) => ({ ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => Buffer.from('User-agent: *\nDisallow: /private/\n') });
   ok(!(await C.allowedByRobots('https://robots.example/private/x.pdf')) && (await C.allowedByRobots('https://robots.example/cl/x.pdf')), 'robots.txt honoured');
   console.log('causelist: ' + n + ' checks passed');
