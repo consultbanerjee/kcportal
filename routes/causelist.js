@@ -471,6 +471,9 @@ function startWorker() {
     const due = SLOTS.filter(([h, m]) => h * 60 + m <= mins && AI.getS(0, 'cl_slot_' + day + '_' + h + m, '') !== '1');
     if (!due.length) return;
     for (const [h, m] of due) AI.setS(0, 'cl_slot_' + day + '_' + h + m, '1');
+    // owner 11.12.2026: the court sites refuse our server (403), so the lists are now read from the Mac mini's Chrome through
+    // the Fetch Desk. The server-side fetch runs only if Super Admin turns cl_server_fetch on again.
+    if (AI.getS(0, 'cl_server_fetch', '0') !== '1') return;
     const last = due.find(([h]) => h === 21) || due[due.length - 1];
     try { await runOnce('slot ' + last[0] + ':' + String(last[1]).padStart(2, '0')); } catch (e) { console.error('causelist', e.message); }
   };
@@ -531,4 +534,4 @@ module.exports = (app) => {
     AI.setS(0, 'cl_sources', JSON.stringify(arr)); res.json({ ok: true });
   });
 };
-Object.assign(module.exports, { pollBoards, parseBoard, advocates, onCase, startWorker, listLinks, caseKeys, keysIn, scanPage, readList, parseDate, lineHas, benchOfMatter, benchOfList, normType, runOnce, isHoliday, nextWorkingDay, allowedByRobots });
+Object.assign(module.exports, { pollBoards, parseBoard, advocates, onCase, startWorker, listLinks, caseKeys, keysIn, scanPage, readList, parseDate, lineHas, benchOfMatter, benchOfList, normType, runOnce, isHoliday, nextWorkingDay, allowedByRobots, watchlist, sources, record, recordPossible, digest, canary, istNow, ymd, TMP, sweep });
