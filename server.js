@@ -134,6 +134,7 @@ require('./routes/aimail')(app);
 require('./routes/webmail')(app);
 require('./routes/landmarks')(app); // LANDMARKS-TAB
 require('./routes/centralacts')(app); // Books > Central Acts (statutes database in VLengine)
+require('./routes/lawmap')(app); // Books > Subjects and Acts: subject -> Act -> section notes -> judgments; repeal links both ways
 require('./routes/lawsets')(app); // Books > Law Sets (Act + Rules + notifications, house format)
 require('./routes/bills')(app); // Books > Bills (every Bill in Parliament, newest first; text by clause)
 require('./routes/legalai')(app); // AI-TAB
