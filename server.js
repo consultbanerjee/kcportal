@@ -212,6 +212,7 @@ if (require.main === module) {
   require('./routes/extras').startWorker();
   require('./routes/alerts').startWorker();
   require('./routes/ecourts').startWorker();
+  if (app.locals.hnDraftStart) app.locals.hnDraftStart(); // Gemini headnote drafts (owner 11.12.2026)
   require('./routes/caseargs').startWorker();
   require('./routes/casehistory').startWorker();
   require('./routes/wahub').startWorker();
