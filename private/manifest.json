@@ -37,7 +37,8 @@
     "views-fetchdesk",
     "views-sarthac",
     "views-mgap",
-    "views-mgap2"
+    "views-mgap2",
+    "views-caseflow"
   ],
   "sa": [
     "sa-core",
