@@ -35,7 +35,8 @@
     "views-lawsets",
     "views-bills",
     "views-fetchdesk",
-    "views-sarthac"
+    "views-sarthac",
+    "views-mgap"
   ],
   "sa": [
     "sa-core",
