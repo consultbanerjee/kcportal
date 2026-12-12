@@ -50,6 +50,17 @@ function syncCourt(t, m) {
   }
   return n;
 }
+
+// automatic lines from the firm's own side: invoice, payment, papers added. Written once each, from this feature's start;
+// a line the office has edited or removed is never written again (the key stays on the row).
+const AUTO_FROM = process.env.DIARY_AUTO_FROM || '2026-12-13';
+function syncFirm(t, m) {
+  const add = (ext, e) => { if (db.prepare('SELECT 1 FROM matter_diary WHERE matter_id=? AND ext_key=?').get(m.id, ext)) return; put(t, m.id, { ...e, source: 'auto', ext, byName: 'Portal' }); };
+  const rs = (p) => (Number(p) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  for (const i of db.prepare("SELECT * FROM invoices WHERE matter_id=? AND tenant_id=? AND created_at>=? AND status<>'cancelled'").all(m.id, t, AUTO_FROM)) add('inv:' + i.id, { date: i.inv_date, kind: 'note', title: 'Invoice raised', note: `Invoice ${i.inv_no} for Rs. ${rs(i.total_paise)}.` });
+  for (const p of db.prepare('SELECT p.*, i.inv_no FROM payments p JOIN invoices i ON i.id=p.invoice_id WHERE i.matter_id=? AND p.tenant_id=? AND p.created_at>=?').all(m.id, t, AUTO_FROM)) add('pay:' + p.id, { date: p.pay_date, kind: 'note', title: 'Payment received', note: `Rs. ${rs(p.amount_paise)} by ${p.mode} against invoice ${p.inv_no}.` });
+  for (const d of db.prepare('SELECT * FROM documents WHERE matter_id=? AND tenant_id=? AND created_at>=?').all(m.id, t, AUTO_FROM)) add('doc:' + d.id, { date: String(d.created_at).slice(0, 10), kind: 'note', title: 'Document added', note: d.name });
+}
 function stageOf(mid) {
   let cur = -1; for (const r of db.prepare('SELECT kind FROM matter_diary WHERE matter_id=? AND deleted_at IS NULL').all(mid)) cur = Math.max(cur, STAGE_OF[r.kind] ?? -1);
   const ec = db.prepare('SELECT status FROM matter_ecourt WHERE matter_id=?').get(mid); if (ec) { cur = Math.max(cur, 4); if (/dispos/i.test(ec.status || '')) cur = 5; }
@@ -92,7 +103,7 @@ module.exports = (app) => {
 
   app.get('/api/matters/:id/diary', L.requireLogin, (req, res) => {
     const m = matter(req, res); if (!m) return; const cli = req.user.role === 'client';
-    if (!cli) { try { syncCourt(T(req), m); } catch (e) { console.error('diary sync', e.message); } }
+    if (!cli) { try { syncCourt(T(req), m); syncFirm(T(req), m); } catch (e) { console.error('diary sync', e.message); } }
     let rows = db.prepare('SELECT * FROM matter_diary WHERE matter_id=? AND deleted_at IS NULL ORDER BY pos, id').all(m.id); if (cli) rows = rows.filter((r) => r.client_visible);
     res.json({ entries: rows.map((r) => shape(r, cli)), stages: STAGES, stage: cli ? null : stageOf(m.id), kinds: Object.entries(KINDS).map(([k, v]) => ({ kind: k, label: v[0], group: v[1] })), reply_days: replyDays(T(req)),
       can_edit: !cli && app.locals.matterAtLeast(req, m, 'work') });
@@ -110,7 +121,7 @@ module.exports = (app) => {
     D.audit(T(req), req.user.id, 'diary_added', 'matter', m.id, kind, req.ip); res.json({ ok: true, id });
   });
   app.put('/api/diary/:id', OFF, (req, res) => {
-    const [e, m] = entry(req, res, 'work'); if (!e) return; const b = req.body || {}, court = e.source !== 'manual';
+    const [e, m] = entry(req, res, 'work'); if (!e) return; const b = req.body || {}, court = false; // every line can be edited, court and automatic ones too (owner, 13.12.2026)
     log(e, req, 'edit');
     const date = !court && isDate(b.date) ? b.date : e.entry_date, kind = !court && KINDS[b.kind] ? b.kind : e.kind;
     db.prepare('UPDATE matter_diary SET entry_date=?, kind=?, title=?, note=?, link=?, client_visible=?, edited_at=? WHERE id=?').run(date, kind, court ? e.title : L.str(b.title ?? e.title, 200), L.str(b.note ?? e.note, 3000), L.str(b.link ?? e.link, 300), b.visible === undefined ? e.client_visible : (b.visible ? 1 : 0), new Date().toISOString(), e.id);
@@ -119,7 +130,7 @@ module.exports = (app) => {
   });
   app.delete('/api/diary/:id', OFF, (req, res) => {
     const [e] = entry(req, res, 'work'); if (!e) return;
-    if (e.source !== 'manual' && e.by_user !== req.user.id && req.user.role !== 'admin') { const m = db.prepare('SELECT * FROM matters WHERE id=?').get(e.matter_id); if (!app.locals.matterAtLeast(req, m, 'full')) return res.status(403).json({ error: 'Only someone with full access can remove a court entry.' }); }
+    if (e.source === 'court' && e.by_user !== req.user.id && req.user.role !== 'admin') { const m = db.prepare('SELECT * FROM matters WHERE id=?').get(e.matter_id); if (!app.locals.matterAtLeast(req, m, 'full')) return res.status(403).json({ error: 'Only someone with full access can remove a court entry.' }); }
     log(e, req, 'delete'); db.prepare('UPDATE matter_diary SET deleted_at=? WHERE id=?').run(new Date().toISOString(), e.id); res.json({ ok: true });
   });
   // your own order: send the entry ids in the order wanted (ids you did not send keep their place at the end)
@@ -137,4 +148,4 @@ module.exports = (app) => {
   });
   app.put('/api/diary/settings/reply-days', L.need('admin'), (req, res) => { AI.setS(T(req), 'diary_reply_days', String(Math.max(1, Math.min(180, L.int((req.body || {}).days, 15))))); res.json({ ok: true }); });
 };
-Object.assign(module.exports, { tick, startWorker, syncCourt, KINDS, stageOf, STAGES, put });
+Object.assign(module.exports, { tick, startWorker, syncCourt, syncFirm, KINDS, stageOf, STAGES, put });
