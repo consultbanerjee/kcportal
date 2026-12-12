@@ -17,7 +17,7 @@
       "routes": ["core", "team", "casedel", "casehistory", "diary", "notes2", "calendar", "causelist", "hearboard", "ecourts", "efiling", "moves", "register", "labels", "land", "practice", "mgap", "mgap2", "wsextra", "taskrem", "vclinks", "files", "contacts", "contacts2", "addressbook", "finder", "extras", "caseflow"],
       "views": ["views-office", "views-addressbook", "views-files", "views-cal", "views-ecourts", "views-land", "views-forums", "views-find", "views-taskrem", "views-hearboard", "views-workspace", "views-mgap", "views-mgap2", "views-v6", "views-caseflow"],
       "lib": ["vclinks", "vclinks-parse", "watches"],
-      "tables": ["clients", "matters", "hearings", "documents", "tasks", "task_notes", "dak", "notings", "register", "tickets", "cal_holidays", "cal_hide", "cal_birthdays", "cal_greet_log", "repo_links", "repo_hide"]
+      "tables": ["clients", "matters", "hearings", "documents", "tasks", "task_notes", "work_kinds", "matter_work", "dak", "notings", "register", "tickets", "cal_holidays", "cal_hide", "cal_birthdays", "cal_greet_log", "repo_links", "repo_hide"]
     },
     "research": {
       "title": "Research",
