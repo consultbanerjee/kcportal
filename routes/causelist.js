@@ -200,7 +200,7 @@ function scanPage(text, bench, want, ctx, found, advs, possible) {
     });
     // the firm's advocate named on a line whose case is not watched: a possible match for a person to confirm, never a case update
     if (advs && advs.length && possible && possible.length < 200 && !keys.some((k) => want.has(keyStr(bench, k))))
-      for (const a of advs) if (a.re.test(ln)) possible.push({ tid: a.tid, advocate: a.name, room: ctx.room || '', item: ctx.item || '', line: ln.replace(/\s+/g, ' ').trim().slice(0, 300) });
+      for (const a of advs) if (a.re.test(ln)) possible.push({ tid: a.tid, uid: a.uid, advocate: a.name, room: ctx.room || '', item: ctx.item || '', line: ln.replace(/\s+/g, ' ').trim().slice(0, 300) });
   }
 }
 async function readList(file, bench, want, advs) {
@@ -242,11 +242,12 @@ function advocates() {
       out.push({ tid: f.id, name: n, re: new RegExp('\\b' + parts.join('[\\s.]*') + '\\b', 'i') });
     }
   }
+  try { out.push(...require('../lib/watches').entries()); } catch (e) { /* watches are optional */ }
   return out;
 }
 function recordPossible(row, src, possible) {
   const ins = db.prepare('INSERT OR IGNORE INTO cause_possible(tenant_id,list_id,list_date,source,advocate,line,room,item) VALUES (?,?,?,?,?,?,?,?)');
-  let n = 0; db.transaction(() => { for (const p of possible) n += ins.run(p.tid, row.id, row.list_date || '', src.key, p.advocate, p.line, p.room, p.item).changes; })();
+  let n = 0; db.transaction(() => { for (const p of possible) { const c = ins.run(p.tid, row.id, row.list_date || '', src.key, p.advocate, p.line, p.room, p.item).changes; n += c; if (c && p.uid) require('../lib/watches').alert(p, row, src); } })();
   return n;
 }
 
