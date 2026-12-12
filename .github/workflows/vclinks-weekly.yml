@@ -1,0 +1,21 @@
+# Weekly court VC (Join VC) links: reads the Calcutta High Court's published daily cause lists and sends the Zoom link of each court room
+# to the portal. Backup route for when the court site refuses the portal's own server. Needs repository secrets VC_TOKEN (shown to the
+# Super Admin at /api/platform/vclinks) and optionally VC_URL (default https://app.vakpatilabs.com).
+name: vclinks-weekly
+on:
+  schedule:
+    - cron: '30 22 * * 6'   # Saturday 22:30 UTC = Sunday 04:00 IST
+  workflow_dispatch: {}
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Read lists and send links
+        env:
+          VC_TOKEN: ${{ secrets.VC_TOKEN }}
+          VC_URL: ${{ secrets.VC_URL }}
+        run: node scripts/vclinks-push.js
