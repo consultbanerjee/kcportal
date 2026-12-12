@@ -219,7 +219,7 @@ function ital(h) { return String(h).replace(ITAL_RE, '$1<em>$2</em>'); }
 function jhead(d) {
   var m = [d.case_no, d.decision_date, d.citation].filter(Boolean).join('  ·  ');
   var b = d.bench || d.judge || '';
-  return '<div class="jhead"><div class="jh-top"><span class="jh-brand">KC LEGAL · Case Law</span></div><div class="jh-court">' + esc(d.court_name || d.court || '') + '</div><div class="jh-title">' + esc(d.title || '') + '</div><div class="jh-meta">' + esc(m) + '</div>' + (b ? '<div class="jh-bench">' + esc(b) + '</div>' : '') + '</div>';
+  return '<div class="jhead"><div class="jh-top"><span class="jh-brand">Vakpati · Case Law</span></div><div class="jh-court">' + esc(d.court_name || d.court || '') + '</div><div class="jh-title">' + esc(d.title || '') + '</div><div class="jh-meta">' + esc(m) + '</div>' + (b ? '<div class="jh-bench">' + esc(b) + '</div>' : '') + '</div>';
 }
 document.addEventListener('click', function (e) {
   var c = e.target.closest && e.target.closest('#jclose'); if (!c) return;
