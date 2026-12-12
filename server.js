@@ -49,6 +49,7 @@ require('./routes/efiling')(app);
 require('./routes/finder')(app);
 require('./routes/filingprep')(app);
 require('./routes/vclinks')(app);
+require('./routes/mgap')(app);
 require('./routes/samparkbridge')(app);
 // after a client / lead / matter is saved: push to Google Contacts, and greet a client whose WhatsApp number was just added
 // any change to documents or to a client (new reference, rename, upload, move, delete) goes to Google Drive within a moment
@@ -197,6 +198,7 @@ if (require.main === module) {
   require('./routes/drive').startWorker();
   require('./routes/causelist').startWorker();
   require('./lib/vclinks').startWorker();
+  require('./routes/mgap').startWorker();
   require('./routes/serverinfo').startWorker();
   require('./routes/guidelines').startWorker();
   require('./routes/meet').startWorker();
