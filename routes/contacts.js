@@ -133,8 +133,11 @@ function touch(t) { if (pend.has(t) || !Drive.canContacts(t) || AI.getS(t, 'cont
 
 module.exports = (app) => {
   const T = (req) => req.user.tenant_id, gate = L.need('admin', 'advocate');
-  app.get('/api/contacts', gate, (req, res) => { const t = T(req); let last = null; try { last = JSON.parse(AI.getS(t, 'contacts_last') || 'null'); } catch (e) {}
-    res.json({ ready: Drive.canContacts(t), auto: AI.getS(t, 'contacts_auto', '1') === '1', last, error: AI.getS(t, 'contacts_error') || '', linked: db.prepare('SELECT COUNT(*) n FROM clients WHERE tenant_id=? AND gc_resource IS NOT NULL').get(t).n }); });
+  // The Contacts screen (contacts2.js) also answers GET /api/contacts and is mounted first, so the sync status has its own address too.
+  const status = (req, res) => { const t = T(req); let last = null; try { last = JSON.parse(AI.getS(t, 'contacts_last') || 'null'); } catch (e) {}
+    res.json({ ready: Drive.canContacts(t), auto: AI.getS(t, 'contacts_auto', '1') === '1', last, error: AI.getS(t, 'contacts_error') || '', linked: db.prepare('SELECT COUNT(*) n FROM clients WHERE tenant_id=? AND gc_resource IS NOT NULL').get(t).n }); };
+  app.get('/api/contacts', gate, status);
+  app.get('/api/contacts/sync-status', gate, status);
   app.put('/api/contacts', L.need('admin'), (req, res) => { AI.setS(T(req), 'contacts_auto', req.body.auto ? '1' : '0'); res.json({ ok: true }); });
   app.post('/api/clients/dedupe', L.need('admin'), (req, res) => { const r = mergeDuplicates(T(req)); audit(T(req), req.user.id, 'clients_dedupe', 'clients', 0, JSON.stringify(r), L.ip(req)); res.json(r); });
 app.post('/api/contacts/sync', gate, async (req, res) => {

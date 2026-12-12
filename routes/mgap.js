@@ -10,10 +10,9 @@ const crypto = require('crypto');
 const L = require('../lib');
 const AI = require('../aicore');
 const { db, audit } = L;
+require('../lib/notifschema');
 
 db.exec(`
-CREATE TABLE IF NOT EXISTS notif (id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, user_id INTEGER NOT NULL, kind TEXT, title TEXT NOT NULL, body TEXT, link TEXT, dedupe TEXT NOT NULL, read_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, dedupe));
-CREATE INDEX IF NOT EXISTS ix_notif_user ON notif(user_id, read_at, id);
 CREATE TABLE IF NOT EXISTS ics_tokens (user_id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, token TEXT NOT NULL UNIQUE, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 `);
 try { db.exec('ALTER TABLE matters ADD COLUMN cf1 TEXT'); } catch (e) { /* already there */ }
