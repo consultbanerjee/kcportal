@@ -1,0 +1,77 @@
+{
+  "_about": "CHAPTER MAP (owner, 13.12.2026). Every code file and every database table belongs to exactly one chapter, so a team can rebuild one chapter without disturbing another. Files are NOT moved: this registry is the single source of truth. Regenerate the report (lib/chaptermap.json and CHAPTERS.md) with: node tools/inventory.js",
+  "chapters": {
+    "kernel": {
+      "title": "Kernel",
+      "does": "Login, roles, firms, settings, audit, database, storage link, deploy tools, Super Admin",
+      "root": ["server.js", "lib.js", "db.js", "aicore.js", "aiproviders.js", "build.js"],
+      "routes": ["auth", "platform", "superadmin", "control", "shield", "serverinfo", "activity", "journal", "acctdel", "aiadmin", "xlsxw", "drive", "alerts", "modules"],
+      "views": ["sa-core", "sa-config", "sa-journal", "sa-dash", "sa-engine", "sa-modules", "views-select", "views-alerts"],
+      "lib": ["notifschema"],
+      "tables": ["tenants", "users", "sessions", "counters", "audit_log", "firm_settings", "ai_usage", "drive_folders", "drive_tombstones", "fs_nodes"]
+    },
+    "practice": {
+      "title": "Practice",
+      "does": "Clients, cases, case diary, cause lists, eCourts, calendar, file movement, registers, contacts, land records",
+      "root": ["ecourtpdf.js", "landparse.js"],
+      "routes": ["core", "team", "casedel", "casehistory", "diary", "notes2", "calendar", "causelist", "hearboard", "ecourts", "efiling", "moves", "register", "labels", "land", "practice", "mgap", "mgap2", "wsextra", "taskrem", "vclinks", "files", "contacts", "contacts2", "addressbook", "finder", "extras", "caseflow"],
+      "views": ["views-office", "views-addressbook", "views-files", "views-cal", "views-ecourts", "views-land", "views-forums", "views-find", "views-taskrem", "views-hearboard", "views-workspace", "views-mgap", "views-mgap2", "views-v6", "views-caseflow"],
+      "lib": ["vclinks", "vclinks-parse", "watches"],
+      "tables": ["clients", "matters", "hearings", "documents", "tasks", "task_notes", "dak", "notings", "register", "tickets", "cal_holidays", "cal_hide", "cal_birthdays", "cal_greet_log", "repo_links", "repo_hide"]
+    },
+    "research": {
+      "title": "Research",
+      "does": "Judgments, landmarks, headnotes, subjects and Acts, statute library, Law Sets, Bills, Sarthac, engine bridge",
+      "root": [],
+      "routes": ["caselaw", "research", "landmarks", "lawmap", "lawsets", "bills", "centralacts", "statupdates", "ssu", "statute-ui", "judgexport", "legalai", "guidelines", "sarthac-admin", "sarthac-fetch", "sarthac-relay", "sarthac-ui", "ingest", "ingest-sarthac"],
+      "views": ["views-research", "views-desk", "views-landmarks", "views-legalai", "views-books", "views-statutes", "views-lawmap", "views-acts", "views-lawsets", "views-bills", "views-sarthac", "views-repo"],
+      "lib": ["exportjudgment", "headnote", "hndraft", "lawmap", "lawreport", "lawsetpdf", "searchclient"],
+      "tables": ["judgments"]
+    },
+    "drafting": {
+      "title": "Drafting",
+      "does": "AI draft, letters, templates, written arguments, filing preparation",
+      "root": ["draftdoc.js", "drafthouse.js", "writdoc.js", "exportdoc.js"],
+      "routes": ["aidraft", "caseargs", "template", "filingprep"],
+      "views": ["views-ai", "views-args"],
+      "lib": [],
+      "tables": ["letters", "ai_drafts", "tenant_templates"]
+    },
+    "connect": {
+      "title": "Connect",
+      "does": "Mail, WhatsApp, Sampark, website chat, leads, appointments, grievances, voice, scheduled sending",
+      "root": ["chatkb.js", "news.js"],
+      "routes": ["webmail", "aimail", "whatsapp", "wahub", "samparkbridge", "aichat", "chatfaq", "enquiry", "business", "grievance", "clientnotice", "clientconsent", "meet", "schedsend", "senddoc", "voicecmd", "voicenotes", "recordings", "news", "quote"],
+      "views": ["views-mail", "views-wa", "views-sched", "views-voice"],
+      "lib": [],
+      "tables": ["messages", "wa_messages", "leads", "lead_notes", "consult_types", "consult_fees", "availability", "appointments", "chat_sessions", "chat_messages", "mail_messages", "mail_replies", "client_consents"]
+    },
+    "money": {
+      "title": "Money",
+      "does": "Invoices, payments, accounts, payees, bank statements, fee memos, online collection",
+      "root": [],
+      "routes": ["books", "clientbooks", "finalaccts", "bankmail", "bankstmt", "payees", "invsend", "reminders", "upi", "utrclaims", "gateway", "memos"],
+      "views": ["views-billing", "views-acc"],
+      "lib": [],
+      "tables": ["invoices", "invoice_items", "payments", "cash_entries", "bank_txns", "bank_imports", "bank_import_errors", "bank_rules", "reminder_log", "payees", "pay_schedules", "payee_payments", "expenses", "sub_invoices", "acc_heads", "recurring_invoices", "invoice_send_log"]
+    },
+    "fetch": {
+      "title": "Fetch and Automation",
+      "does": "Fetch Desk, engine jobs, scheduled-task endpoints",
+      "root": [],
+      "routes": ["fetchdesk", "engineadmin"],
+      "views": ["views-fetchdesk"],
+      "lib": ["fetchdesk", "deskwire"],
+      "tables": []
+    },
+    "clientportal": {
+      "title": "Client portal",
+      "does": "Everything the client login sees; owns no tables",
+      "root": [],
+      "routes": ["portalctl"],
+      "views": ["views-client"],
+      "lib": [],
+      "tables": []
+    }
+  }
+}
