@@ -44,6 +44,7 @@ require('./routes/wahub')(app);
 require('./routes/taskrem')(app);
 require('./routes/hearboard')(app);
 require('./routes/engineadmin')(app);
+require('./routes/modules')(app);
 require('./routes/practice')(app);
 require('./routes/efiling')(app);
 require('./routes/finder')(app);
