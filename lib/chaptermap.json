@@ -164,7 +164,7 @@
     "private/sa-core.js (1)",
     "private/sa-dash.js (2)"
    ],
-   "lines": 4028
+   "lines": 4029
   },
   "practice": {
    "title": "Practice",
@@ -177,6 +177,7 @@
     "lib/watches.js",
     "private/views-addressbook.js",
     "private/views-cal.js",
+    "private/views-caseflow.js",
     "private/views-ecourts.js",
     "private/views-files.js",
     "private/views-find.js",
@@ -192,6 +193,7 @@
     "routes/addressbook.js",
     "routes/calendar.js",
     "routes/casedel.js",
+    "routes/caseflow.js",
     "routes/casehistory.js",
     "routes/causelist.js",
     "routes/contacts.js",
@@ -245,6 +247,8 @@
     "GET /api/calendar",
     "GET /api/calendar/birthdays",
     "GET /api/calendar/settings",
+    "GET /api/caseflow/clients",
+    "GET /api/caseflow/settings",
     "GET /api/causelist/hits",
     "GET /api/causelist/possible",
     "GET /api/causelist/settings",
@@ -354,6 +358,8 @@
     "POST /api/calendar/birthdays/import",
     "POST /api/calendar/holidays",
     "POST /api/calendar/refresh",
+    "POST /api/caseflow/backfill",
+    "POST /api/caseflow/entry",
     "POST /api/causelist/possible/:id",
     "POST /api/clients",
     "POST /api/clients/:id/login",
@@ -436,6 +442,7 @@
     "PUT /api/calendar/birthdays/:id",
     "PUT /api/calendar/holidays/:id",
     "PUT /api/calendar/settings",
+    "PUT /api/caseflow/settings",
     "PUT /api/causelist/settings",
     "PUT /api/clients/:id",
     "PUT /api/consents/notice",
@@ -474,6 +481,7 @@
     "/addressbook",
     "/appointments",
     "/calendar",
+    "/cases-by-client",
     "/causelist",
     "/clients",
     "/conflicts",
@@ -497,6 +505,7 @@
     "/messages",
     "/moves",
     "/myfiles",
+    "/new-entry",
     "/pipeline",
     "/plan",
     "/register",
@@ -574,7 +583,7 @@
     "private/views-taskrem.js (1)",
     "lib/vclinks.js (1)"
    ],
-   "lines": 7308
+   "lines": 7486
   },
   "research": {
    "title": "Research",
@@ -1325,10 +1334,7 @@
  },
  "problems": {
   "unassigned": [],
-  "missing": [
-   "routes/caseflow.js",
-   "private/views-caseflow.js"
-  ],
+  "missing": [],
   "in_two_chapters": [],
   "tables_without_owner": [],
   "tables_defined_twice": [],
@@ -1400,6 +1406,7 @@
   "practice": [
    "routes/calendar.js -> tenants (kernel)",
    "routes/casedel.js -> invoices (money), users (kernel)",
+   "routes/caseflow.js -> tenants (kernel)",
    "routes/casehistory.js -> fs_nodes (kernel), letters (drafting), tenant_templates (drafting), tenants (kernel), users (kernel)",
    "routes/causelist.js -> alerts (kernel), tenants (kernel), users (kernel)",
    "routes/contacts.js -> firm_settings (kernel)",
@@ -1427,5 +1434,5 @@
    "routes/portalctl.js -> audit_log (kernel), clients (practice), fs_nodes (kernel), invoices (money), letters (drafting), matters (practice), payments (money), users (kernel)"
   ]
  },
- "cross_count": 209
+ "cross_count": 210
 }
