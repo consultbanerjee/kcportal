@@ -248,6 +248,7 @@
     "GET /api/calendar/birthdays",
     "GET /api/calendar/settings",
     "GET /api/caseflow/clients",
+    "GET /api/caseflow/kinds",
     "GET /api/caseflow/settings",
     "GET /api/causelist/hits",
     "GET /api/causelist/possible",
@@ -360,6 +361,8 @@
     "POST /api/calendar/refresh",
     "POST /api/caseflow/backfill",
     "POST /api/caseflow/entry",
+    "POST /api/caseflow/kinds",
+    "POST /api/caseflow/kinds/:id/merge",
     "POST /api/causelist/possible/:id",
     "POST /api/clients",
     "POST /api/clients/:id/login",
@@ -442,6 +445,7 @@
     "PUT /api/calendar/birthdays/:id",
     "PUT /api/calendar/holidays/:id",
     "PUT /api/calendar/settings",
+    "PUT /api/caseflow/kinds/:id",
     "PUT /api/caseflow/settings",
     "PUT /api/causelist/settings",
     "PUT /api/clients/:id",
@@ -549,6 +553,7 @@
     "matter_move_log",
     "matter_moves",
     "matter_team",
+    "matter_work",
     "matters",
     "notings",
     "register",
@@ -563,7 +568,8 @@
     "time_entries",
     "time_timers",
     "vc_runs",
-    "watches"
+    "watches",
+    "work_kinds"
    ],
    "timers": [
     "routes/calendar.js (1)",
@@ -583,7 +589,7 @@
     "private/views-taskrem.js (1)",
     "lib/vclinks.js (1)"
    ],
-   "lines": 7486
+   "lines": 7537
   },
   "research": {
    "title": "Research",
