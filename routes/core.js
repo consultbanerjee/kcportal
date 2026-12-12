@@ -94,7 +94,7 @@ module.exports = (app) => {
     const client = db.prepare('SELECT id FROM clients WHERE id=? AND tenant_id=?').get(L.int(req.body.client_id), T(req));
     const title = L.str(req.body.title, 250);
     if (!L.must(res, client && title, 'Choose a client and enter the matter title.')) return;
-    if (!require('./clientconsent').ok(T(req), client.id)) return res.status(409).json({ error: 'This client has not given consent yet. Ask the client to accept it in the portal (Consent), or record it under Consents, before taking up the work.' });
+    // Opening a file needs no client consent (owner, 13.12.2026); consent is asked only when the client logs in to the portal.
     const { n, year } = nextNumber(T(req), 'matter');
     const file_no = `${(db.prepare('SELECT prefix FROM tenants WHERE id=?').get(T(req)) || {}).prefix || 'KC'}/M/${pad(n)}/${year}`;
     const r = db.prepare(`INSERT INTO matters(tenant_id,client_id,file_no,title,forum,case_no,opposite_party,stage,assigned_to,summary,created_by)

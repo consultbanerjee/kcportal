@@ -26,15 +26,35 @@ function openMatter(t, clientId, userId, f) {
   try { require('./causelist').onCase(r.lastInsertRowid); } catch (e) {}
   return { id: r.lastInsertRowid, file_no };
 }
-// a general file for every client that has none; clients whose consent is still awaited are left for later
+// a general file for every client that has none (no consent is needed to open a file; consent is asked at the client's own login)
 function sweep(t, userId) {
-  const Consent = require('./clientconsent'); const out = { opened: 0, waiting_consent: 0 };
+  const out = { opened: 0, waiting_consent: 0 };
   for (const c of noFile(t)) {
-    if (!Consent.ok(t, c.id)) { out.waiting_consent++; continue; }
     openMatter(t, c.id, userId, { title: `${c.name} - General / Advisory`, stage: 'Advisory', summary: 'General file opened automatically: consultation, notices and advice for this client are kept here until a separate case is opened.', auto: true });
     out.opened++;
   }
   return out;
+}
+
+// ---- Kinds of work: an open list. Typing a new kind in the box saves it; Super Admin / firm Admin tidy the list. ----
+db.exec("CREATE TABLE IF NOT EXISTS work_kinds (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL, name TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'Consultation', goes_to_court INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, uses INTEGER NOT NULL DEFAULT 0, created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')))");
+db.exec("CREATE TABLE IF NOT EXISTS matter_work (matter_id INTEGER PRIMARY KEY, tenant_id INTEGER NOT NULL, kind_id INTEGER NOT NULL)");
+const STAGES = ['Consultation', 'Notice', 'Court case', 'Advisory'];
+const STAGE_KEY = { Consultation: 'consultation', Notice: 'notice', 'Court case': 'case', Advisory: 'advisory' };
+const SEED = [['Consultation', 'Consultation', 0], ['Legal notice', 'Notice', 0], ['Reply to a notice', 'Notice', 0], ['Court case - draft, file and appear', 'Court case', 1], ['Appearance only', 'Court case', 1], ['Arbitration', 'Court case', 1], ['Receiver / court-appointed', 'Court case', 1], ['Sale or lease deed', 'Consultation', 0], ['Advisory', 'Advisory', 0]];
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9ऀ-ॿঀ-৿ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+function kindsOf(t) {
+  if (!db.prepare('SELECT 1 FROM work_kinds WHERE tenant_id=? LIMIT 1').get(t)) { const ins = db.prepare('INSERT INTO work_kinds(tenant_id,name,stage,goes_to_court) VALUES (?,?,?,?)'); db.transaction(() => SEED.forEach((k) => ins.run(t, k[0], k[1], k[2])))(); }
+  return db.prepare('SELECT * FROM work_kinds WHERE tenant_id=? ORDER BY uses DESC, name COLLATE NOCASE').all(t);
+}
+// the kind a typed name stands for: an existing one (a hidden one comes back), else a new one is saved
+function resolveKind(t, name, userId, stage) {
+  const n = norm(name); if (!n) return null;
+  const hit = kindsOf(t).find((k) => norm(k.name) === n);
+  if (hit) { if (hit.hidden) db.prepare('UPDATE work_kinds SET hidden=0 WHERE id=?').run(hit.id); return hit; }
+  const st = STAGES.includes(stage) ? stage : 'Consultation';
+  const r = db.prepare('INSERT INTO work_kinds(tenant_id,name,stage,goes_to_court,created_by) VALUES (?,?,?,?,?)').run(t, String(name).trim().slice(0, 120), st, st === 'Court case' ? 1 : 0, userId || null);
+  return db.prepare('SELECT * FROM work_kinds WHERE id=?').get(r.lastInsertRowid);
 }
 
 module.exports = (app) => {
@@ -66,9 +86,36 @@ module.exports = (app) => {
     res.json({ clients: rows, total: rows.length, without_file: rows.filter((r) => !r.cases).length });
   });
 
+
+  app.get('/api/caseflow/kinds', OFF, (req, res) => res.json({ kinds: kindsOf(T(req)).filter((k) => !k.hidden || req.query.all === '1'), stages: STAGES }));
+  app.post('/api/caseflow/kinds', OFF, (req, res) => {
+    const t = T(req), name = L.str(req.body && req.body.name, 120).trim();
+    if (!L.must(res, name.length >= 2, 'Type the kind of work.')) return;
+    const n = norm(name), same = kindsOf(t).filter((k) => norm(k.name) === n);
+    if (same.length) { if (same[0].hidden) db.prepare('UPDATE work_kinds SET hidden=0 WHERE id=?').run(same[0].id); return res.json({ kind: same[0], existed: true }); }
+    const like = kindsOf(t).filter((k) => !k.hidden && (norm(k.name).includes(n) || n.includes(norm(k.name)))).slice(0, 5);
+    if (like.length && !(req.body && req.body.force)) return res.status(409).json({ error: 'A similar kind of work exists.', choices: like.map((k) => ({ id: k.id, name: k.name })) });
+    const k = resolveKind(t, name, req.user.id, req.body && req.body.stage); audit(t, req.user.id, 'work_kind_added', 'work_kind', k.id, k.name, L.ip(req)); res.json({ kind: k });
+  });
+  app.put('/api/caseflow/kinds/:id', ADMIN, (req, res) => {
+    const t = T(req), k = db.prepare('SELECT * FROM work_kinds WHERE id=? AND tenant_id=?').get(L.int(req.params.id), t); if (!k) return res.status(404).json({ error: 'Not found.' });
+    const b = req.body || {}, name = b.name !== undefined ? L.str(b.name, 120).trim() : k.name, stage = STAGES.includes(b.stage) ? b.stage : k.stage;
+    if (!L.must(res, name.length >= 2, 'Name is required.')) return;
+    db.prepare('UPDATE work_kinds SET name=?, stage=?, goes_to_court=?, hidden=? WHERE id=?').run(name, stage, b.goes_to_court !== undefined ? (b.goes_to_court ? 1 : 0) : k.goes_to_court, b.hidden !== undefined ? (b.hidden ? 1 : 0) : k.hidden, k.id);
+    audit(t, req.user.id, 'work_kind_changed', 'work_kind', k.id, name, L.ip(req)); res.json({ kind: db.prepare('SELECT * FROM work_kinds WHERE id=?').get(k.id) });
+  });
+  app.post('/api/caseflow/kinds/:id/merge', ADMIN, (req, res) => {
+    const t = T(req), a = db.prepare('SELECT * FROM work_kinds WHERE id=? AND tenant_id=?').get(L.int(req.params.id), t), b = db.prepare('SELECT * FROM work_kinds WHERE id=? AND tenant_id=?').get(L.int(req.body && req.body.into), t);
+    if (!a || !b || a.id === b.id) return res.status(400).json({ error: 'Choose a different kind to merge into.' });
+    db.transaction(() => { db.prepare('UPDATE matter_work SET kind_id=? WHERE kind_id=? AND tenant_id=?').run(b.id, a.id, t); db.prepare('UPDATE work_kinds SET uses=uses+? WHERE id=?').run(a.uses, b.id); db.prepare('DELETE FROM work_kinds WHERE id=?').run(a.id); })();
+    audit(t, req.user.id, 'work_kind_merged', 'work_kind', b.id, a.name + ' -> ' + b.name, L.ip(req)); res.json({ ok: true });
+  });
+
   // New entry: one form. Steps are done one by one; each later step is skipped (and said so) if it cannot be done.
   app.post('/api/caseflow/entry', OFF, (req, res) => {
-    const t = T(req), b = req.body || {}, c = b.client || {}, kind = KIND[b.kind] ? b.kind : 'consultation', out = { steps: [] };
+    const t = T(req), b = req.body || {}, c = b.client || {}, out = { steps: [] };
+    const wk = L.str(b.work, 120).trim() ? resolveKind(t, b.work, req.user.id, b.stage) : null;
+    const kind = wk ? (STAGE_KEY[wk.stage] || 'consultation') : (KIND[b.kind] ? b.kind : 'consultation');
     let client = b.client_id ? db.prepare('SELECT * FROM clients WHERE id=? AND tenant_id=?').get(L.int(b.client_id), t) : null;
     if (b.client_id && !client) return res.status(404).json({ error: 'Client not found.' });
     if (!client) {
@@ -85,11 +132,11 @@ module.exports = (app) => {
       try { require('./drive').kick(t); require('./contacts').touch(t); } catch (e) {}
     } else out.steps.push('Existing client used');
     out.client_id = client.id;
-    if (!require('./clientconsent').ok(t, client.id)) { out.needs_consent = true; out.steps.push('Case not opened: the client has not given consent yet (Consents). Record it, then open the case.'); return res.json(out); }
     const opp = L.str(b.opposite_party, 250), date = L.isDate(b.date) ? b.date : today();
-    const title = L.str(b.title, 250) || (kind === 'case' ? `${client.name} v. ${opp || '_ _ _ _'}` : kind === 'notice' ? `Notice to ${opp || '_ _ _ _'} (${client.name})` : `${client.name} - ${KIND[kind][0]}`);
+    const title = L.str(b.title, 250) || (kind === 'case' ? `${client.name} v. ${opp || '_ _ _ _'}` : kind === 'notice' ? `Notice to ${opp || '_ _ _ _'} (${client.name})` : `${client.name} - ${wk ? wk.name : KIND[kind][0]}`);
     const m = openMatter(t, client.id, req.user.id, { title, forum: L.str(b.forum, 200), case_no: L.str(b.case_no, 100), opposite_party: opp, stage: KIND[kind][0], assigned_to: L.int(b.assigned_to) || null, summary: L.str(b.summary, 3000), ip: L.ip(req) });
-    out.matter_id = m.id; out.file_no = m.file_no; out.steps.push('Case file ' + m.file_no + ' opened (' + KIND[kind][0] + ')');
+    if (wk) { db.prepare('INSERT OR REPLACE INTO matter_work(matter_id,tenant_id,kind_id) VALUES (?,?,?)').run(m.id, t, wk.id); db.prepare('UPDATE work_kinds SET uses=uses+1 WHERE id=?').run(wk.id); out.work = wk.name; }
+    out.matter_id = m.id; out.file_no = m.file_no; out.steps.push('Case file ' + m.file_no + ' opened (' + (wk ? wk.name : KIND[kind][0]) + ')');
     const note = L.str(b.note, 3000);
     try {
       const Diary = require('./diary'), dk = kind === 'case' && L.str(b.case_no, 100) ? 'filed' : KIND[kind][1];
