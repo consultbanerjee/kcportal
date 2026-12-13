@@ -111,6 +111,37 @@ module.exports = (app) => {
     audit(t, req.user.id, 'work_kind_merged', 'work_kind', b.id, a.name + ' -> ' + b.name, L.ip(req)); res.json({ ok: true });
   });
 
+  // the firm's advocates, for "who appeared"
+  app.get('/api/caseflow/advocates', OFF, (req, res) => res.json({ advocates: db.prepare("SELECT id, name FROM users WHERE tenant_id=? AND role IN ('admin','advocate') AND IFNULL(active,1)=1 ORDER BY name COLLATE NOCASE").all(T(req)) }));
+  // REGISTERED: the case has been filed and given a number. It joins Court Cases (court + number), the cause-list watch starts,
+  // and the Case Diary records it, with the next date and, if given, who appeared. Done once per case; doing it again corrects the details.
+  app.post('/api/caseflow/registered/:id', OFF, (req, res) => {
+    const t = T(req), b = req.body || {}, m = db.prepare('SELECT * FROM matters WHERE id=? AND tenant_id=?').get(L.int(req.params.id), t);
+    if (!m) return res.status(404).json({ error: 'Case not found.' });
+    if (app.locals.matterAtLeast && !app.locals.matterAtLeast(req, m, 'work')) return res.status(403).json({ error: 'You have view-only access to this case.' });
+    const forum = L.str(b.court, 200).trim(), caseNo = L.str(b.case_no, 100).trim(), date = L.isDate(b.date) ? b.date : today();
+    if (!L.must(res, forum && caseNo, 'Give the court and the case number.')) return;
+    const same = db.prepare("SELECT id, title, file_no FROM matters WHERE tenant_id=? AND id<>? AND status<>'deleted' AND LOWER(TRIM(case_no))=? AND LOWER(TRIM(forum))=?").all(t, m.id, caseNo.toLowerCase(), forum.toLowerCase());
+    if (same.length && !b.force) return res.status(409).json({ error: 'This case number is already on another file.', choices: same.map((x) => ({ id: x.id, name: x.file_no + ' - ' + x.title })) });
+    const out = { steps: [] };
+    db.prepare("UPDATE matters SET forum=?, case_no=?, stage='Court case' WHERE id=?").run(forum, caseNo, m.id);
+    audit(t, req.user.id, 'case_registered', 'matter', m.id, forum + ' ' + caseNo, L.ip(req)); out.steps.push(`Registered in ${forum} as ${caseNo}; the case is now in Court Cases`);
+    try { require('./causelist').onCase(m.id); out.steps.push('Cause-list watch started'); } catch (e) { out.steps.push('Cause-list watch not started: ' + e.message); }
+    try {
+      const Diary = require('./diary'), who = { by: req.user.id, byName: req.user.name };
+      const ext = 'registered';
+      const has = db.prepare('SELECT id FROM matter_diary WHERE matter_id=? AND ext_key=?').get(m.id, ext);
+      const note = [forum, caseNo, b.next_date && L.isDate(b.next_date) ? 'Next date: ' + b.next_date : ''].filter(Boolean).join(' · ');
+      if (has) db.prepare('UPDATE matter_diary SET entry_date=?, note=?, edited_at=?, deleted_at=NULL WHERE id=?').run(date, note, new Date().toISOString(), has.id);
+      else Diary.put(t, m.id, { date, kind: 'filed', title: 'Registered', note, source: 'auto', ext, ...who });
+      out.steps.push('Case Diary: registration recorded');
+      const names = Array.isArray(b.appeared) ? b.appeared.map((x) => L.str(x, 80)).filter(Boolean) : [];
+      if (names.length) { Diary.put(t, m.id, { date: L.isDate(b.appeared_on) ? b.appeared_on : date, kind: 'hearing', title: 'Appeared', note: 'Appeared: ' + names.join(', ') + (L.str(b.purpose, 250) ? ' · ' + L.str(b.purpose, 250) : ''), ...who }); out.steps.push('Case Diary: appearance recorded'); }
+    } catch (e) { out.steps.push('Case Diary not written: ' + e.message); }
+    if (L.isDate(b.next_date)) { db.prepare('INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,outcome,next_date) VALUES (?,?,?,?,?,?)').run(t, m.id, date, L.str(b.purpose, 250), '', b.next_date); out.steps.push('Next date set'); }
+    out.matter_id = m.id; res.json(out);
+  });
+
   // New entry: one form. Steps are done one by one; each later step is skipped (and said so) if it cannot be done.
   app.post('/api/caseflow/entry', OFF, (req, res) => {
     const t = T(req), b = req.body || {}, c = b.client || {}, out = { steps: [] };
