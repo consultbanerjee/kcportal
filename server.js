@@ -197,7 +197,7 @@ setInterval(() => { try { db.prepare('DELETE FROM sessions WHERE expires_at<?').
 
 if (require.main === module) {
   const port = process.env.PORT || 3000;
-  app.listen(port, () => console.log('KC LEGAL portal listening on', port));
+  app.listen(port, () => console.log('Vakpati portal listening on', port));
   require('./routes/aimail').startWorker();
   require('./routes/drive').startWorker();
   require('./routes/causelist').startWorker();
