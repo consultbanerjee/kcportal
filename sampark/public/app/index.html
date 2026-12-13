@@ -86,7 +86,7 @@ a{color:var(--blue)}
     <div class="err" id="re"></div>
     <button class="btn" id="rb">Create account</button> <button class="btn ghost" id="toIn">I have an account</button>
   </div>
-  <p class="s" style="margin-top:16px;font-size:13px">KC LEGAL portal users: open Sampark from the portal and you are signed in automatically.</p>
+  <p class="s" style="margin-top:16px;font-size:13px">Vakpati portal users: open Sampark from the portal and you are signed in automatically.</p>
 </div>
 
 <div id="main" class="hide">
@@ -123,7 +123,7 @@ a{color:var(--blue)}
     });
   }
   function signOut(silent) { try { localStorage.removeItem(KEY); } catch (e) {} tok = null; if (ws) { ws.onclose = null; ws.close(); } if (!silent) location.reload(); else showAuth(); }
-  function showAuth() { if (BASE) { $('auth').classList.remove('hide'); $('fIn').innerHTML = '<p>Please sign in to the KC LEGAL portal first, then open Sampark again from the portal.</p><p style="margin-top:12px"><a class="btn" href="/#/login" style="text-decoration:none">Open portal sign-in</a></p>'; $('fReg').classList.add('hide'); return; } $('auth').classList.remove('hide'); $('main').classList.add('hide'); }
+  function showAuth() { if (BASE) { $('auth').classList.remove('hide'); $('fIn').innerHTML = '<p>Please sign in to the Vakpati portal first, then open Sampark again from the portal.</p><p style="margin-top:12px"><a class="btn" href="/#/login" style="text-decoration:none">Open portal sign-in</a></p>'; $('fReg').classList.add('hide'); return; } $('auth').classList.remove('hide'); $('main').classList.add('hide'); }
   function start(t, u) { tok = t; me = u; try { localStorage.setItem(KEY, t); } catch (e) {} $('auth').classList.add('hide'); $('main').classList.remove('hide'); $('meName').textContent = me.name + (me.phone ? ' · +' + me.phone : ''); if (BASE) $('out').classList.add('hide'); loadConvs(); connect(); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); var q = new URLSearchParams(location.search); if (q.get('chat') === 'kclegal') openSite('kclegal'); }
 
   // boot
