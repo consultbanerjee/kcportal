@@ -15,7 +15,7 @@ route(/^\/cases-by-client$/, async () => {
       const sub = $('#cfS' + tr.dataset.c), cell = sub.firstElementChild; if (sub.style.display !== 'none') { sub.style.display = 'none'; return; }
       sub.style.display = ''; cell.innerHTML = '<span class="mute">Loading…</span>';
       try { const c = await GET('/api/clients/' + tr.dataset.c), ms = c.matters || [];
-        cell.innerHTML = (ms.length ? ms.map((m) => `<div class="row sp" style="padding:.35rem 0;border-bottom:1px solid var(--line,#e6e8ec)"><span><a href="#/matter/${m.id}"><b>${esc(m.title)}</b></a><div class="mute">${esc(m.file_no)}${m.forum ? ' · ' + esc(m.forum) : ''}</div></span><span class="mute">${esc(m.status || '')}</span></div>`).join('') : '<span class="mute">No case yet.</span>')
+        cell.innerHTML = (ms.length ? ms.map((m) => `<div class="row sp" style="padding:.35rem 0;border-bottom:1px solid var(--line,#e6e8ec)"><span><a href="#/matter/${m.id}"><b>${esc(m.title)}</b></a><div class="mute">${esc(m.file_no)}${m.forum ? ' · ' + esc(m.forum) : ''}</div></span><span class="row" style="gap:.5rem"><span class="mute">${esc(m.status || '')}</span>${can('admin', 'advocate', 'staff') ? `<a class="btn ghost sm" href="#/registered?matter=${m.id}">${m.case_no ? 'Registration' : 'Registered'}</a>` : ''}</span></div>`).join('') : '<span class="mute">No case yet.</span>')
           + `<div class="row" style="gap:.4rem;margin-top:.5rem"><a class="btn ghost sm" href="#/client/${c.id}">Client page</a>${can('admin', 'advocate', 'staff') ? `<a class="btn ghost sm" href="#/new-entry?client=${c.id}">New case for this client</a>` : ''}</div>`;
       } catch (ex) { cell.innerHTML = `<span class="err">${esc(ex.message)}</span>`; }
     }; });
@@ -57,13 +57,39 @@ route(/^\/new-entry$/, async (_, q) => {
     const b = $('#neSave'); b.disabled = true;
     try {
       const r = await POST('/api/caseflow/entry', body);
-      view(`<h1>Entry saved</h1><div class="card"><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><div class="row" style="gap:.5rem;margin-top:.6rem">${r.matter_id ? `<a class="btn" href="#/matter/${r.matter_id}">Open the case</a>` : ''}<a class="btn ghost" href="#/client/${r.client_id}">Client page</a>${r.invoice ? '<a class="btn ghost" href="#/invoices">Invoices</a>' : ''}<a class="btn ghost" href="#/new-entry?client=${r.client_id}">New case for this client</a><a class="btn ghost" href="#/new-entry">Another entry</a></div></div>`);
+      view(`<h1>Entry saved</h1><div class="card"><ol>${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><div class="row" style="gap:.5rem;margin-top:.6rem">${r.matter_id ? `<a class="btn" href="#/matter/${r.matter_id}">Open the case</a><a class="btn ghost" href="#/registered?matter=${r.matter_id}">Registered in court</a>` : ''}<a class="btn ghost" href="#/client/${r.client_id}">Client page</a>${r.invoice ? '<a class="btn ghost" href="#/invoices">Invoices</a>' : ''}<a class="btn ghost" href="#/new-entry?client=${r.client_id}">New case for this client</a><a class="btn ghost" href="#/new-entry">Another entry</a></div></div>`);
     } catch (ex) {
       b.disabled = false;
       if (ex.choices) { $('#neDup').innerHTML = `<div class="card"><b>This may be an existing client.</b>${ex.choices.map((d) => `<div class="row sp" style="padding:.3rem 0"><span>${esc(d.name)} <span class="mute">${esc(d.phone || '')} ${esc(d.email || '')}</span></span><button type="button" class="btn sm" data-use="${d.id}">Use this client</button></div>`).join('')}<div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost sm" id="neNew">No, add as a new client</button></div></div>`;
         $('#neDup').querySelectorAll('[data-use]').forEach((x) => { x.onclick = () => send({ client_id: x.dataset.use }); }); $('#neNew').onclick = () => send({ force_new: true }); $('#neDup').scrollIntoView(); }
       else toast(ex.message, true);
     }
+  };
+  F.onsubmit = (e) => { e.preventDefault(); send({}); };
+});
+
+/* Registered: the case is filed and has a number; it joins Court Cases and the Case Diary records it */
+route(/^\/registered$/, async (_, q) => {
+  if (!can('admin', 'advocate', 'staff')) return view('<h1>Registered</h1><div class="card"><p class="mute">Your login cannot do this.</p></div>');
+  const id = q && q.get('matter'); if (!id) return view('<h1>Registered</h1><div class="card"><p class="mute">Open this from a case.</p></div>');
+  const [m, ad] = await Promise.all([GET('/api/matters/' + id).catch(() => null), GET('/api/caseflow/advocates').catch(() => ({ advocates: [] }))]);
+  if (!m) return view('<h1>Registered</h1><div class="card"><p class="err">Case not found.</p></div>');
+  const mt = m.matter || m, today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  view(`<div class="row sp"><h1>Registered in court</h1><a class="btn ghost sm" href="#/matter/${id}">← ${esc(mt.title || 'Case')}</a></div>
+    <form id="rgF" class="card"><p class="mute">Once the court gives a number, the case is added to Court Cases, the cause-list watch starts, and the Case Diary records it.</p>
+      <div class="grid2"><div><label>Court / forum</label><input name="court" value="${esc(mt.forum || '')}" required></div><div><label>Case number</label><input name="case_no" value="${esc(mt.case_no || '')}" placeholder="e.g. WPA 3269 of 2026" required></div>
+      <div><label>Date registered</label><input name="date" type="date" value="${today}"></div><div><label>Next date</label><input name="next_date" type="date"></div>
+      <div><label>Purpose of next date</label><input name="purpose"></div><div><label>Appeared on</label><input name="appeared_on" type="date" value="${today}"></div></div>
+      <label>Who appeared <span class="mute">optional</span></label><div class="row" style="gap:1rem;flex-wrap:wrap">${ad.advocates.map((a) => `<label class="row" style="gap:.3rem"><input type="checkbox" name="appeared" value="${esc(a.name)}"> ${esc(a.name)}</label>`).join('') || '<span class="mute">No advocates listed.</span>'}</div>
+      <div id="rgDup"></div><div class="row" style="justify-content:flex-end;margin-top:.6rem"><button class="btn" id="rgSave">Save</button></div></form>`);
+  const F = $('#rgF'), send = async (extra) => {
+    const v = Object.fromEntries(new FormData(F).entries()), body = { court: v.court, case_no: v.case_no, date: v.date, next_date: v.next_date, purpose: v.purpose, appeared_on: v.appeared_on, appeared: [...F.querySelectorAll('[name=appeared]:checked')].map((x) => x.value), ...extra };
+    $('#rgSave').disabled = true;
+    try { const r = await POST('/api/caseflow/registered/' + id, body);
+      view(`<h1>Registered</h1><div class="card"><ol>${r.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol><div class="row" style="gap:.5rem;margin-top:.6rem"><a class="btn" href="#/matter/${id}">Open the case</a><a class="btn ghost" href="#/cases-by-client">Cases by client</a></div></div>`);
+    } catch (ex) { $('#rgSave').disabled = false;
+      if (ex.choices) { $('#rgDup').innerHTML = `<div class="card"><b>${esc(ex.message)}</b>${ex.choices.map((c) => `<div class="row sp" style="padding:.3rem 0"><span>${esc(c.name)}</span><a class="btn ghost sm" href="#/matter/${c.id}">Open</a></div>`).join('')}<div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost sm" id="rgForce">It is a different case, save anyway</button></div></div>`; $('#rgForce').onclick = () => send({ force: true }); }
+      else toast(ex.message, true); }
   };
   F.onsubmit = (e) => { e.preventDefault(); send({}); };
 });
