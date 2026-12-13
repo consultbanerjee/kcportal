@@ -155,6 +155,11 @@ module.exports = (app) => {
           const cl = db.prepare("SELECT id FROM clients WHERE tenant_id=? AND replace(replace(replace(replace(phone,' ',''),'-',''),'+',''),'(','') LIKE ?").get(t, '%' + lastTen(m.from));
           if (db.prepare('SELECT 1 FROM wa_messages WHERE wa_id=?').get(m.id)) continue;
           db.prepare("INSERT INTO wa_messages(tenant_id,client_id,phone,direction,kind,body,wa_id,status) VALUES (?,?,?,'in','text',?,?,'received')").run(t, cl ? cl.id : null, m.from, body, m.id);
+          // a file the client sent: keep its reference so the portal's Fetch can take it (the file itself is downloaded only when Fetch runs)
+          if (['image', 'document', 'audio', 'video'].includes(m.type) && m[m.type] && m[m.type].id) {
+            try { db.prepare('INSERT OR IGNORE INTO wa_media_in(tenant_id,wa_id,from_phone,to_phone,media_id,kind,mime,filename,caption,received_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+              .run(t, m.id, m.from, (v.metadata && v.metadata.display_phone_number) || '', m[m.type].id, m.type, L.str(m[m.type].mime_type, 80), L.str(m[m.type].filename, 200), L.str(m[m.type].caption, 500), new Date(((+m.timestamp) || Date.now() / 1000) * 1000).toISOString()); } catch (e) { console.error('whatsapp media:', e.message); }
+          }
           if (cl && /^\s*(stop|unsubscribe)\s*$/i.test(body)) db.prepare('UPDATE clients SET wa_optout=1 WHERE id=?').run(cl.id);
           if (cl && /^\s*(start|subscribe)\s*$/i.test(body)) db.prepare('UPDATE clients SET wa_optout=0 WHERE id=?').run(cl.id);
         }
@@ -187,3 +192,11 @@ async function sendDocument(t, clientId, buf, filename, caption, userId) {
   return { id: wid };
 }
 module.exports.sendDocument = sendDocument;
+// download a file the client sent (Meta keeps it about 30 days): the id gives a short-lived address, which is read with the same token
+module.exports.fetchMedia = async function (t, mediaId) {
+  const c = cfg(t); if (!c.token) throw new Error('WhatsApp is not connected.');
+  const r1 = await fetch(GRAPH + '/' + encodeURIComponent(mediaId), { headers: { Authorization: 'Bearer ' + c.token } }), j = await r1.json().catch(() => ({}));
+  if (!j.url) throw new Error('The file is no longer available on WhatsApp.');
+  const r2 = await fetch(j.url, { headers: { Authorization: 'Bearer ' + c.token } }); if (!r2.ok) throw new Error('Could not download the file (' + r2.status + ').');
+  return { buffer: Buffer.from(await r2.arrayBuffer()), mime: j.mime_type || '' };
+};
