@@ -14,7 +14,7 @@ route(/^\/fetch$/, async (_, q) => {
     const d = await GET('/api/fetch/client/' + cid + '/log').catch(() => null);
     if (!d) return view('<h1>Fetch</h1><div class="card"><p class="err">Client not found.</p></div>');
     const src = { upload: 'Uploaded', whatsapp: 'WhatsApp', email: 'E-mail', drive: 'Drive' };
-    view(`<div class="row sp"><h1>Papers: ${esc(d.client.name)}</h1><a class="btn ghost sm" href="#/cases-by-client">← Cases by client</a></div>
+    view(`<div class="row sp"><h1>Papers: ${esc(d.client.name)}</h1><span class="row" style="gap:.4rem"><a class="btn sm" href="#/draft?client=${cid}">Draft from these papers</a><a class="btn ghost sm" href="#/cases-by-client">← Cases by client</a></span></div>
       <div class="card"><div class="row" style="gap:.6rem;flex-wrap:wrap;align-items:end"><div><label>Source</label><select id="fsSrc"><option value="upload">Upload from this computer</option><option value="whatsapp">WhatsApp</option><option value="email">E-mail</option><option value="drive">Drive</option></select></div>
         <div id="fsUp" style="flex:1;min-width:14rem"><label>Files</label><input type="file" id="fsFile" multiple> <button class="btn sm" id="fsGo">Add</button></div>
         <div id="fsPull" style="display:none"><button class="btn" id="fsFetch">Fetch now</button></div></div>

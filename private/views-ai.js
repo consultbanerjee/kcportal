@@ -19,7 +19,7 @@ route(/^\/draft$/, async (_, q) => {
     <div class="card"><h2>Saved drafts</h2>${list.length ? `<ul class="list">${list.map((d) => `<li><span><a href="#/draft/${d.id}"><b>${esc(d.title)}</b></a><div class="mute">${esc(kindLabel(d.kind))}${d.client ? ' · ' + esc(d.client) : ''} · ${esc(d.by)} · ${dtm(d.created_at)} ${d.status === 'working' ? pill('drafting…') : d.status === 'failed' ? pill('failed', 'bad') : ''}</div></span></li>`).join('')}</ul>` : '<p class="mute">No drafts yet.</p>'}</div>`);
   const K = Object.fromEntries(kinds.map((k) => [k.id, k]));
   const sync = () => { const k = K[$('#dk').value]; const sel = $('#dp'); if (k.page) { sel.value = k.page; sel.disabled = true; $('#dpn').textContent = k.page === 'A4' ? 'Writ petitions are always on A4.' : 'Suits are always on Legal paper.'; } else { sel.disabled = false; $('#dpn').textContent = 'Choose A4 or Legal for this document.'; } };
-  $('#dk').onchange = sync; sync();
+  $('#dk').onchange = sync; sync(); { const qk = q.get('kind'); if (qk && K[qk]) { $('#dk').value = qk; sync(); } }
   try { const pre = JSON.parse(sessionStorage.getItem('kcDraftPre') || 'null'); if (pre) { sessionStorage.removeItem('kcDraftPre'); if (K[pre.kind]) { $('#dk').value = pre.kind; sync(); } $('#df').instruction.value = pre.instruction || ''; } } catch (x) {}
   const loadDocs = async () => {
     const cid = $('#dc').value, box = $('#dd'); if (!cid) { box.innerHTML = ''; return; }
