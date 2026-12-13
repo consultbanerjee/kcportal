@@ -16,7 +16,7 @@ route(/^\/cases-by-client$/, async () => {
       sub.style.display = ''; cell.innerHTML = '<span class="mute">Loading…</span>';
       try { const c = await GET('/api/clients/' + tr.dataset.c), ms = c.matters || [];
         cell.innerHTML = (ms.length ? ms.map((m) => `<div class="row sp" style="padding:.35rem 0;border-bottom:1px solid var(--line,#e6e8ec)"><span><a href="#/matter/${m.id}"><b>${esc(m.title)}</b></a><div class="mute">${esc(m.file_no)}${m.forum ? ' · ' + esc(m.forum) : ''}</div></span><span class="row" style="gap:.5rem"><span class="mute">${esc(m.status || '')}</span>${can('admin', 'advocate', 'staff') ? `<a class="btn ghost sm" href="#/registered?matter=${m.id}">${m.case_no ? 'Registration' : 'Registered'}</a>` : ''}</span></div>`).join('') : '<span class="mute">No case yet.</span>')
-          + `<div class="row" style="gap:.4rem;margin-top:.5rem"><a class="btn ghost sm" href="#/client/${c.id}">Client page</a>${can('admin', 'advocate', 'staff') ? `<a class="btn ghost sm" href="#/new-entry?client=${c.id}">New case for this client</a>` : ''}</div>`;
+          + `<div class="row" style="gap:.4rem;margin-top:.5rem"><a class="btn ghost sm" href="#/client/${c.id}">Client page</a>${can('admin', 'advocate', 'staff') ? `<a class="btn ghost sm" href="#/new-entry?client=${c.id}">New case for this client</a><a class="btn ghost sm" href="#/fetch?client=${c.id}">Papers / Fetch</a>` : ''}</div>`;
       } catch (ex) { cell.innerHTML = `<span class="err">${esc(ex.message)}</span>`; }
     }; });
   };
