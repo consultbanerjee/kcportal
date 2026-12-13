@@ -5,7 +5,7 @@ process.env.DIARY_AUTO_FROM='2000-01-01';
 const app=require('../server');const {db}=require('../db');const AI=require('../aicore');
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('  FAIL:',m)}};
 const srv=app.listen(0),base='http://127.0.0.1:'+srv.address().port;
-function client(){let cookie='';return async(m,u,b)=>{const r=await fetch(base+u,{method:m,headers:{'X-Requested-With':'kcportal','Content-Type':'application/json',cookie},body:b?JSON.stringify(b):undefined});const sc=r.headers.get('set-cookie');if(sc)cookie=sc.split(';')[0];let j=null;try{j=await r.json()}catch(e){};return{s:r.status,j}}}
+function client(){let cookie='';const f=async(m,u,b)=>{const r=await fetch(base+u,{method:m,headers:{'X-Requested-With':'kcportal','Content-Type':'application/json',cookie},body:b?JSON.stringify(b):undefined});const sc=r.headers.get('set-cookie');if(sc)cookie=sc.split(';')[0];let j=null;try{j=await r.json()}catch(e){};return{s:r.status,j}};f.cookie=()=>cookie;return f}
 (async()=>{const A=client();const tok=db.prepare("SELECT invite_token t,email e FROM users WHERE role='admin'").get();
 await A('POST','/api/invite/'+tok.t,{password:'StrongPass123'});let r=await A('POST','/api/login',{email:tok.e,password:'StrongPass123'});ok(r.s===200,'login '+r.s);
 const t=db.prepare("SELECT id FROM tenants WHERE kind='firm'").get().id;/* consent is not needed to open a file (13.12.2026): left ON to prove it */
@@ -45,4 +45,13 @@ r=await A('GET','/api/caseflow/clients');console.log(r.j.clients.map(c=>c.name+'
 r=await A('PUT','/api/caseflow/settings',{auto:true});ok(r.j.auto===true,'switch on');
 r=await A('POST','/api/clients',{name:'Auto File Person',phone:'9000000009'});await new Promise(x=>setTimeout(x,2200));
 const n=db.prepare("SELECT COUNT(*) n FROM matters m JOIN clients c ON c.id=m.client_id WHERE c.name='Auto File Person'").get().n;ok(n===1,'auto file after new client: '+n);
+// Fetch (13.12.2026): settings, manual upload with source, duplicates, nothing hardcoded
+r=await A('GET','/api/fetch/settings');ok(r.s===200&&r.j.whatsapp.length===0&&r.j.emails.length===0,'fetch settings empty by default');
+r=await A('POST','/api/fetch/client/'+c1,{});ok(r.s===200&&r.j.total===0&&/No firm/.test(JSON.stringify(r.j)),'fetch with empty settings does nothing and says so: '+JSON.stringify(r.j).slice(0,160));
+r=await A('PUT','/api/fetch/settings',{whatsapp:'9831190819\n12',emails:'Firm@Example.com, bad'});ok(r.s===200&&r.j.whatsapp.length===1&&r.j.emails[0]==='firm@example.com','settings saved and cleaned '+JSON.stringify(r.j));
+{const FD=()=>{const f=new FormData();f.append('client_id',c1);f.append('file',new Blob(['hello pdf'],{type:'application/pdf'}),'Notice 1.pdf');f.append('file',new Blob(['x'],{type:'text/plain'}),'run.exe');return f};
+ const up=async()=>{const rr=await fetch(base+'/api/fetch/upload',{method:'POST',headers:{'X-Requested-With':'kcportal',cookie:A.cookie?A.cookie():''},body:FD()});return {s:rr.status,j:await rr.json().catch(()=>({}))}};
+ if(A.cookie){let u=await up();ok(u.s===200&&u.j.added.length===1&&u.j.not_allowed.length===1,'upload one allowed, one refused '+JSON.stringify(u.j));u=await up();ok(u.j.duplicates===1&&u.j.added.length===0,'same file not kept twice');
+  r=await A('GET','/api/fetch/client/'+c1+'/log');ok(r.j.items.length===1&&r.j.items[0].source==='upload'&&r.j.items[0].to_name===1&&r.j.items[0].original_name==='Notice 1.pdf','intake row has source, name, to-be-named');
+  r=await A('GET','/api/fetch/to-name');ok(r.j.items.length===1,'to-name list');}}
 console.log(pass+' passed, '+fail+' failed');srv.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(1)});
