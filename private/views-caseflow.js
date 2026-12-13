@@ -5,7 +5,7 @@ route(/^\/cases-by-client$/, async () => {
   const admin = st.can_set ? `<div class="card" id="cfAdmin"><div class="row sp"><div><b>A case file for every client</b><div class="mute">A client may have no court case, but has a matter: a consultation, a notice, advice. With this on, every client who has no case gets one "General / Advisory" file, whichever way the client was added.</div></div>
       <label class="row" style="gap:.4rem;white-space:nowrap"><input type="checkbox" id="cfAuto" ${st.auto ? 'checked' : ''}> Open automatically</label></div>
       ${st.without_file ? `<div class="row sp" style="margin-top:.6rem"><span><b>${st.without_file}</b> client(s) have no case file yet.</span><button class="btn sm" id="cfFill">Create the files now</button></div>` : '<p class="mute" style="margin:.5rem 0 0">Every client has a case file.</p>'}</div>` : '';
-  view(`<div class="row sp"><h1>Cases by client</h1><span class="row" style="gap:.4rem"><a class="btn ghost sm" href="#/matters">All cases</a>${can('admin', 'advocate', 'staff') ? '<a class="btn" href="#/new-entry">New entry</a>' : ''}</span></div>
+  view(`<div class="row sp"><h1>Cases by client</h1><span class="row" style="gap:.4rem"><a class="btn ghost sm" href="#/matters">All cases</a>${can('admin') ? '<a class="btn ghost sm" href="#/work-kinds">Kinds of work</a><a class="btn ghost sm" href="#/fetch">Fetch settings</a>' : ''}${can('admin', 'advocate', 'staff') ? '<a class="btn" href="#/new-entry">New entry</a>' : ''}</span></div>
     <div class="row" style="margin:.5rem 0"><input id="cfQ" placeholder="Search client name, phone or email" style="flex:1"></div>${admin}<div class="card" id="cfRes"><p class="mute">Loading…</p></div>`);
   const dmy = (d) => (d && d.length >= 10 ? d.slice(8, 10) + '-' + d.slice(5, 7) + '-' + d.slice(0, 4) : '');
   const draw = async (q) => {
@@ -50,6 +50,8 @@ route(/^\/new-entry$/, async (_, q) => {
     <div id="neDup"></div><div class="row" style="justify-content:flex-end;gap:.5rem"><button class="btn" id="neSave">Save entry</button></div></form>`);
   const F = $('#neF'), showCase = () => { const k = F.kind.value; F.querySelectorAll('.neCase').forEach((x) => { x.style.display = k === 'case' ? '' : 'none'; }); }; F.querySelectorAll('[name=kind]').forEach((r) => { r.onchange = showCase; }); showCase();
   const stageOf = { Consultation: 'consultation', Notice: 'notice', 'Court case': 'case', Advisory: 'consultation' };
+  F.opposite_party.onchange = async () => { let w = document.getElementById('neConf'); if (!w) { w = document.createElement('div'); w.id = 'neConf'; F.opposite_party.parentNode.appendChild(w); }
+    try { const r = await GET('/api/caseflow/conflict?party=' + encodeURIComponent(F.opposite_party.value)); w.innerHTML = r.clients.length || r.files.length ? `<div class="err" style="margin-top:.3rem"><b>Possible conflict.</b> ${r.clients.map((c) => 'Our client: <a href="#/client/' + c.id + '">' + esc(c.name) + '</a>').join('; ')}${r.files.map((f) => ' Other side on <a href="#/matter/' + f.id + '">' + esc(f.file_no) + '</a> (' + esc(f.client) + ')').join(';')}</div>` : ''; } catch (e) { w.innerHTML = ''; } };
   F.work.onchange = () => { const k = kd.kinds.find((x) => x.name.toLowerCase() === F.work.value.trim().toLowerCase()); if (k && stageOf[k.stage]) { F.querySelector('[name=kind][value=' + stageOf[k.stage] + ']').checked = true; showCase(); } };
   const send = async (extra) => {
     const v = Object.fromEntries(new FormData(F).entries()), body = { kind: v.kind, work: v.work, date: v.date, opposite_party: v.opposite_party, forum: v.forum, case_no: v.case_no, next_date: v.next_date, purpose: v.purpose, title: v.title, fee: v.fee, fee_for: v.fee_for, note: v.note, grievance: v.grievance, ...extra };
@@ -92,4 +94,20 @@ route(/^\/registered$/, async (_, q) => {
       else toast(ex.message, true); }
   };
   F.onsubmit = (e) => { e.preventDefault(); send({}); };
+});
+
+/* Kinds of work: the firm Admin renames, hides or merges (13.12.2026) */
+route(/^\/work-kinds$/, async () => {
+  if (!can('admin')) return view('<h1>Kinds of work</h1><div class="card"><p class="mute">Only the firm Admin can change these.</p></div>');
+  const draw = async () => {
+    const d = await GET('/api/caseflow/kinds?all=1'), ks = d.kinds;
+    view(`<div class="row sp"><h1>Kinds of work</h1><a class="btn ghost sm" href="#/cases-by-client">← Cases by client</a></div><div class="card"><p class="mute">New kinds are added by typing them on the New entry form. Here you can rename, move to another stage, hide, or merge a kind into another.</p>
+      <div class="tw"><table><tr><th>Kind</th><th>Stage</th><th>Used</th><th></th></tr>${ks.map((k) => `<tr data-k="${k.id}"><td><input class="kn" value="${esc(k.name)}" style="width:100%"></td><td><select class="ks">${d.stages.map((s) => `<option ${s === k.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td><td>${k.uses || 0}</td>
+        <td class="row" style="gap:.3rem"><button class="btn sm kv">Save</button><button class="btn ghost sm kh">${k.hidden ? 'Show' : 'Hide'}</button><select class="km"><option value="">Merge into…</option>${ks.filter((x) => x.id !== k.id).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></td></tr>`).join('')}</table></div></div>`);
+    document.querySelectorAll('tr[data-k]').forEach((tr) => { const id = tr.dataset.k, k = ks.find((x) => String(x.id) === id);
+      tr.querySelector('.kv').onclick = async () => { try { await PUT('/api/caseflow/kinds/' + id, { name: tr.querySelector('.kn').value, stage: tr.querySelector('.ks').value }); toast('Saved.'); draw(); } catch (ex) { toast(ex.message, true); } };
+      tr.querySelector('.kh').onclick = async () => { try { await PUT('/api/caseflow/kinds/' + id, { hidden: k.hidden ? 0 : 1 }); draw(); } catch (ex) { toast(ex.message, true); } };
+      tr.querySelector('.km').onchange = async (e) => { if (!e.target.value || !confirm('Merge "' + k.name + '" into the chosen kind? This cannot be undone.')) { e.target.value = ''; return; } try { await POST('/api/caseflow/kinds/' + id + '/merge', { into: e.target.value }); toast('Merged.'); draw(); } catch (ex) { toast(ex.message, true); } }; });
+  };
+  draw();
 });
