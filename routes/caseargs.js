@@ -56,7 +56,7 @@ function plain(html) {
 async function fetchPage(url) {
   let u; try { u = new URL(url); } catch (e) { throw new Error('bad link'); }
   if (u.protocol !== 'https:' || !HOSTS.test(u.hostname) || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(':')) throw new Error('source not on the list of trusted legal sites');
-  const r = await fetch(u, { signal: AbortSignal.timeout(30000), redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (KC LEGAL portal research)', Accept: 'text/html,application/pdf' } });
+  const r = await fetch(u, { signal: AbortSignal.timeout(30000), redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Vakpati portal research)', Accept: 'text/html,application/pdf' } });
   if (!r.ok) throw new Error('site returned ' + r.status);
   let fin; try { fin = new URL(r.url); } catch (e) { fin = u; } if (!HOSTS.test(fin.hostname)) throw new Error('redirected to an untrusted site');
   const ct = String(r.headers.get('content-type') || ''), buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 9 * 1024 * 1024) throw new Error('file too large');
