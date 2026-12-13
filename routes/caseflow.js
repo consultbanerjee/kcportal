@@ -87,6 +87,13 @@ module.exports = (app) => {
   });
 
 
+  // conflict check (13.12.2026): is the other side one of our clients, or has this client been the other side on a file?
+  app.get('/api/caseflow/conflict', OFF, (req, res) => {
+    const t = T(req), n = norm(L.str(req.query.party, 250)); if (n.length < 3) return res.json({ clients: [], files: [] });
+    const clients = db.prepare('SELECT id, name FROM clients WHERE tenant_id=?').all(t).filter((c) => { const m = norm(c.name); return m.length >= 3 && (m === n || m.includes(n) || n.includes(m)); }).slice(0, 5);
+    const files = db.prepare("SELECT m.id, m.file_no, m.title, c.name AS client FROM matters m JOIN clients c ON c.id=m.client_id WHERE m.tenant_id=? AND m.status<>'deleted' AND m.opposite_party<>''").all(t).filter((m) => { const o = db.prepare('SELECT opposite_party o FROM matters WHERE id=?').get(m.id).o; const x = norm(o); return x.length >= 3 && (x === n || x.includes(n) || n.includes(x)); }).slice(0, 5);
+    res.json({ clients, files });
+  });
   app.get('/api/caseflow/kinds', OFF, (req, res) => res.json({ kinds: kindsOf(T(req)).filter((k) => !k.hidden || req.query.all === '1'), stages: STAGES }));
   app.post('/api/caseflow/kinds', OFF, (req, res) => {
     const t = T(req), name = L.str(req.body && req.body.name, 120).trim();
