@@ -32,6 +32,14 @@ if(inv){r=await A('PUT','/api/diary/'+inv.id,{date:'2026-12-01',kind:'note',note
  r=await A('GET','/api/matters/1/diary');const same=r.j.entries.filter(e=>e.title==='Invoice raised');ok(same.length===1&&same[0].date==='2026-12-01'&&same[0].edited,'edited line kept, not rewritten');
  r=await A('DELETE','/api/diary/'+inv.id);ok(r.s===200,'automatic line deleted');
  r=await A('GET','/api/matters/1/diary');ok(!r.j.entries.some(e=>e.title==='Invoice raised'),'deleted automatic line not brought back');}
+{const mid=db.prepare("SELECT id FROM matters WHERE case_no=''").get().id;
+ r=await A('POST','/api/caseflow/registered/'+mid,{court:'Calcutta High Court',case_no:'WPA 3269 of 2026',date:'2026-12-11',next_date:'2026-12-13',purpose:'Hearing',appeared:['Raja Satyajit Banerjee']});ok(r.s===200&&r.j.steps.length>=4,'registered '+JSON.stringify(r.j).slice(0,150));
+ const mm=db.prepare('SELECT * FROM matters WHERE id=?').get(mid);ok(mm.case_no==='WPA 3269 of 2026'&&mm.stage==='Court case','matter now a court case');
+ r=await A('GET','/api/matters/'+mid+'/diary');ok(r.j.entries.some(e=>e.title==='Registered')&&r.j.entries.some(e=>e.title==='Appeared'),'diary has registered and appeared');
+ const mid2=db.prepare("SELECT id FROM matters WHERE case_no='' LIMIT 1").get();
+ if(mid2){r=await A('POST','/api/caseflow/registered/'+mid2.id,{court:'Calcutta High Court',case_no:'wpa 3269 of 2026'});ok(r.s===409&&r.j.choices,'same number on another file is asked about');}
+ r=await A('POST','/api/caseflow/registered/'+mid,{court:'Calcutta High Court',case_no:'WPA 3269 of 2026',date:'2026-12-12'});ok(r.s===200,'registered again corrects, no double');
+ r=await A('GET','/api/matters/'+mid+'/diary');ok(r.j.entries.filter(e=>e.title==='Registered').length===1,'one Registered line only');}
 r=await A('POST','/api/caseflow/backfill',{});console.log('backfill',JSON.stringify(r.j));ok(r.s===200,'backfill');
 r=await A('GET','/api/caseflow/clients');console.log(r.j.clients.map(c=>c.name+':'+c.cases+':'+(c.next_date||'')).join(' | '));
 r=await A('PUT','/api/caseflow/settings',{auto:true});ok(r.j.auto===true,'switch on');
