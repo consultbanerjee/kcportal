@@ -87,6 +87,7 @@
  "GET /api/calendar/settings",
  "GET /api/caseflow/advocates",
  "GET /api/caseflow/clients",
+ "GET /api/caseflow/conflict",
  "GET /api/caseflow/kinds",
  "GET /api/caseflow/settings",
  "GET /api/cash",
@@ -859,5 +860,6 @@
  "SCREEN /tickets",
  "SCREEN /time",
  "SCREEN /whatsapp",
+ "SCREEN /work-kinds",
  "SCREEN /workspace(?:/(\\d+))?"
 ]

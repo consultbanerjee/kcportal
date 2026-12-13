@@ -45,6 +45,8 @@ r=await A('GET','/api/caseflow/clients');console.log(r.j.clients.map(c=>c.name+'
 r=await A('PUT','/api/caseflow/settings',{auto:true});ok(r.j.auto===true,'switch on');
 r=await A('POST','/api/clients',{name:'Auto File Person',phone:'9000000009'});await new Promise(x=>setTimeout(x,2200));
 const n=db.prepare("SELECT COUNT(*) n FROM matters m JOIN clients c ON c.id=m.client_id WHERE c.name='Auto File Person'").get().n;ok(n===1,'auto file after new client: '+n);
+r=await A('GET','/api/caseflow/conflict?party='+encodeURIComponent('Old Client One'));ok(r.s===200&&r.j.clients.length===1,'conflict: other side is our client');
+r=await A('GET','/api/caseflow/conflict?party=Nobody%20Known%20Ltd');ok(r.j.clients.length===0&&r.j.files.length===0,'no conflict for unknown party');
 // Fetch (13.12.2026): settings, manual upload with source, duplicates, nothing hardcoded
 r=await A('GET','/api/fetch/settings');ok(r.s===200&&r.j.whatsapp.length===0&&r.j.emails.length===0,'fetch settings empty by default');
 r=await A('POST','/api/fetch/client/'+c1,{});ok(r.s===200&&r.j.total===0&&/No firm/.test(JSON.stringify(r.j)),'fetch with empty settings does nothing and says so: '+JSON.stringify(r.j).slice(0,160));
