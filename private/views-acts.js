@@ -11,11 +11,16 @@ route(/^\/acts$/, async (_m, prm) => {
     + '<form id="acF" class="row"><input name="q" placeholder="Search an Act by name, e.g. Arbitration" value="' + esc(q) + '" style="flex:1;max-width:480px"><button class="btn">Search</button></form>'
     + '<p class="mute" style="margin:.4rem 0 0">' + (st ? 'The official list of West Bengal State Acts. The text of each Act is added from India Code as it is collected.' : 'The official list of Central Acts. Text and sections come from India Code and are re-checked every week; every section shows the judgments that cite it.') + '</p></div>'
     + '<div class="card" id="acL"><span class="mute">Loading...</span></div>');
-  $('#acF').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); const u = new URLSearchParams(); if (v) u.set('q', v); if (st) u.set('state', st); location.hash = '#/acts' + (String(u) ? '?' + u : ''); };
+  $('#acF').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); const u = new URLSearchParams(); if (v) u.set('q', v); if (st) u.set('state', st); const so = (new URLSearchParams(location.hash.split('?')[1] || '')).get('sort'); if (so) u.set('sort', so); location.hash = '#/acts' + (String(u) ? '?' + u : ''); };
   let r; try { r = await GET('/api/acts?q=' + encodeURIComponent(q) + (st ? '&state=' + st : '')); } catch (e) { $('#acL').innerHTML = '<span class="mute">' + esc(e.message) + '</span>'; return; }
-  const A = r.acts || [];
-  $('#acL').innerHTML = '<p class="mute">' + A.length + (q ? ' found' : ' of ' + r.total + ' Acts') + '</p>' + (A.length ? '<table class="tbl"><thead><tr><th>#</th><th>Act</th><th>Act No.</th><th>Sections</th><th>Judgments</th><th>Status</th></tr></thead><tbody>'
-    + A.map((a) => '<tr><td class="mute">' + (a.sno || '') + '</td><td><a href="#/acts/' + a.id + '"><b>' + esc(a.name) + '</b></a></td><td>' + esc(a.act_no || '') + '</td><td>' + (a.sections || '') + '</td><td>' + (a.judgments || '') + '</td><td>' + actBadge(a.status) + '</td></tr>').join('')
+  const A0 = r.acts || [];
+  const sort = (new URLSearchParams(location.hash.split('?')[1] || '')).get('sort') === 'year' ? 'year' : 'az';
+  const gone = (a) => a.status === 'repealed' || a.status === 'struck_down';
+  const cmp = sort === 'year' ? (x, y) => (x.year || 0) - (y.year || 0) || String(x.name).localeCompare(y.name) : (x, y) => String(x.name).localeCompare(y.name);
+  const A = A0.filter((a) => !gone(a)).sort(cmp).concat(A0.filter(gone).sort(cmp)); // Acts in force first; repealed Acts at the end, in red (owner 14.12.2026)
+  const sl = (k, t) => '<a class="btn sm' + (sort === k ? '' : ' ghost') + '" href="#/acts?' + new URLSearchParams(Object.assign({}, q ? { q } : {}, st ? { state: st } : {}, { sort: k })) + '">' + t + '</a>';
+  $('#acL').innerHTML = '<div class="row" style="gap:.5rem;margin-bottom:.4rem"><span class="mute">Order:</span>' + sl('az', 'A to Z') + sl('year', 'By year') + '<span class="mute">' + A.length + (q ? ' found' : ' of ' + r.total + ' Acts') + '</span></div>' + (A.length ? '<table class="tbl"><thead><tr><th>#</th><th>Act</th><th>Act No.</th><th>Sections</th><th>Judgments</th><th>Status</th></tr></thead><tbody>'
+    + A.map((a) => '<tr' + (gone(a) ? ' style="color:#b00020"' : '') + '><td class="mute">' + (a.sno || '') + '</td><td><a href="#/acts/' + a.id + '"' + (gone(a) ? ' style="color:#b00020"' : '') + '><b>' + esc(a.name) + '</b></a>' + (gone(a) && a.replaced_by ? ' <a href="#/acts/' + a.replaced_by.id + '" title="Repealed. Now: ' + esc(a.replaced_by.name) + '" style="text-decoration:none">&#8618;</a><span class="mute" style="font-size:.85em"> ' + esc(a.replaced_by.name) + '</span>' : '') + '</td><td>' + esc(a.act_no || '') + '</td><td>' + (a.sections || '') + '</td><td>' + (a.judgments || '') + '</td><td>' + actBadge(a.status) + '</td></tr>').join('')
     + '</tbody></table>' : '<p>No Act found.</p>');
 }, { office: true });
 

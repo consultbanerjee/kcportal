@@ -1,0 +1,74 @@
+'use strict';
+/* ===== Super Admin: Vakpati Data (judgement and statute engines: sources, manual add, headnote editor, completed log) ===== */
+const VK_TABS = [['sources', 'Source websites'], ['manual', 'Add manually'], ['headnotes', 'Headnotes'], ['done', 'Completed']];
+const VK_KIND = { judgement: 'Judgements', statute: 'Acts and rules', update: 'Updates' };
+const VK_LINK = { ok: ['Working', '#1b7f3b'], blocked: ['Blocked from server (open it in a browser)', '#8a6d00'], broken: ['Broken', '#b00020'] };
+route(/^\/vk$/, async (_, q) => {
+  const tab = VK_TABS.some((t) => t[0] === q.get('tab')) ? q.get('tab') : 'sources';
+  const head = '<h1>Vakpati Data</h1><p class="mute">Control page for the judgement and statute engines. The engines read the website list and the manual list from here; a headnote you edit here is locked against automatic drafts.</p>'
+    + '<div class="row" style="margin:.6rem 0">' + VK_TABS.map((t) => '<a class="btn ' + (t[0] === tab ? 'gold' : 'ghost') + ' sm" href="#/vk?tab=' + t[0] + '">' + t[1] + '</a>').join(' ') + '</div>';
+  view(head + '<p class="mute">Loading...</p>');
+  const fail = (e) => view(head + '<div class="card"><p class="err">' + esc(e.message) + '</p></div>');
+  try {
+    if (tab === 'sources') return vkSources(head);
+    if (tab === 'manual') return vkManual(head);
+    if (tab === 'headnotes') return vkHeadnotes(head, q);
+    return vkDone(head);
+  } catch (e) { fail(e); }
+});
+
+async function vkSources(head) {
+  const r = await GET('/api/platform/vk/sources'), S = r.sources || [];
+  const rows = Object.keys(VK_KIND).map((k) => '<h3>' + VK_KIND[k] + '</h3><table class="tbl"><thead><tr><th>Name</th><th>Address</th><th>Link</th><th></th></tr></thead><tbody>'
+    + (S.filter((x) => x.kind === k).map((x) => { const l = VK_LINK[x.link_state];
+      return '<tr style="' + (x.active ? '' : 'opacity:.5') + '"><td><input data-n="' + x.id + '" value="' + esc(x.name) + '"></td><td><input data-u="' + x.id + '" value="' + esc(x.url) + '" style="min-width:260px"></td>'
+        + '<td>' + (l ? '<span style="color:' + l[1] + '">' + l[0] + '</span><div class="mute">' + esc(String(x.checked_at || '').slice(0, 10)) + '</div>' : '<span class="mute">Not checked yet</span>') + '</td>'
+        + '<td><button class="btn sm ghost" data-s="' + x.id + '">Save</button> <button class="btn sm ghost" data-t="' + x.id + ':' + (x.active ? 0 : 1) + '">' + (x.active ? 'Switch off' : 'Switch on') + '</button> <button class="btn sm ghost" data-d="' + x.id + '">Delete</button></td></tr>'; }).join('') || '<tr><td colspan="4" class="mute">None.</td></tr>') + '</tbody></table>').join('');
+  view(head + '<div class="card"><div class="row sp"><span class="mute">All links are checked automatically once a month' + (r.checked_at ? '; last check ' + esc(r.checked_at) : '') + '. A site that refuses our server is shown as "blocked", not broken.</span><button class="btn sm" id="vkC">Check all links now</button></div><p class="mute" id="vkCo"></p>' + rows + '</div>'
+    + '<form class="card" id="vkF"><h3>Add a website</h3><div class="grid2"><div><label>Name</label><input name="name" required></div><div><label>Kind</label><select name="kind">' + Object.keys(VK_KIND).map((k) => '<option value="' + k + '">' + VK_KIND[k] + '</option>').join('') + '</select></div></div>'
+    + '<label>Web address</label><input name="url" placeholder="https://" required><p class="err" hidden></p><button class="btn gold">Add</button></form>');
+  const done = () => vkSources(head);
+  $('#vkC').onclick = async (e) => { e.target.disabled = true; $('#vkCo').textContent = 'Checking, this takes a minute...'; try { const c = await POST('/api/platform/vk/sources/check', {}); $('#vkCo').textContent = c.ok + ' working, ' + c.blocked + ' blocked from server, ' + c.broken + ' broken.'; setTimeout(done, 1500); } catch (x) { $('#vkCo').textContent = x.message; e.target.disabled = false; } };
+  $$('[data-s]').forEach((b) => (b.onclick = async () => { const id = b.dataset.s; try { await PUT('/api/platform/vk/sources/' + id, { name: $('[data-n="' + id + '"]').value, url: $('[data-u="' + id + '"]').value }); done(); } catch (x) { alert(x.message); } }));
+  $$('[data-t]').forEach((b) => (b.onclick = async () => { const [id, on] = b.dataset.t.split(':'); try { await PUT('/api/platform/vk/sources/' + id, { active: on === '1' }); done(); } catch (x) { alert(x.message); } }));
+  $$('[data-d]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this website from the list?')) return; try { await DEL('/api/platform/vk/sources/' + b.dataset.d); done(); } catch (x) { alert(x.message); } }));
+  $('#vkF').onsubmit = async (e) => { e.preventDefault(); const f = e.target, er = f.querySelector('.err'); er.hidden = true; try { await POST('/api/platform/vk/sources', { name: f.name.value, kind: f.kind.value, url: f.url.value }); done(); } catch (x) { er.textContent = x.message; er.hidden = false; } };
+}
+
+async function vkManual(head) {
+  const r = await GET('/api/platform/vk/manual'), I = r.items || [];
+  view(head + '<form class="card" id="vmF"><h3>Add an Act, Rule or Judgement by hand</h3><p class="mute">It goes into the fetch queue; the engine then fetches it, checks it, analyses it on the usual rules and adds it to Vakpati.</p>'
+    + '<div class="grid2"><div><label>What is it</label><select name="kind"><option value="act">Act</option><option value="rule">Rule</option><option value="regulation">Regulation</option><option value="notification">Notification</option><option value="circular">Circular</option><option value="judgement">Judgement</option></select></div>'
+    + '<div><label>Name or case title</label><input name="title" required></div></div><label>Web address of the copy (optional)</label><input name="url" placeholder="https://"><label>Note (optional)</label><input name="note">'
+    + '<p class="err" hidden></p><button class="btn gold">Add to queue</button></form>'
+    + '<div class="card"><h3>Added by hand</h3>' + (I.length ? '<table class="tbl"><tbody>' + I.map((x) => '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.title) + (x.url ? '<div class="mute" style="word-break:break-all">' + esc(x.url) + '</div>' : '') + '</td><td class="mute">' + esc(String(x.created_at || '').slice(0, 16)) + '</td><td><button class="btn sm ghost" data-x="' + x.id + '">Remove</button></td></tr>').join('') + '</tbody></table>' : '<p class="mute">Nothing yet.</p>') + '</div>');
+  $('#vmF').onsubmit = async (e) => { e.preventDefault(); const f = e.target, er = f.querySelector('.err'); er.hidden = true; try { await POST('/api/platform/vk/manual', { kind: f.kind.value, title: f.title.value, url: f.url.value, note: f.note.value }); vkManual(head); } catch (x) { er.textContent = x.message; er.hidden = false; } };
+  $$('[data-x]').forEach((b) => (b.onclick = async () => { try { await DEL('/api/platform/vk/manual/' + b.dataset.x); vkManual(head); } catch (x) { alert(x.message); } }));
+}
+
+async function vkHeadnotes(head, q) {
+  const qq = q.get('q') || '', off = +(q.get('offset') || 0), r = await GET('/api/platform/vk/headnotes?q=' + encodeURIComponent(qq) + '&offset=' + off);
+  const qc = {}; (r.queue || []).forEach((x) => { qc[x.status] = x.n; });
+  view(head + '<div class="card"><form class="row" id="hqF"><input name="q" placeholder="Search a headnote, party or case number" value="' + esc(qq) + '" style="flex:1;max-width:420px"><button class="btn">Search</button></form>'
+    + '<p class="mute">' + r.total + ' headnotes. Queue: ' + (qc.queued || 0) + ' waiting, ' + (qc.claude || 0) + ' with Claude, ' + (qc.done || 0) + ' done. A headnote you save here shows as "manual" and is never overwritten.</p>'
+    + '<table class="tbl"><thead><tr><th>Judgement</th><th>Headnote</th><th>By</th><th></th></tr></thead><tbody>' + (r.rows.map((x, i) => '<tr><td>' + esc(x.appellants || '') + (x.respondents ? ' v. ' + esc(x.respondents) : '') + '<div class="mute">' + esc(x.case_number || x.doc_id) + '</div></td><td class="mute">' + esc(x.head) + '</td><td>' + esc(x.provider || '') + '</td><td><button class="btn sm" data-e="' + i + '">Edit</button></td></tr>').join('') || '<tr><td colspan="4" class="mute">No headnote found.</td></tr>') + '</tbody></table>'
+    + '<div class="row" style="margin-top:.5rem">' + (off > 0 ? '<a class="btn ghost sm" href="#/vk?tab=headnotes&q=' + encodeURIComponent(qq) + '&offset=' + Math.max(0, off - 30) + '">Previous</a>' : '') + (off + 30 < r.total ? '<a class="btn ghost sm" href="#/vk?tab=headnotes&q=' + encodeURIComponent(qq) + '&offset=' + (off + 30) + '">Next</a>' : '') + '</div></div><div id="hnE"></div>');
+  $('#hqF').onsubmit = (e) => { e.preventDefault(); location.hash = '#/vk?tab=headnotes&q=' + encodeURIComponent(e.target.q.value.trim()); };
+  $$('[data-e]').forEach((b) => (b.onclick = async () => {
+    const x = r.rows[+b.dataset.e]; let d; try { d = (await GET('/api/platform/vk/headnotes/one?folder=' + encodeURIComponent(x.folder) + '&id=' + encodeURIComponent(x.doc_id))).data; } catch (e) { alert(e.message); return; }
+    $('#hnE').innerHTML = '<form class="card" id="hnS"><h3>Edit headnote</h3><p class="mute">' + esc((d.appellants || '') + (d.respondents ? ' v. ' + d.respondents : '')) + ' ' + esc(d.case_number || '') + '</p>'
+      + '<p class="mute">Every line must end with its supporting paragraph number(s) in square brackets, e.g. [16-18].</p><textarea name="h" rows="12" style="width:100%">' + esc(d.headnote || '') + '</textarea><p class="err" hidden></p><button class="btn gold">Save</button></form>';
+    $('#hnE').scrollIntoView({ behavior: 'smooth' });
+    $('#hnS').onsubmit = async (e) => { e.preventDefault(); const er = e.target.querySelector('.err'); er.hidden = true; try { await PUT('/api/platform/vk/headnotes/one', { folder: x.folder, id: x.doc_id, headnote: e.target.h.value }); vkHeadnotes(head, q); } catch (z) { er.textContent = z.message; er.hidden = false; } };
+  }));
+}
+
+async function vkDone(head) {
+  const r = await GET('/api/platform/vk/done');
+  view(head + '<div class="card"><div class="row sp"><h3>Completed work</h3>' + (r.unseen ? '<button class="btn sm" id="vdS">Mark all as seen (' + r.unseen + ' new)</button>' : '') + '</div>'
+    + '<p class="mute">The engines and fetch sessions record here when a Statute is complete or a month of a court\'s judgements is complete.</p>'
+    + (r.rows.length ? '<table class="tbl"><tbody>' + r.rows.map((x) => '<tr><td>' + (x.seen ? '' : '<b style="color:#b00020">NEW</b> ') + esc(x.scope) + '</td><td>' + esc(x.what) + '</td><td class="mute">' + esc(String(x.done_at).slice(0, 16)) + '</td></tr>').join('') + '</tbody></table>' : '<p class="mute">Nothing completed yet.</p>')
+    + '<form class="row" id="vdF" style="margin-top:.8rem"><select name="scope"><option value="judgement">Judgement</option><option value="statute">Statute</option></select><input name="what" placeholder="e.g. Supreme Court, May 2026: complete" style="flex:1" required><button class="btn">Record</button></form></div>');
+  if ($('#vdS')) $('#vdS').onclick = async () => { await POST('/api/platform/vk/done/seen', {}); vkDone(head); };
+  $('#vdF').onsubmit = async (e) => { e.preventDefault(); try { await POST('/api/platform/vk/done', { scope: e.target.scope.value, what: e.target.what.value }); vkDone(head); } catch (x) { alert(x.message); } };
+}

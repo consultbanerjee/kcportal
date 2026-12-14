@@ -47,6 +47,7 @@
     "sa-journal",
     "sa-dash",
     "sa-engine",
-    "sa-modules"
+    "sa-modules",
+    "sa-vk"
   ]
 }

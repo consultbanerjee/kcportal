@@ -54,8 +54,7 @@ async function lmActPanel(id, boxSel) {
       + (b.savings ? ' Savings: ' + (b.id ? '<a href="#/acts/' + b.id + '?s=s:' + encodeURIComponent(String(b.savings).replace(/^s\.\s*/, '').replace(/\(.*/, '')) + '">' + esc(b.savings) + '</a>' : esc(b.savings)) + ' of that Act (proceedings, rights and liabilities under this Act).' : '')
       + (b.note ? '<div class="mute">' + esc(b.note) + '</div>' : '') + '</div>'
     : '<div class="mute" style="margin:.4rem 0">To be repealed by ' + lmActLink(b) + (b.section ? ', ' + esc(b.section) : '') + ' - not yet in force.' + (b.note ? ' ' + esc(b.note) : '') + '</div>';
-  if (rep.length) h += '<div style="margin:.5rem 0"><b>Repeals</b><ul class="list" style="margin:.3rem 0 0">' + rep.map((o) => '<li>' + lmActLink(o) + ' ' + (o.in_force ? lmBadge('repealed') : '<span class="mute">(repeal not yet in force)</span>')
-    + ' <span class="mute">' + esc([o.section, o.wef ? 'w.e.f. ' + o.wef : ''].filter(Boolean).join(', ')) + '</span>' + (o.note ? '<div class="mute">' + esc(o.note) + '</div>' : '') + '</li>').join('') + '</ul></div>';
+  if (rep.length) h += '<div style="margin:.5rem 0"><b>Acts repealed by this Act</b><table class="tbl" style="margin:.3rem 0 0"><thead><tr><th>Repealed Act</th><th>Year</th><th>Section</th><th>W.e.f.</th><th>Note</th></tr></thead><tbody>' + rep.map((o) => '<tr><td>' + lmActLink(o) + ' ' + (o.in_force ? lmBadge('repealed') : '<span class="mute">(not yet in force)</span>') + '</td><td>' + esc(o.year || '') + '</td><td>' + esc(o.section || '') + '</td><td>' + esc(o.wef || '') + '</td><td class="mute">' + esc(o.note || '') + '</td></tr>').join('') + '</tbody></table></div>';
   if ((r.subjects || []).length) h += '<div class="row" style="gap:.4rem;flex-wrap:wrap;margin-top:.3rem"><span class="mute">Subjects:</span>' + r.subjects.map((s) => '<a class="pill" href="#/subjects/' + s.id + '">' + esc(s.name) + '</a>').join('') + '</div>';
   box.innerHTML = h; return r;
 }
