@@ -46,9 +46,11 @@ module.exports = (app) => {
     try {
       if (kind === 'question') {
         const issue = JN.detect(q, hint);
-        let R = await LA.research(JN.queries(issue), { maxDocs: 10, perDoc: 3, maxSrc: 30 });
+        // one overall deadline (22 s) so the screen never hangs on a slow engine
+        const DL = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => { const e = new Error('deadline'); e.status = 504; rej(e); }, 22000))]);
+        let R = await DL(LA.research(JN.queries(issue), { maxDocs: 10, perDoc: 3, maxSrc: 30 }));
         let widened = false;
-        if (!R.sources.length && issue.topics[0]) { R = await LA.research([issue.topics[0].q + ' ' + issue.terms.slice(0, 4).join(' ')], { maxDocs: 8, perDoc: 3, maxSrc: 24 }); widened = true; }
+        if (!R.sources.length && issue.topics[0]) { R = await DL(LA.research([issue.topics[0].q + ' ' + issue.terms.slice(0, 4).join(' ')], { maxDocs: 8, perDoc: 3, maxSrc: 24 })); widened = true; }
         const note = JN.build(q, issue, R.sources, headsFor(R.sources), R.hits || [], { max: 10 });
         return res.json({ kind, engine: R.engineOk, widened, ...note });
       }
