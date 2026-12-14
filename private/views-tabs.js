@@ -12,6 +12,7 @@ const TABS7 = (function () {
     pro: (c) => PRO.includes(c.role),
     admin: (c) => c.role === 'admin',
     research: (c) => PRO.includes(c.role) && c.mod('research'),
+    judgsearch: (c) => PRO.includes(c.role) && c.mod('research') && !!c.judg,   // step 2: Super Admin switch judg_search (default off)
     landmarks: (c) => PRO.includes(c.role) && c.mod('landmarks'),
     judgments: (c) => c.mod('judgments') && !['telecaller', 'accounts'].includes(c.role),
     legalai: (c) => PRO.includes(c.role) && c.mod('legalai'),
@@ -46,6 +47,7 @@ const TABS7 = (function () {
      (never makes a tab visible), also = pills [h, label, need?], fromAlso = the sub's link is its first visible pill. */
   const TABS = [
     { id: 'nirnay', en: 'Judgment', short: 'Judgment', icon: 'M5 20h14M7 16l5-12 5 12M4 9l8-4 8 4', subs: [
+      { h: '#/jsearch', l: 'Ask', own: ['/jsearch'], need: 'judgsearch' },
       { h: '#/research?mode=caselaw', l: 'Search', own: ['/research'], need: 'research' },
       { h: '#/landmarks', l: 'Landmarks', own: ['/landmarks', '/judgment', '/foreign', '/overruled'], need: 'landmarks', also: [['#/landmarks', 'Landmarks'], ['#/foreign', 'Foreign & pre-1950'], ['#/overruled', 'Overruled check', 'research']] },
       { h: '#/judgments', l: 'Firm library', own: ['/judgments'], need: 'judgments' },
@@ -151,7 +153,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const ico = (d, n) => `<svg class="t7i" width="${n || 20}" height="${n || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
     const I_SEARCH = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', I_HOME = 'M4 11l8-7 8 7M6 9v11h12V9', I_MORE = 'M5 12h.01M12 12h.01M19 12h.01';
     const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; };
-    const ctx = () => ({ role: ME.role, FEAT: FEAT || {}, mod: (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k) });
+    const ctx = () => ({ role: ME.role, FEAT: FEAT || {}, judg: !!MODS.judg_search, mod: (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k) });
     // Indian name from SECTIONS (EN | भा switch); one plain line for the bottom bar (N2)
     const secRow = (id) => (typeof SECTIONS !== 'undefined' ? SECTIONS.find((x) => x[0] === id) : null);
     const bh = () => (typeof uiLang === 'function' && uiLang() === 'bh');
@@ -246,7 +248,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74a'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74c'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
@@ -264,6 +266,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       try { const H = await TABS7.loadHome(); if ($('#hform')) H.mount(p); }
       catch (e) { const o = $('#hout'); if (o) o.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
     };
+    /* ---------- Judgment › Ask (step 2): question search with a structured note; same search code as Home (views-home.js) ---------- */
+    TABS7.judg = async function (p) {
+      const q = p.get('q') || '';
+      if (!TABS7.on() || !NEEDok('judgsearch')) { location.replace('#/research?mode=caselaw' + (q ? '&q=' + encodeURIComponent(q) : '')); return; }
+      view(`<section class="hs jn-s${q ? ' hs-has' : ''}" role="search" aria-label="Search the judgment library">
+        <h1 class="jn-t">Ask the judgment library</h1>
+        <form id="jform" class="hs-box" autocomplete="off"><input id="jq" type="search" enterkeyhint="search" maxlength="300" aria-label="Question, section, case number, citation, party, judge or Act" value="${esc(q)}">
+          <button class="btn hs-ib" aria-label="Search">${ico(I_SEARCH, 20)}</button></form>
+        <div class="jn-chips" role="radiogroup" aria-label="What you are searching for"></div>
+        <div id="jhint" class="mute" aria-live="polite"></div><div id="jout" aria-live="polite"></div></section>`);
+      try { const H = await TABS7.loadHome(); if ($('#jform')) H.mountJudg(p); }
+      catch (e) { const o = $('#jout'); if (o) o.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
+    };
+    const NEEDok = (k) => !!TABS7.NEED[k](ctx());
+    route(/^\/jsearch$/, (_m, p) => TABS7.judg(p), { office: true });
     // "Today" card at the top of Case Diary › Diary (same function as on Home; loads when the browser is idle)
     TABS7.todayInto = function (host) {
       if (!host) return; const run = () => TABS7.loadHome().then((H) => { if (document.body.contains(host)) H.today(host); }).catch(() => {});
