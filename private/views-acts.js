@@ -24,7 +24,7 @@ route(/^\/acts$/, async (_m, prm) => {
     + '</tbody></table>' : '<p>No Act found.</p>');
 }, { office: true });
 
-route(/^\/acts\/(\d+)$/, async ([id]) => {
+route(/^\/acts\/(\d+)$/, async ([id], prm) => {
   view('<div class="card"><span class="mute">Loading...</span></div>');
   let r; try { r = await GET('/api/acts/' + id); } catch (e) { view('<div class="card"><p>' + esc(e.message) + '</p><a class="btn ghost" href="#/acts">Central Acts</a></div>'); return; }
   const a = r.act, S = r.sections || [];
@@ -39,6 +39,9 @@ route(/^\/acts\/(\d+)$/, async ([id]) => {
     + '<div class="card" id="acBody">' + (S.length ? '<ul class="list">' + S.map((s, i) => '<li><a href="#" data-i="' + i + '"><b>' + secLabel(s) + '</b>' + (s.heading ? ' - ' + esc(s.heading) : '') + '</a> <span class="mute">' + (s.judgments ? s.judgments + ' judgment' + (s.judgments > 1 ? 's' : '') : '') + '</span><div data-b="' + i + '" style="display:none;margin:.4rem 0 .6rem 1rem"></div></li>').join('') + '</ul>'
       : '<p class="mute">Sections of this Act are not in the database yet. They are added when the official copy is fetched from India Code.</p>') + '</div>');
   if (typeof lmActPanel === 'function') lmActPanel(id, '#lmBox'); // repeal banner, Repeals panel, subjects (views-lawmap.js)
+  // Home search "Open the Act" (#/acts/:id?s=138&k=s): open that section once the page is drawn
+  const s0 = prm && prm.get('s') ? String(prm.get('s')).toLowerCase() : '', k0 = (prm && prm.get('k')) || 's';
+  if (s0) setTimeout(() => { const i = S.findIndex((x) => String(x.num).toLowerCase() === s0 && (x.kind || 's') === k0); const a = i >= 0 && document.querySelector('#acBody [data-i="' + i + '"]'); if (a) { a.click(); a.scrollIntoView({ block: 'start' }); } }, 0);
   $('#acTxt').onclick = async () => {
     const box = $('#acBody'); box.innerHTML = '<span class="mute">Loading...</span>';
     try { const t = await GET('/api/acts/' + id + '/text'); box.innerHTML = t.text ? '<pre style="white-space:pre-wrap;font:inherit">' + esc(t.text) + '</pre>' : '<p class="mute">The text of this Act is not in the database yet.</p>'; }

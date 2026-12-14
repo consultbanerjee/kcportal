@@ -27,7 +27,9 @@ function heroStart() {
   GET('/api/weather').then((w) => { const el = document.getElementById('hw'); if (!el) return; el.innerHTML = w.unavailable ? `<span class="mute">${esc(w.city)} — weather unavailable</span>` : `<span class="wx-ic">${w.icon}</span><span><b>${w.temp}°C</b> ${esc(w.text)}<br><span class="mute">${esc(w.city)} · feels ${w.feels}° · humidity ${w.humidity}% · wind ${w.wind} km/h${w.hi != null ? ' · high ' + w.hi + '° / low ' + w.lo + '°' : ''}</span></span>`; }).catch(() => {});
 }
 
-route(/^\/$/, async () => {
+route(/^\/$/, async (_m, p) => {
+  // 7-tab shell: search-first Home, painted before any fetch (S6); #/?view=classic keeps the old dashboard
+  if (!isClient() && typeof TABS7 !== 'undefined' && TABS7.on && TABS7.on() && !(p && p.get('view') === 'classic')) return TABS7.home(p);
   const d = await GET('/api/dashboard');
   if (isClient()) {
     view(`${heroHtml(ME.name)}<div id="qod" class="qod"></div>
@@ -64,14 +66,15 @@ route(/^\/$/, async () => {
 }, {});
 
 /* ===== clients ===== */
-route(/^\/clients$/, async () => {
+route(/^\/clients$/, async (_m, p) => {
+  const q0 = (p && p.get('q')) || '';   // Home search "Open in" carries the query
   const draw = async (q) => {
     const rows = await GET('/api/clients?' + qs({ q }));
     $('#res').innerHTML = rows.length ? `<div class="tw"><table><tr><th>Name</th><th>Reference</th><th>Phone</th><th>Cases</th><th>Portal login</th><th>Portal access</th></tr>${rows.map((c) => `<tr><td><a href="#/client/${c.id}">${esc(c.name)}</a></td><td>${esc(c.reference || '—')}</td><td>${esc(c.phone)}</td><td>${c.matters}</td><td>${c.has_login ? pill('active', 'ok') : '—'}</td><td><label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" class="acc" data-id="${c.id}" ${c.portal_blocked ? '' : 'checked'} ${['admin', 'advocate'].includes(ME.role) ? '' : 'disabled'}> <span class="accl">${c.portal_blocked ? 'Blocked' : 'Allowed'}</span></label></td></tr>`).join('')}</table></div>` : '<p class="mute">No clients found.</p>';
     document.querySelectorAll('#res .acc').forEach((el) => { el.onchange = async () => { const on = el.checked; try { await PUT(`/api/clients/${el.dataset.id}/access`, { portal_blocked: !on }); el.parentNode.querySelector('.accl').textContent = on ? 'Allowed' : 'Blocked'; toast(on ? 'Portal access allowed.' : 'Portal access blocked.'); } catch (x) { el.checked = !on; toast(x.message, true); } }; });
   };
-  view(`<div class="row sp"><h1>Clients</h1>${can('admin', 'advocate', 'staff', 'telecaller') ? '<button class="btn" id="add">Add client</button>' : ''}</div>${searchBar('Search name, phone, email or reference')}<div class="card" id="res"></div>`);
-  liveSearch(draw); draw('');
+  view(`<div class="row sp"><h1>Clients</h1>${can('admin', 'advocate', 'staff', 'telecaller') ? '<button class="btn" id="add">Add client</button>' : ''}</div>${searchBar('Search name, phone, email or reference', q0)}<div class="card" id="res"></div>`);
+  liveSearch(draw); draw(q0);
   const add = $('#add'); if (add) add.onclick = () => addClient();
 }, { office: true });
 
@@ -98,13 +101,14 @@ async function newMatter(clientId) {
 }
 
 /* ===== matters ===== */
-route(/^\/matters$/, async () => {
+route(/^\/matters$/, async (_m, p) => {
+  const q0 = (p && p.get('q')) || '';   // Home search "Open in" carries the query
   let LB = ''; const draw = async (q) => {
     let rows = await GET('/api/matters?' + qs({ q })); if (LB) rows = rows.filter((m) => (m.labels || '').split(',').includes(LB));
     $('#res').innerHTML = rows.length ? `<div class="tw"><table><tr><th>File</th><th>Case</th>${isClient() ? '' : '<th>Client</th>'}<th>Forum</th><th>Next date</th><th></th></tr>${rows.map((m) => `<tr><td><a href="#/matter/${m.id}">${esc(m.file_no)}</a></td><td><a href="#/matter/${m.id}">${esc(m.title)}</a>${labelChips(m.labels)}</td>${isClient() ? '' : `<td><a href="#/client/${m.client_id}">${esc(m.client_name)}</a></td>`}<td>${m.forum ? `<a href="#/forums?q=${encodeURIComponent(m.forum)}">${esc(m.forum)}</a>` : ''}</td><td><a href="#/matter/${m.id}">${m.next_date ? dt(m.next_date) : '—'}</a></td><td><a href="#/matter/${m.id}" style="text-decoration:none">${sp(m.status)}</a></td></tr>`).join('')}</table></div>` : '<p class="mute">No cases found.</p>';
   };
-  view(`<div class="row sp"><h1>${isClient() ? 'My cases' : 'Cases'}</h1><span class="row" style="gap:.4rem">${isClient() ? '' : '<a class="btn ghost sm" href="#/cases-by-client">By client</a>'}${can('admin') ? '<a class="btn ghost sm" href="#/deleted-cases">Recycle Bin</a>' : ''}${can('admin', 'advocate', 'staff') ? '<a class="btn ghost sm" href="#/new-entry">New entry</a><button class="btn" id="add">New case</button>' : ''}</span></div>${searchBar('Search title, file number or client')}<div id="lbar"></div><div class="card" id="res"></div>`);
-  liveSearch(draw); draw('');
+  view(`<div class="row sp"><h1>${isClient() ? 'My cases' : 'Cases'}</h1><span class="row" style="gap:.4rem">${isClient() ? '' : '<a class="btn ghost sm" href="#/cases-by-client">By client</a>'}${can('admin') ? '<a class="btn ghost sm" href="#/deleted-cases">Recycle Bin</a>' : ''}${can('admin', 'advocate', 'staff') ? '<a class="btn ghost sm" href="#/new-entry">New entry</a><button class="btn" id="add">New case</button>' : ''}</span></div>${searchBar('Search title, file number or client', q0)}<div id="lbar"></div><div class="card" id="res"></div>`);
+  liveSearch(draw); draw(q0);
   if (!isClient()) labelBar((l) => { LB = l; draw($('#q') ? $('#q').value : ''); });
   const add = $('#add'); if (add) add.onclick = () => newMatter();
 });
@@ -168,7 +172,7 @@ route(/^\/tasks$/, async (_, p) => {
     <div class="card">${rows.length ? `<ul class="list">${rows.map((t) => `<li><span><b>${esc(t.title)}</b> ${t.priority === 'high' ? pill('high', 'bad') : ''}<div class="mute">${esc(t.assignee || '')}${t.file_no ? ' · ' + esc(t.file_no) : ''} · due ${dt(t.due_date)}${t.assigner ? ' · by ' + esc(t.assigner) : ''}</div>${t.details ? `<div>${esc(t.details)}</div>` : ''}</span>
       <button class="btn sm ghost" data-rm="${t.id}" style="margin-right:.4rem">${t.remind_at ? 'Reminder set' : 'Remind'}</button><select data-t="${t.id}" style="width:auto">${['todo', 'doing', 'review', 'done'].map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></li>`).join('')}</ul>` : '<p class="mute">Nothing here.</p>'}</div>`);
   $('#add').onclick = () => newTask();
-  if (p.get('new')) setTimeout(newTask, 300);
+  if (p.get('new')) setTimeout(() => { newTask(); const t0 = p.get('title'); if (t0) { let n = 0; const iv = setInterval(() => { const el = document.querySelector('.overlay [name=title]'); if (el || ++n > 20) { clearInterval(iv); if (el && !el.value) el.value = t0; } }, 100); } }, 300);   // Home "new task <text>" keeps the text (N7)
   $$('[data-t]').forEach((s) => (s.onchange = async () => { try { await PATCH('/api/tasks/' + s.dataset.t, { status: s.value }); toast('Updated.'); } catch (e) { toast(e.message, true); go(); } }));
   $$('[data-rm]').forEach((b) => (b.onclick = () => ask('Set reminder', [{ name: 'date', label: 'Remind me on', type: 'date', required: true }, { name: 'time', label: 'Time (India)', type: 'time', value: '09:00' }, { name: 'repeat', label: 'Repeat', type: 'select', options: [['', 'No repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']] }], 'Save', async (v) => { await PUT('/api/tasks/' + b.dataset.rm + '/reminder', v); toast('Reminder set.'); go(); })));
 }, { office: true });
@@ -335,8 +339,41 @@ route(/^[/]consent$/, async () => {
 });
 
 /* ===== recordings: voice and video to text (Vakpati) ===== */
-route(/^[/]recordings$/, async () => {
+/* "Record now" (7-tab release): phones open their own recorder through a file input with capture; desktops record with MediaRecorder
+   (opus, 32 kbps, about 14 MB an hour). Both use the same upload as "Upload and convert". Nothing leaves the firm's server. */
+let REC = null;
+function recCardHtml() {
+  const mr = typeof MediaRecorder !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  return '<div class="card" id="recnow"><h3>Record now</h3><p class="mute">Records into Documents › Voice. The text appears below when the conversion is done.</p>'
+    + '<label class="recph">Record on this phone<input type="file" id="rcap" accept="audio/*,video/*" capture></label>'
+    + (mr ? '<div class="row recdesk"><button class="btn" id="rgo" type="button">● Start recording</button><button class="btn ghost" id="rstop" type="button" disabled>Stop and save</button><b id="rtime" aria-live="polite">0:00</b></div>' : '')
+    + '<div id="rdone"></div></div>';
+}
+function recWire(upload) {
+  const done = (okd) => { const el = $('#rdone'); if (el && okd) el.innerHTML = '<p><b>Saved to Documents › Voice.</b> <a href="#/recordings">Open Recordings</a></p>'; };
+  const stamp = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const cap = $('#rcap'); if (cap) cap.onchange = async () => { const f = cap.files[0]; if (f) done(await upload(f, 'Recording ' + stamp())); };
+  const go = $('#rgo'), stop = $('#rstop'); if (!go) return;
+  go.onclick = async () => {
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast('The microphone is blocked. Allow it for this site in the browser, then try again.', true); return; }
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {}), parts = [], t0 = Date.now();
+    REC = { rec, stream, tick: setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), el = $('#rtime'); if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); else { try { rec.stop(); } catch (e) { /* stopped */ } } }, 500) };
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+    rec.onstop = async () => {
+      clearInterval(REC.tick); stream.getTracks().forEach((t) => t.stop()); REC = null;
+      const ext = (rec.mimeType || type).includes('mp4') ? 'm4a' : 'webm', name = 'Recording ' + stamp();
+      const f = new File(parts, name.replace(/[^\w ,-]/g, '') + '.' + ext, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] });
+      if ($('#rgo')) { $('#rgo').disabled = false; $('#rstop').disabled = true; }
+      if (f.size) done(await upload(f, name));
+    };
+    rec.start(1000); go.disabled = true; stop.disabled = false;
+  };
+  stop.onclick = () => { if (REC && REC.rec.state !== 'inactive') REC.rec.stop(); };
+}
+route(/^[/]recordings$/, async (_m, p) => {
   let D = { rows: [], key_set: true, ffmpeg: false }, open = null, timer = null;
+  const recNow = !!(p && p.get('rec') === '1');   // Home "● Record" opens this screen with the record card on top
   const ST = { queued: 'Waiting', working: 'Converting to text…', done: 'Done', error: 'Problem', waiting_key: 'Waiting for key' };
   const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
   const isAdmin = () => ME && ME.role === 'admin';
@@ -352,25 +389,30 @@ route(/^[/]recordings$/, async () => {
       + (r.status === 'error' || r.status === 'waiting_key' ? '<button class="btn sm ghost" data-r="' + r.id + '">Try again</button>' : '') + '<button class="btn sm ghost" data-d="' + r.id + '">Delete</button></div></div>').join('') : '<div class="card"><p class="mute">No recordings yet.</p></div>';
     $('#rx').innerHTML = h; wire();
   };
+  // one upload path for "Upload and convert" and "Record now"
+  const upload = async (f, title) => {
+    const fd = new FormData(); fd.append('title', title || ''); fd.append('file', f, f.name); toast('Uploading…');
+    let okd = false; try { await POST('/api/recordings', fd); okd = true; toast('Uploaded. Conversion runs in the background.'); } catch (x) { toast(x.message, true); }
+    load(); return okd;
+  };
   const load = async () => {
     D = await GET('/api/recordings'); draw();
     clearTimeout(timer);
-    if (D.rows.some((r) => r.status === 'queued' || r.status === 'working')) timer = setTimeout(() => { if (location.hash === '#/recordings') load(); }, 8000);
+    if (D.rows.some((r) => r.status === 'queued' || r.status === 'working')) timer = setTimeout(() => { if (location.hash.split('?')[0] === '#/recordings') load(); }, 8000);
   };
   const wire = () => {
     const k = $('#setkey'); if (k) k.onclick = () => ask('Speech-to-text key', [{ name: 'key', label: 'Key (kept private on the server)', required: true }], 'Save', async (v) => { await PUT('/api/recordings/key', v); toast('Key saved.'); load(); }, true);
     $('#ru').onclick = async () => {
       const f = $('#rf').files[0]; if (!f) return toast('Choose a file first.', true);
-      const fd = new FormData(); fd.append('title', $('#rt').value.trim()); fd.append('file', f, f.name);
-      const b = $('#ru'); b.disabled = true; toast('Uploading…');
-      try { await POST('/api/recordings', fd); toast('Uploaded. Conversion runs in the background.'); } catch (x) { toast(x.message, true); }
-      b.disabled = false; load();
+      const b = $('#ru'); b.disabled = true; await upload(f, $('#rt').value.trim()); b.disabled = false;
     };
+
     $$('[data-v]', $('#rx')).forEach((b) => { b.onclick = async () => { const id = Number(b.dataset.v); open = open === id ? null : id; draw(); if (open) { const r = await GET('/api/recordings/' + id); const el = $('#tx' + id); if (el) el.textContent = r.text || ''; } }; });
     $$('[data-r]', $('#rx')).forEach((b) => { b.onclick = async () => { await POST('/api/recordings/' + b.dataset.r + '/retry', {}); load(); }; });
     $$('[data-d]', $('#rx')).forEach((b) => { b.onclick = async () => { if (!(await sure('Delete this recording and its text from the portal? The copy in cloud drive stays.'))) return; await POST('/api/recordings/' + b.dataset.d + '/delete', {}); load(); }; });
   };
-  view('<div class="row sp noprint"><h1>Recordings: voice and video to text</h1></div><div id="rx"></div>');
+  view('<div class="row sp noprint"><h1>Recordings: voice and video to text</h1></div>' + (recNow ? recCardHtml() : '') + '<div id="rx"></div>');
+  if (recNow) recWire(upload);
   await load();
 });
 
@@ -518,6 +560,7 @@ route(/^\/settings$/, async () => {
       $('#rsw', box).onchange = async (e) => { await PUT('/api/research/settings', { on: e.target.checked }); toast(e.target.checked ? 'Research Desk is on.' : 'Research Desk is off.'); MODS = await GET('/api/modules'); };
     }
   } catch (e) {}
+  if (typeof tabsOn === 'function' && tabsOn() && typeof homeExtras === 'function') homeExtras();   // 7-tab shell: admin "Getting started" lives here
 }, { roles: ['admin'] });
 
 /* ===== Document design (letter pad template) — firm admin ===== */

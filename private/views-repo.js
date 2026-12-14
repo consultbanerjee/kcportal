@@ -194,6 +194,7 @@ window.addEventListener('hashchange', () => setTimeout(rpStrip, 50));
 
 /* ===== WhatsApp: scheduling button at top right of the WhatsApp page (replaces the left-menu sub-list) ===== */
 function waStrip() {
+  if (window.__TABS7) { const x = document.getElementById('wabtn'); if (x) x.remove(); return; }   // 7-tab shell: the pair is in #subnav
   const h = (location.hash || '').split('?')[0];
   if (h !== '#/whatsapp' && h !== '#/scheduled') return;
   const v = document.getElementById('view');
@@ -210,6 +211,7 @@ window.addEventListener('hashchange', () => setTimeout(waStrip, 50));
 
 /* ===== eOffice, Case Diary, Vakpati: the screens of each section as tabs at the top right (replaces the left-menu drop-downs) ===== */
 function gtStrip() {
+  if (window.__TABS7) { const x = document.getElementById('gtabs'); if (x) x.remove(); return; }   // 7-tab shell: sub-tabs are in #subnav
   const h = (location.hash || '').split('?')[0], GT = window.__GT || {};
   let grp = null;
   for (const g in GT) { if (GT[g].length > 1 && GT[g].some((x) => h === x[0] || h.startsWith(x[0] + '/'))) { grp = g; break; } }
