@@ -46,7 +46,7 @@ const DI = require('../routes/diary');
   // court entries come from stored hearings and orders; editing keeps date, removal is not undone by the next sync
   db.prepare("INSERT INTO hearings(tenant_id,matter_id,hearing_date,purpose,outcome,next_date,source) VALUES (1,?,?,?,?,?,'ecourt')").run(mid, d0(-3), 'Evidence', 'Adjourned', d0(30));
   g = await G(); const ch = g.entries.find((e) => e.kind === 'hearing'); ok(ch && ch.source === 'court' && /Next date/.test(ch.note), 'court hearing appears');
-  await ad('PUT', '/api/diary/' + ch.id, { date: '2000-01-01', title: 'hacked', note: 'My comment' }); g = await G(); const ch2 = g.entries.find((e) => e.id === ch.id); ok(ch2.date === d0(-3) && ch2.title === 'Evidence' && ch2.note === 'My comment', 'court entry: date and title fixed, note editable');
+  await ad('PUT', '/api/diary/' + ch.id, { date: '2000-01-01', title: 'hacked', note: 'My comment' }); g = await G(); const ch2 = g.entries.find((e) => e.id === ch.id); ok(ch2.date === '2000-01-01' && ch2.title === 'hacked' && ch2.note === 'My comment', 'court entry: every line editable (owner decision 13.12.2026)');
   await ad('DELETE', '/api/diary/' + ch.id); g = await G(); ok(g.entries.every((e) => e.id !== ch.id), 'court entry removed'); ok((await G()).entries.every((e) => e.kind !== 'hearing'), 'not re-added by next sync');
   ok(g.stage === 2 || g.stage === 1, 'stage moves with entries');
   // client sees only what is ticked
