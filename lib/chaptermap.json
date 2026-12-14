@@ -17,6 +17,7 @@
     "private/sa-engine.js",
     "private/sa-journal.js",
     "private/sa-modules.js",
+    "private/sa-vk.js",
     "private/views-alerts.js",
     "private/views-select.js",
     "routes/acctdel.js",
@@ -132,7 +133,8 @@
     "/fcfg/(\\d+)",
     "/firms",
     "/journal",
-    "/modules"
+    "/modules",
+    "/vk"
    ],
    "tables": [
     "account_deletions",
@@ -164,7 +166,7 @@
     "private/sa-core.js (1)",
     "private/sa-dash.js (2)"
    ],
-   "lines": 4030
+   "lines": 4138
   },
   "practice": {
    "title": "Practice",
@@ -183,10 +185,12 @@
     "private/views-find.js",
     "private/views-forums.js",
     "private/views-hearboard.js",
+    "private/views-home.js",
     "private/views-land.js",
     "private/views-mgap.js",
     "private/views-mgap2.js",
     "private/views-office.js",
+    "private/views-tabs.js",
     "private/views-taskrem.js",
     "private/views-v6.js",
     "private/views-workspace.js",
@@ -249,6 +253,7 @@
     "GET /api/calendar/settings",
     "GET /api/caseflow/advocates",
     "GET /api/caseflow/clients",
+    "GET /api/caseflow/conflict",
     "GET /api/caseflow/kinds",
     "GET /api/caseflow/settings",
     "GET /api/causelist/hits",
@@ -522,6 +527,7 @@
     "/team",
     "/template",
     "/time",
+    "/work-kinds",
     "/workspace(?:/(\\d+))?"
    ],
    "tables": [
@@ -588,11 +594,11 @@
     "private/views-files.js (1)",
     "private/views-mgap.js (2)",
     "private/views-mgap2.js (1)",
-    "private/views-office.js (1)",
+    "private/views-office.js (3)",
     "private/views-taskrem.js (1)",
     "lib/vclinks.js (1)"
    ],
-   "lines": 7605
+   "lines": 8370
   },
   "research": {
    "title": "Research",
@@ -635,10 +641,13 @@
     "routes/sarthac-ui.js",
     "routes/ssu.js",
     "routes/statupdates.js",
-    "routes/statute-ui.js"
+    "routes/statute-ui.js",
+    "routes/vsources.js"
    ],
    "routes": [
     "DELETE /api/legalai/thread/:id",
+    "DELETE /api/platform/vk/manual/:id",
+    "DELETE /api/platform/vk/sources/:id",
     "GET /api/acts",
     "GET /api/acts/:id",
     "GET /api/acts/:id/section",
@@ -676,6 +685,12 @@
     "GET /api/platform/caselaw/compare",
     "GET /api/platform/caselaw/engine",
     "GET /api/platform/caselaw/stats",
+    "GET /api/platform/vk/done",
+    "GET /api/platform/vk/headnotes",
+    "GET /api/platform/vk/headnotes/one",
+    "GET /api/platform/vk/manual",
+    "GET /api/platform/vk/sources",
+    "GET /api/platform/vk/summary",
     "GET /api/research/caselaw/doc/:folder/:id",
     "GET /api/research/caselaw/doc/:folder/:id/:fmt",
     "GET /api/research/caselaw/marks/:folder/:id",
@@ -712,6 +727,11 @@
     "POST /api/matters/:id/sarthac-fetch",
     "POST /api/platform/caselaw/backend",
     "POST /api/platform/caselaw/engine/:action",
+    "POST /api/platform/vk/done",
+    "POST /api/platform/vk/done/seen",
+    "POST /api/platform/vk/manual",
+    "POST /api/platform/vk/sources",
+    "POST /api/platform/vk/sources/check",
     "POST /api/research/ask",
     "POST /api/research/caselaw/doc/:folder/:id/annotated/:fmt",
     "POST /api/research/caselaw/note-to-client",
@@ -736,6 +756,8 @@
     "POST /ingest-statute",
     "POST /ingest-statute/report",
     "PUT /api/legalai/settings",
+    "PUT /api/platform/vk/headnotes/one",
+    "PUT /api/platform/vk/sources/:id",
     "PUT /api/research/caselaw/marks/:folder/:id",
     "PUT /api/research/settings"
    ],
@@ -779,7 +801,11 @@
     "lm_xwalk",
     "ref_notes",
     "research_log",
-    "sarthac_fetch"
+    "sarthac_fetch",
+    "vk_done",
+    "vk_manual",
+    "vk_meta",
+    "vk_sources"
    ],
    "timers": [
     "routes/guidelines.js (1)",
@@ -788,9 +814,10 @@
     "routes/sarthac-relay.js (1)",
     "routes/sarthac-ui.js (1)",
     "routes/statute-ui.js (1)",
+    "routes/vsources.js (1)",
     "lib/hndraft.js (1)"
    ],
-   "lines": 3939
+   "lines": 4106
   },
   "drafting": {
    "title": "Drafting",
@@ -1422,6 +1449,7 @@
    "routes/legalai.js -> fs_nodes (kernel), matters (practice), notings (practice), tenants (kernel)",
    "routes/research.js -> matters (practice), notings (practice), tenants (kernel)",
    "routes/sarthac-fetch.js -> matters (practice), tenants (kernel)",
+   "routes/vsources.js -> desk_items (fetch)",
    "lib/hndraft.js -> ai_usage (kernel)"
   ],
   "practice": [
@@ -1455,5 +1483,5 @@
    "routes/portalctl.js -> audit_log (kernel), clients (practice), fs_nodes (kernel), invoices (money), letters (drafting), matters (practice), payments (money), users (kernel)"
   ]
  },
- "cross_count": 216
+ "cross_count": 217
 }
