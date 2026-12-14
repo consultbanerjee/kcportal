@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 
 const PUB = /legal\s*eagle|capital\s*law\s*infotech|manupatra|scc\s*online|indian\s*kanoon|lexis|westlaw|casemine/i;
-const OK_COURT = new Set(['SC', 'CAL']);
+const OK_COURT = new Set(['SC', 'CALHC']);
 const secret = () => process.env.KC_INGEST_TOKEN || process.env.KC_ENGINE_TOKEN || process.env.KC_API_KEY || '';
 const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const dayToken = () => crypto.createHmac('sha256', secret()).update('scintake|' + istDay()).digest('hex').slice(0, 24);
@@ -32,7 +32,7 @@ module.exports = (app) => {
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
       if (buf.slice(0, 5).toString() !== '%PDF-') return res.status(400).json({ error: 'Body is not a PDF.' });
       const court = String(req.query.court || '').toUpperCase();
-      if (!OK_COURT.has(court)) return res.status(400).json({ error: 'Only the Supreme Court (SC) and Calcutta High Court (CAL) are taken for now.' });
+      if (!OK_COURT.has(court)) return res.status(400).json({ error: 'Only the Supreme Court (SC) and Calcutta High Court (CALHC) are taken for now.' });
       const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : '';
       const key = String(req.query.key || '').slice(0, 120);
       if (!date || !key) return res.status(400).json({ error: 'date (YYYY-MM-DD) and key are required.' });
