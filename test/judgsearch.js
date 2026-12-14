@@ -155,6 +155,14 @@ const eng = http.createServer((req, res) => {
   await sa('PUT', '/api/platform/settings', { judg_search: false }); ok((await ad('GET', Q)).s === 403, 'Super Admin switches it off again: 403');
   ok(aiCalls === 0, 'still no AI call');
 
+  { // 14.12.2026 Fable fixes S1-S3
+    const JNx = require('../lib/judgnote');
+    ok(JNx.detect('482 CrPC quashing').topics[0].label === 'Quashing' && !JNx.detect('482 CrPC quashing').topics.some((x) => x.label === 'Bail'), 'S2: 482 CrPC is Quashing, not Bail');
+    ok(!JNx.detect('34 IPC').topics.some((x) => x.label === 'Arbitration'), 'S2: 34 IPC is not Arbitration');
+    ok(JNx.detect('section 34 of the Arbitration and Conciliation Act, 1996').topics.some((x) => x.label === 'Arbitration'), 'S2: s.34 of the Arbitration Act is Arbitration');
+    const rl = JNx.rankList([{ id: 'a', status: 'overruled', court: 'SC', title: 'Old' }, { id: 'b', court: 'ZZ', title: 'New' }], { max: 5 });
+    ok(rl[0].id === 'b' && rl[1].overruled, 'S3: overruled judgment listed last');
+  }
   globalThis.fetch = realFetch; srv.close(); eng.close();
   console.log(`judgsearch: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
