@@ -162,6 +162,7 @@
  "GET /api/invoices",
  "GET /api/invoices/:id",
  "GET /api/invoices/:id/send-info",
+ "GET /api/invoices/:id/pdf",
  "GET /api/judgment/:court/:id/export",
  "GET /api/judgments",
  "GET /api/judgments/:id",

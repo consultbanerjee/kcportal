@@ -56,8 +56,9 @@ function client() { let cookie = ''; return async (method, url, body) => { const
   const mkUser = async (role, email) => { const x = await admin('POST', '/api/users', { name: role + ' ' + email, email, role }); const c = client(); await c('POST', '/api/invite/' + x.j.invite_path.split('/').pop(), { password: 'Passw0rdPass1' }); await c('POST', '/api/login', { email, password: 'Passw0rdPass1' }); return { c, id: db.prepare('SELECT id FROM users WHERE email=?').get(email).id }; };
   const adv = await mkUser('advocate', 'adv@kc.com'), adv2 = await mkUser('advocate', 'adv2@kc.com'), staff = await mkUser('staff', 'st@kc.com');
   const ct = db.prepare('SELECT * FROM consult_types WHERE tenant_id=?').get(t);
+  const SLOT_D = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), SLOT_A = SLOT_D + 'T05:30:00.000Z', SLOT_B = SLOT_D + 'T06:00:00.000Z'; // always a few days ahead
   const book = (ref, advId) => db.prepare(`INSERT INTO appointments(tenant_id,name,phone,email,advocate_id,consult_type_id,start_at,end_at,mode,fee_paise,status,pay_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(t, 'Meera Sen', '9830000009', 'meera@client.com', advId, ct.id, '2026-12-01T05:30:00.000Z', '2026-12-01T06:00:00.000Z', 'video', ct.fee_paise, 'awaiting_payment', ref).lastInsertRowid;
+    .run(t, 'Meera Sen', '9830000009', 'meera@client.com', advId, ct.id, SLOT_A, SLOT_B, 'video', ct.fee_paise, 'awaiting_payment', ref).lastInsertRowid;
   const pay = (ref, amt) => fetch(base + '/api/payments/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-webhook-secret': 'whsec' }, body: JSON.stringify({ pay_ref: ref, status: 'paid', amount_paise: amt, txn_id: 'tx' + ref }) });
 
   // not connected to Google -> backup link, still works
@@ -70,7 +71,7 @@ function client() { let cookie = ''; return async (method, url, body) => { const
   const row = db.prepare('SELECT * FROM appointments WHERE id=?').get(a1);
   ok(row.status === 'confirmed' && row.meet_link === 'https://meet.google.com/abc-defg-hij' && row.meet_code === 'abc-defg-hij', 'Google Meet link created on confirmation');
   const ev = calls.find((c) => c.startsWith('EVENT ')); const evj = ev && JSON.parse(ev.slice(6));
-  ok(evj && evj.att.includes('meera@client.com') && evj.att.includes('adv@kc.com') && evj.start === '2026-12-01T05:30:00.000Z' && evj.tz === 'Asia/Kolkata' && evj.meet === 'hangoutsMeet', 'event has the right date, time and guests');
+  ok(evj && evj.att.includes('meera@client.com') && evj.att.includes('adv@kc.com') && evj.start === SLOT_A && evj.tz === 'Asia/Kolkata' && evj.meet === 'hangoutsMeet', 'event has the right date, time and guests');
   ok(calls.some((c) => c.startsWith('SPACE ') && /RESTRICTED/.test(c) && /"ON"/.test(c)) && calls.some((c) => c.startsWith('MEMBER ') && /COHOST/.test(c) && /adv@kc.com/.test(c)), 'room restricted, auto-record on, advocate co-host');
 
   for (const k of ['adv_mods', 'staff_mods']) require('../aicore').setS(t, k, require('../routes/team').ADV_KEYS.map((x) => x[0]).join(','));
