@@ -12,7 +12,7 @@ function liveSearch(fn) { let t; $('#q').addEventListener('input', (e) => { clea
 /* ===== start-page hero: greeting, live India time and weather ===== */
 function heroHtml(name) {
   return `<div class="hero"><div class="hero-l"><div class="hero-hi" id="hh">Good day</div><h1>${esc(name)}</h1><div class="hero-firm">${esc(FIRM)}</div></div>
-    <div class="hero-r"><div class="hero-clock" id="hc">--:--:--</div><div class="hero-date" id="hd"></div><div class="hero-wx" id="hw"><span class="mute">Loading weather…</span></div></div></div>`;
+    <div class="hero-r"><div class="hero-td"><div class="hero-clock" id="hc">--:--:--</div><div class="hero-date" id="hd"></div></div><div class="hero-wx" id="hw"><span class="mute">Loading weather…</span></div></div></div>`;
 }
 function heroStart() {
   const tick = () => {
@@ -446,7 +446,9 @@ route(/^\/settings$/, async () => {
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const advs = (await team()).filter((u) => ['admin', 'advocate'].includes(u.role));
   const pa = await GET('/api/portal-access'), up = await GET('/api/upi'), acc = await GET('/api/access'), pg = await GET('/api/pay-gateway');
+  const glance = await firmGlanceCards();
   view(`<h1>Settings</h1>
+    ${glance}
     <div class="card"><h2>Client portal</h2><div class="row sp"><span><b>${pa.client_portal ? 'Open' : 'CLOSED'}</b><div class="mute">${pa.client_portal ? 'Clients can sign in to see their cases, fees, letters and shared documents.' : 'No client can sign in or see anything. The office is not affected.'}</div></span>
       <button class="btn ${pa.client_portal ? 'ghost' : 'gold'}" id="cp">${pa.client_portal ? 'Close the client portal for everyone' : 'Open the client portal'}</button></div>
       <p class="mute" style="margin:.5rem 0 0">You can also block a single client, or switch off document sharing for one client, from that client's page.</p></div>
