@@ -120,6 +120,13 @@ module.exports = (app) => {
     for (const r of rows) { if (!okFolder(r.folder) || !okId(String(r.id))) continue; if (!HN.get(r.folder, r.id)) { HN.enqueue(r.folder, r.id, pr); n++; } }
     res.json({ ok: true, queued: n });
   });
+  // put old 'claude' / 'draft-gemini' items back in the queue so the local-first flow takes them (owner 15.12.2026)
+  app.post('/api/research/headnote-queue/requeue', L.office, EDIT, (req, res) => {
+    const from = String((req.body && req.body.status) || ''); if (!['claude', 'draft-gemini', 'failed', 'localfail'].includes(from)) return res.status(400).json({ error: 'status not allowed.' });
+    const lim = Math.min(2000, Math.max(1, parseInt(req.body.limit, 10) || 200));
+    const r = require('../db').db.prepare("UPDATE judgment_queue SET status='queued', tries=0, leased_at=NULL WHERE rowid IN (SELECT rowid FROM judgment_queue WHERE status=? LIMIT ?)").run(from, lim);
+    res.json({ ok: true, requeued: r.changes });
+  });
   app.post('/api/research/headnote-queue/:folder/:id', L.office, EDIT, async (req, res) => {
     if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
     try { const HN = require('../lib/headnote'); const { folder, id } = req.params; const d = await getDoc('kn' + folder, id).catch(() => null);
