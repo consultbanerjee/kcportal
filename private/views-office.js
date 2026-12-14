@@ -576,7 +576,10 @@ route(/^\/meeting\/(\d+)$/, async ([id]) => {
     <div class="card"><p><b>${esc(m.name)}</b> · ${esc(m.phone || '')} · ${esc(m.email || '')}<br>${dtm(m.start_at)} to ${dtm(m.end_at)} (India time)<br>${esc(m.type_name)} with <b>${esc(m.advocate)}</b> · host: Admin</p>
       <p class="mute">${esc(m.issue || '')}</p>
       <div class="row"><button class="btn gold" id="jn" ${m.status === 'confirmed' && m.meet_link ? '' : 'disabled'}>Join video call</button><span class="mute">${m.meet_link ? 'Only the invited client, the booked advocate and the Admin are admitted.' : 'The link is still being prepared.'}</span></div>
-      ${m.meet_note ? `<p class="mute">${esc(m.meet_note)}</p>` : ''}</div>`);
+      ${m.meet_note ? `<p class="mute">${esc(m.meet_note)}</p>` : ''}</div>
+    <div class="card"><h2>Recording</h2>
+      <p class="mute">Tell the client the call is being recorded. Google Meet's own recording is used: it is filed automatically in the firm's files after the call. Status: <b>${esc(m.rec_status || 'not recorded yet')}</b>. Recordings are kept in:  ${esc(m.name)} › Recordings.</p>
+      <h3>Saved recordings for this client</h3>${m.recordings.length ? `<ul class="list">${m.recordings.map((r) => `<li><a href="/api/fs/${r.id}/download">${esc(r.name)}</a><span class="mute">${fxSize(r.size)} · ${dtm(r.created_at)}</span></li>`).join('')}</ul>` : '<p class="mute">None yet.</p>'}</div>`);
   $('#jn').onclick = async () => { try { const r = await GET(`/api/appointments/${id}/join`); window.open(r.link, '_blank', 'noopener'); } catch (e) { toast(e.message, true); } };
 }, { roles: ['admin', 'advocate'] });
 
