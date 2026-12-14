@@ -38,6 +38,21 @@ function payLink(t, inv, out) {
 }
 const log = (t, id, channel, status, error, auto) => db.prepare('INSERT INTO invoice_send_log(tenant_id,invoice_id,channel,status,error,auto) VALUES (?,?,?,?,?,?)').run(t, id, channel, status, error ? String(error).slice(0, 250) : null, auto ? 1 : 0);
 
+
+// the designed invoice (letterhead, boxes, totals, payment details, signature, terms) as PDF bytes: the same file is downloaded and e-mailed
+async function designedInvoicePdf(t, invId) {
+  const inv = db.prepare('SELECT * FROM invoices WHERE id=? AND tenant_id=?').get(invId, t); if (!inv) throw Object.assign(new Error('Invoice not found.'), { status: 404 });
+  const client = db.prepare('SELECT name,address FROM clients WHERE id=?').get(inv.client_id) || { name: '', address: '' };
+  const items = db.prepare('SELECT description,qty,rate_paise FROM invoice_items WHERE invoice_id=? ORDER BY id').all(inv.id);
+  const payments = db.prepare('SELECT amount_paise FROM payments WHERE invoice_id=? ORDER BY id').all(inv.id);
+  const S = TPL.tplInfo(t).settings;
+  let pi = [1, 2, 3, 4].map((n) => ({ t: String(S['pay' + n + '_title'] || '').trim(), x: String(S['pay' + n + '_text'] || '').trim() })).filter((p) => p.x);
+  if (!pi.length) pi = [{ t: 'Bank Details', x: String(S.payment_details || '').trim() }, { t: 'PAN', x: String(S.pan || '').trim() }].filter((p) => p.x);
+  const terms = String(S.invoice_terms || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const assets = { letterhead: TPL.publicAsset(t, 'letterhead'), signature: TPL.publicAsset(t, 'signature'), qr: TPL.publicAsset(t, 'qr') };
+  return require('../lib/invoicepdf').build({ inv, items, payments, client, settings: S, terms, payItems: pi, assets });
+}
+
 // Send an invoice. opts: { email, whatsapp, to, message }. Returns { sent:[], failed:[], wa_link? }
 async function sendInvoice(t, invId, opts, userId, auto) {
   const inv = db.prepare('SELECT * FROM invoices WHERE id=? AND tenant_id=?').get(invId, t);
@@ -56,11 +71,7 @@ async function sendInvoice(t, invId, opts, userId, auto) {
       if (list.some((x) => !/^[^\s@<>",;]+@[^\s@<>",;]+\.[A-Za-z]{2,}$/.test(x))) throw new Error('Check the e-mail address. It does not look right.');
       if (!M.mailReady(t)) throw new Error('E-mail sending is not set up for your firm.');
       const note = L.str(opts.message, 1000);
-      const X = require('../exportdoc');
-      const its = db.prepare('SELECT description,qty,rate_paise FROM invoice_items WHERE invoice_id=? ORDER BY id').all(inv.id);
-      const pdfBuf = await X.build({ firm, title: 'Invoice ' + inv.inv_no, subtitle: 'Date: ' + inv.inv_date + (inv.due_date ? '   Due: ' + inv.due_date : '') + '   Bill to: ' + cl.name + (inv.subject ? '   Re: ' + inv.subject : ''), sections: [
-        { cols: [{ h: 'Description', w: 6 }, { h: 'Qty', w: 1 }, { h: 'Rate', w: 2 }, { h: 'Amount', w: 2 }], rows: its.map((i) => [i.description, String(i.qty), inrStr(i.rate_paise), inrStr(Math.round(i.qty * i.rate_paise))]) },
-        { heading: 'Total', kv: [['Invoice total', inrStr(inv.total_paise)], ['Received', inrStr(paid)], ['Balance due', inrStr(out)]] }] }, 'pdf');
+      const pdfBuf = await designedInvoicePdf(t, inv.id);
       await M.sendMail(t, { to, subject: `Invoice ${inv.inv_no} from ${firm} — ${inrStr(inv.total_paise)}`,
         text: `Dear ${who},\n\n${note ? note + '\n\n' : ''}Please find your invoice ${inv.inv_no} dated ${inv.inv_date}${inv.subject ? ' (' + inv.subject + ')' : ''}.\n\nAmount: ${inrStr(inv.total_paise)}${out !== inv.total_paise ? '\nBalance due: ' + inrStr(out) : ''}${inv.due_date ? '\nDue date: ' + inv.due_date : ''}\n\nThe invoice is attached to this e-mail as a PDF.\n${pay ? '\nPay by Google Pay or any UPI app:\n' + pay + '\n' : ''}\nRegards,\n${firm}`, attachments: [{ filename: 'Invoice-' + String(inv.inv_no).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf', content: pdfBuf }] });
       log(t, inv.id, 'email', 'sent', null, auto); res.sent.push('email');
@@ -115,6 +126,13 @@ function startWorker() {
 }
 
 module.exports = (app) => {
+  app.get('/api/invoices/:id/pdf', BILL, async (req, res) => {
+    try {
+      const id = L.int(req.params.id), inv = db.prepare('SELECT inv_no FROM invoices WHERE id=? AND tenant_id=?').get(id, T(req)); if (!inv) return res.status(404).json({ error: 'Not found.' });
+      const buf = await designedInvoicePdf(T(req), id);
+      res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Invoice-' + String(inv.inv_no).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf"', 'Cache-Control': 'no-store' }); res.send(buf);
+    } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
   app.post('/api/invoices/:id/send', BILL, async (req, res) => {
     const b = req.body || {};
     if (!L.must(res, b.email || b.whatsapp, 'Choose e-mail or WhatsApp.')) return;
