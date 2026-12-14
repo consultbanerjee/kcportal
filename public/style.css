@@ -741,8 +741,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .hs-dym{display:flex;flex-wrap:wrap;gap:6px;margin:.3rem 0 .6rem}
 .hs-skel{height:12px;border-radius:6px;background:#eee9dc;margin:.4rem 0;width:70%}.hs-skel+.hs-skel{width:45%}
 .hs-sec summary{cursor:pointer;white-space:pre-wrap;font-size:12px;list-style:none}.hs-sec pre{white-space:pre-wrap;font:inherit;font-size:12px}
-.recph,.recdesk{margin:.4rem 0}
-@media (pointer:coarse){.recdesk{display:none!important}}
 @media (pointer:fine){.recph{display:none}}
 @media (max-width:820px){
  .shell.t7 .top{background:var(--navy);border-bottom:0;padding:0 .3rem 0 .6rem;min-height:48px;gap:.2rem}

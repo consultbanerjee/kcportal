@@ -879,7 +879,6 @@
  "SCREEN /pipeline",
  "SCREEN /plan",
  "SCREEN /receipt/(\\d+)",
- "SCREEN /recordings",
  "SCREEN /register",
  "SCREEN /registered",
  "SCREEN /repository(?:/([a-z0-9-]+))?",

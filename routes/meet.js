@@ -38,8 +38,8 @@ async function createFor(apptId) {
     db.prepare('UPDATE appointments SET meet_link=?, meet_event_id=?, meet_code=? WHERE id=?').run(link, ev.id, code, a.id);
     // Tighten the room where Google allows it (Workspace accounts): invited people only, record automatically, advocate as co-host
     if (code) {
-      try { await Drive.call(t, 'PATCH', `${MEET}/spaces/${code}?updateMask=config.accessType,config.artifactConfig.recordingConfig.autoRecordingGeneration`, { json: { config: { accessType: 'RESTRICTED', artifactConfig: { recordingConfig: { autoRecordingGeneration: 'ON' } } } } }); notes.push('Room restricted to invited people; automatic recording requested.'); }
-      catch (e) { notes.push('Google did not apply room restrictions / automatic recording (' + e.message + '). Use the portal recorder.'); }
+      try { await Drive.call(t, 'PATCH', `${MEET}/spaces/${code}?updateMask=config.accessType,config.artifactConfig.recordingConfig.autoRecordingGeneration`, { json: { config: { accessType: 'RESTRICTED', artifactConfig: { recordingConfig: { autoRecordingGeneration: 'OFF' } } } } }); notes.push('Room restricted to invited people.'); }
+      catch (e) { notes.push('Google did not apply room restrictions / automatic recording (' + e.message + ').'); }
       if (adv.email) { try { await Drive.call(t, 'POST', `${MEET}/spaces/${code}/members`, { json: { email: adv.email, role: 'COHOST' } }); notes.push('Advocate added as co-host.'); } catch (e) { notes.push('Co-host not set (' + e.message + ').'); } }
     }
   } catch (e) {
@@ -78,7 +78,7 @@ let timer = null;
 function startWorker() {
   if (timer) return;
   timer = setInterval(async () => {
-    for (const f of db.prepare("SELECT id FROM tenants WHERE kind='firm' AND active=1").all()) { try { await collectRecordings(f.id); } catch (e) {} }
+    /* recording collection switched off (recording option removed, 15 Dec 2026) */
     try { for (const n of fs.readdirSync(REC_DIR)) { const p = path.join(REC_DIR, n); if (Date.now() - fs.statSync(p).mtimeMs > 2 * 86400000) fs.unlinkSync(p); } } catch (e) {}
   }, 5 * 60000);
   timer.unref();
