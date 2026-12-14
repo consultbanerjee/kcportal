@@ -177,6 +177,7 @@ require('./routes/land')(app);
 require('./routes/schedsend')(app);
 require('./routes/voicenotes')(app);
 require('./routes/causelist')(app);
+require('./routes/scintake')(app);
 require('./routes/fetchdesk')(app);
 require('./routes/serverinfo')(app);
 require('./routes/guidelines')(app);
