@@ -145,6 +145,7 @@ require('./routes/lawmap')(app); // Books > Subjects and Acts: subject -> Act ->
 require('./routes/lawsets')(app); // Books > Law Sets (Act + Rules + notifications, house format)
 require('./routes/bills')(app); // Books > Bills (every Bill in Parliament, newest first; text by clause)
 require('./routes/legalai')(app); // AI-TAB
+require('./routes/judgsearch')(app); // Judgment tab "Ask": question -> structured note, no AI (step 2, behind Super Admin switch judg_search)
 require('./routes/judgexport')(app);
 require('./routes/clientbooks')(app);
 require('./routes/portalctl')(app);
