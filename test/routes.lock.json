@@ -641,6 +641,7 @@
  "POST /api/research/caselaw/to-client",
  "POST /api/research/headnote-queue/:folder/:id",
  "POST /api/research/headnote-queue/bulk",
+ "POST /api/research/headnote-queue/requeue",
  "POST /api/research/headnote-queue/gemini",
  "POST /api/research/headnote-queue/refs",
  "POST /api/research/headnote-queue/review/:folder/:id",
