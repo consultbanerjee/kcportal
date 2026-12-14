@@ -107,7 +107,7 @@ route(/^\/invoice\/(\d+)$/, async ([id]) => {
   view(`<div class="row sp noprint"><a class="btn ghost sm" href="#/" data-back>← Back</a><div class="row">
     ${billing && i.status === 'draft' ? '<button class="btn gold sm" id="iss">Issue to client</button>' : ''}
     ${billing && ['sent', 'part_paid'].includes(i.status) ? '<button class="btn sm" id="rcv">Record payment</button><button class="btn sm ghost" id="rmd">Send reminder with pay link</button>' : ''}
-    ${billing && ['draft', 'sent'].includes(i.status) ? '<button class="btn red sm" id="cxl">Cancel</button>' : ''}${billing && i.status !== 'cancelled' ? '<button class="btn sm gold" id="snd">Send</button>' : ''}${billing ? '<button class="btn sm ghost" id="cln">Clone</button><button class="btn sm ghost" id="rcr">Make recurring</button>' : ''}${billing && i.share_token ? '<button class="btn sm ghost" id="cpl">Copy link</button>' : ''}<button class="btn sm" data-print>Print</button></div></div>
+    ${billing && ['draft', 'sent'].includes(i.status) ? '<button class="btn red sm" id="cxl">Cancel</button>' : ''}${billing && i.status !== 'cancelled' ? '<button class="btn sm gold" id="snd">Send</button>' : ''}${billing ? '<button class="btn sm ghost" id="cln">Clone</button><button class="btn sm ghost" id="rcr">Make recurring</button>' : ''}${billing && i.share_token ? '<button class="btn sm ghost" id="cpl">Copy link</button>' : ''}${billing ? '<a class="btn sm" href="/api/invoices/' + i.id + '/pdf" download>Download PDF</a>' : ''}<button class="btn sm" data-print>Print</button></div></div>
     ${sheetFor(T, invoiceSheet(i, S, T))}`);
   const act = (sel, fn) => { const b = $(sel); if (b) b.onclick = fn; };
   act('#iss', async () => { await POST(`/api/invoices/${id}/issue`); go(); });
