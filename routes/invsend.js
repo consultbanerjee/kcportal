@@ -86,7 +86,14 @@ async function sendInvoice(t, invId, opts, userId, auto) {
         const to = r.to || WA.normPhone(cl.phone);
         const text = `Dear ${nm}, your invoice ${inv.inv_no} for ${inrStr(inv.total_paise)} is ready. View / download it here: ${link}${pay ? '\nPay by UPI: ' + pay : ''}\n- ${firm}`;
         res.wa_link = `https://wa.me/${to}?text=${encodeURIComponent(text)}`; log(t, inv.id, 'whatsapp', 'opened', null, auto);
-      } else { log(t, inv.id, 'whatsapp', 'sent', null, auto); res.sent.push('whatsapp'); }
+      } else {
+        log(t, inv.id, 'whatsapp', 'sent', null, auto); res.sent.push('whatsapp');
+        // the designed invoice goes as the PDF file itself (client own number only); a failure here does not undo the message above
+        if (!other || other === WA.normPhone(cl.phone)) {
+          try { await WA.sendDocument(t, cl.id, await designedInvoicePdf(t, inv.id), 'Invoice-' + String(inv.inv_no).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf', 'Invoice ' + inv.inv_no + ' - ' + inrStr(inv.total_paise), userId || null); }
+          catch (e) { log(t, inv.id, 'whatsapp-pdf', 'failed', e.message, auto); }
+        }
+      }
     } catch (e) { log(t, inv.id, 'whatsapp', 'failed', e.message, auto); res.failed.push('whatsapp: ' + e.message); }
   }
   if (res.sent.length || res.wa_link) db.prepare("UPDATE invoices SET sent_at=datetime('now') WHERE id=?").run(inv.id);
