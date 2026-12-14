@@ -95,7 +95,10 @@ module.exports = (app) => {
     scopes: String(AI.getS(0, 'search_scopes', 'mine')).split(',').filter((x) => SCOPES.includes(x)),
     search_ai: AI.getS(0, 'search_ai', '0') === '1',
     search_mic: AI.getS(0, 'search_mic', '1') === '1',
+    // step 2 (14.12.2026): Judgment tab question search + structured note; default off, and only with the 7-tab shell
+    judg_search: AI.getS(0, 'judg_search', '0') === '1' && (AI.getS(0, 'ui_shell', 'sections') === 'tabs7' || shellFirms().includes(t)),
   });
+  app.locals.uiFlags = uiFlags;
   app.get('/api/modules', L.requireLogin, (req, res) => {
     const t = req.user.tenant_id, off = req.user.role === 'superadmin' ? [] : offList(t).concat(require('./research').firmOn(t) ? [] : ['research']);
     const advOff = require('./team').offList(t, req.user.role);
@@ -117,7 +120,7 @@ module.exports = (app) => {
     res.json({ month, firms, modules: MODULES, plans: Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.label])),
       claude_all: AI.getS(0, 'sa_claude_all', '1') === '1', ecourts_all: AI.getS(0, 'sa_ecourts_all', '1') === '1', courtdata_mode: AI.getS(0, 'courtdata_mode', 'free'), ecourts_key_set: !!AI.secret(0, 'platform_ecourts_key'), rates: { in: R.rin, out: R.rout, fx: R.fx }, key_set: !!AI.secret(0, 'platform_key'), key_env: !!process.env.ANTHROPIC_API_KEY,
       product: AI.getS(0, 'sa_product', ''), auto_bill: AI.getS(0, 'sa_auto', '0') === '1',
-      ui_shell: AI.getS(0, 'ui_shell', 'sections'), ui_shell_firms: shellFirms().join(','), search_scopes: String(AI.getS(0, 'search_scopes', 'mine')), search_ai: AI.getS(0, 'search_ai', '0') === '1', search_mic: AI.getS(0, 'search_mic', '1') === '1' });
+      ui_shell: AI.getS(0, 'ui_shell', 'sections'), ui_shell_firms: shellFirms().join(','), search_scopes: String(AI.getS(0, 'search_scopes', 'mine')), search_ai: AI.getS(0, 'search_ai', '0') === '1', search_mic: AI.getS(0, 'search_mic', '1') === '1', judg_search: AI.getS(0, 'judg_search', '0') === '1' });
   });
   app.put('/api/platform/firms/:id/plan', SA, (req, res) => {
     const f = db.prepare("SELECT * FROM tenants WHERE id=? AND kind='firm'").get(req.params.id);
@@ -151,6 +154,7 @@ module.exports = (app) => {
     if (b.search_scopes !== undefined) { const xs = (Array.isArray(b.search_scopes) ? b.search_scopes : String(b.search_scopes).split(',')).filter((x) => SCOPES.includes(x)); AI.setS(0, 'search_scopes', ['mine', ...xs.filter((x) => x !== 'mine')].join(',')); }
     if (b.search_ai !== undefined) AI.setS(0, 'search_ai', b.search_ai ? '1' : '0');
     if (b.search_mic !== undefined) AI.setS(0, 'search_mic', b.search_mic ? '1' : '0');
+    if (b.judg_search !== undefined) AI.setS(0, 'judg_search', b.judg_search ? '1' : '0');
     audit(null, req.user.id, 'platform_settings', 'platform', 0, Object.keys(b).join(','), L.ip(req));
     res.json({ ok: true });
   });
