@@ -491,6 +491,7 @@
  "POST /api/fetchdesk/:id",
  "POST /api/fetchdesk/convert/:id/requeue",
  "POST /api/fetchdesk/up/:id",
+ "POST /api/fetchdesk/up/scpdf",
  "POST /api/filing-forums",
  "POST /api/filing-prep",
  "POST /api/find/saved",
