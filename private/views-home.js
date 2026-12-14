@@ -339,7 +339,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const fr = (r.firm || []).map((x) => row('#/judgments', esc(x.title), esc([x.court, x.case_no, x.decided_on, x.citation].filter(Boolean).join(' · ')), pill('firm library')));
         const lab = { caseno: 'case number', citation: 'citation', party: 'party', judge: 'judge' }[r.kind] || 'search';
         return `<div class="card hs-card jn"><p class="hs-ans">${(r.judgments || []).length ? (r.judgments.length + ' judgment' + (r.judgments.length > 1 ? 's' : '') + ' for ' + lab + ' <i>' + esc(q) + '</i>, best first.') : 'No judgment in the library for ' + lab + ' <i>' + esc(q) + '</i>.'}</p>
-          ${(r.judgments || []).length ? `<ul class="jn-list">${r.judgments.slice(0, 10).map(jRow).join('')}</ul>` : ''}${fr.length ? `<p><b>Your firm's library</b></p><ul class="list">${fr.join('')}</ul>` : ''}<div class="hs-foot">${foot}</div></div>`;
+          ${(r.judgments || []).length ? `<ul class="jn-list">${r.judgments.slice(0, 10).map(jRow).join('')}</ul><p class="mute jn-note">Overruled marks appear only where the judgment database supplies them. No mark does not prove a judgment is still good law; check before relying on it.</p>` : ''}${fr.length ? `<p><b>Your firm's library</b></p><ul class="list">${fr.join('')}</ul>` : ''}<div class="hs-foot">${foot}</div></div>`;
       }
       const iss = r.issue || {}, byId = new Map((r.judgments || []).map((j) => [String(j.id), j]));
       const secLinks = (iss.sections || []).map((x) => { const kl = { a: 'Article', r: 'Rule', o: 'Order' }[x.kind] || 'Section'; return link('#/jsearch?' + qs({ q: kl.toLowerCase() + ' ' + x.num + (x.act ? ' ' + x.act.replace(/,?\s*(19|20)\d{2}$/, '') : ''), chip: 'section' }), kl + ' ' + x.num + (x.act ? ', ' + x.act : '') + ': text and history', 1) + (x.act ? ' ' + link('#/acts?q=' + enc(x.act.replace(/,?\s*(19|20)\d{2}$/, '')), 'Bare Act', 1) : ''); }).join(' ');
@@ -352,8 +352,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return `<div class="card hs-card jn">
         <p class="hs-ans">Issue: <b>${esc(iss.label || q)}</b>${r.widened ? ' <span class="mute">(searched the topic more widely)</span>' : ''}</p>
         ${(r.warnings || []).map((w) => `<p class="jn-warn" role="alert">${esc(w)}</p>`).join('')}
-        ${r.rule ? `<h3 class="jn-h">Rule / ratio</h3><blockquote class="jn-q">${hl(r.rule.text, toks)}</blockquote><p class="jn-src">${jRef(r.rule.from)}</p>` : ''}
-        ${(r.conditions || []).length ? `<h3 class="jn-h">Conditions</h3><ol class="jn-ol">${r.conditions.map((c) => `<li>${hl(c.text, toks)}${jRef(c.from)}</li>`).join('')}</ol>` : ''}
+        ${r.rule ? `<h3 class="jn-h">${r.rule.from && r.rule.from.src === 'headnote' ? 'Rule (Vakpati headnote, not the court\'s own words)' : 'Rule / ratio (from the judgment)'}</h3><blockquote class="jn-q">${hl(r.rule.text, toks)}</blockquote><p class="jn-src">${jRef(r.rule.from)}</p>` : ''}
+        ${(r.conditions || []).length ? `<h3 class="jn-h">Conditions</h3><ol class="jn-ol">${r.conditions.map((c) => `<li>${hl(c.text, toks)}${c.from && c.from.src === 'headnote' ? ' <span class="mute">(Vakpati headnote)</span>' : ''}${jRef(c.from)}</li>`).join('')}</ol>` : ''}
         <h3 class="jn-h">Best judgments, by proposition</h3>${groups}
         ${(r.practical || []).length ? `<h3 class="jn-h">How it can be done</h3><ol class="jn-ol">${r.practical.map((p) => `<li${p.warn ? ' class="jn-warnli"' : ''}>${esc(p.text)}${p.view ? ` <a class="jn-ref" href="${esc(p.view)}">Read</a>` : ''}</li>`).join('')}</ol>` : ''}
         <p class="mute jn-note">Built from the judgment library and Vakpati headnotes by fixed rules; no AI. Every sentence above is from a judgment or its headnote. Verify in the Vakpati Law Report before relying on it.</p>
