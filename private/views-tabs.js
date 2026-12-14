@@ -248,7 +248,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74g'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74i'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
