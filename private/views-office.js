@@ -338,84 +338,6 @@ route(/^[/]consent$/, async () => {
   };
 });
 
-/* ===== recordings: voice and video to text (Vakpati) ===== */
-/* "Record now" (7-tab release): phones open their own recorder through a file input with capture; desktops record with MediaRecorder
-   (opus, 32 kbps, about 14 MB an hour). Both use the same upload as "Upload and convert". Nothing leaves the firm's server. */
-let REC = null;
-function recCardHtml() {
-  const mr = typeof MediaRecorder !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-  return '<div class="card" id="recnow"><h3>Record now</h3><p class="mute">Records into Documents › Voice. The text appears below when the conversion is done.</p>'
-    + '<label class="recph">Record on this phone<input type="file" id="rcap" accept="audio/*,video/*" capture></label>'
-    + (mr ? '<div class="row recdesk"><button class="btn" id="rgo" type="button">● Start recording</button><button class="btn ghost" id="rstop" type="button" disabled>Stop and save</button><b id="rtime" aria-live="polite">0:00</b></div>' : '')
-    + '<div id="rdone"></div></div>';
-}
-function recWire(upload) {
-  const done = (okd) => { const el = $('#rdone'); if (el && okd) el.innerHTML = '<p><b>Saved to Documents › Voice.</b> <a href="#/recordings">Open Recordings</a></p>'; };
-  const stamp = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const cap = $('#rcap'); if (cap) cap.onchange = async () => { const f = cap.files[0]; if (f) done(await upload(f, 'Recording ' + stamp())); };
-  const go = $('#rgo'), stop = $('#rstop'); if (!go) return;
-  go.onclick = async () => {
-    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast('The microphone is blocked. Allow it for this site in the browser, then try again.', true); return; }
-    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-    const rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {}), parts = [], t0 = Date.now();
-    REC = { rec, stream, tick: setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), el = $('#rtime'); if (el) el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); else { try { rec.stop(); } catch (e) { /* stopped */ } } }, 500) };
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
-    rec.onstop = async () => {
-      clearInterval(REC.tick); stream.getTracks().forEach((t) => t.stop()); REC = null;
-      const ext = (rec.mimeType || type).includes('mp4') ? 'm4a' : 'webm', name = 'Recording ' + stamp();
-      const f = new File(parts, name.replace(/[^\w ,-]/g, '') + '.' + ext, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] });
-      if ($('#rgo')) { $('#rgo').disabled = false; $('#rstop').disabled = true; }
-      if (f.size) done(await upload(f, name));
-    };
-    rec.start(1000); go.disabled = true; stop.disabled = false;
-  };
-  stop.onclick = () => { if (REC && REC.rec.state !== 'inactive') REC.rec.stop(); };
-}
-route(/^[/]recordings$/, async (_m, p) => {
-  let D = { rows: [], key_set: true, ffmpeg: false }, open = null, timer = null;
-  const recNow = !!(p && p.get('rec') === '1');   // Home "● Record" opens this screen with the record card on top
-  const ST = { queued: 'Waiting', working: 'Converting to text…', done: 'Done', error: 'Problem', waiting_key: 'Waiting for key' };
-  const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
-  const isAdmin = () => ME && ME.role === 'admin';
-  const draw = () => {
-    let h = '';
-    if (!D.key_set) h += '<div class="card" style="border-left:4px solid #c0392b"><b>Speech-to-text key needed.</b> Recordings are saved and queued, and will be converted as soon as the key is added. ' + (isAdmin() ? '<button class="btn sm" id="setkey" type="button">Add key</button>' : 'Ask the admin to add it.') + '</div>';
-    h += '<div class="card"><h3>Add a recording</h3><p class="mute">Choose a voice or video file. You can close this page after uploading: the copy goes to cloud drive (folder KcLegal_Recording) and the conversion to text carries on in the background. The text appears here when ready.' + (D.ffmpeg ? '' : ' Files up to 24 MB are converted until the audio converter is installed on the server.') + '</p>'
-      + '<input id="rt" placeholder="Title (for example: Client call, Mr Sen, 7 Dec)" style="width:100%;box-sizing:border-box;margin:.4rem 0"><input type="file" id="rf" accept="audio/*,video/*,.m4a,.mp3,.wav,.mp4,.mov,.webm,.ogg" style="margin:.4rem 0"><div><button class="btn" id="ru" type="button">Upload and convert</button></div></div>';
-    h += D.rows.length ? D.rows.map((r) => '<div class="card"><div class="row sp" style="flex-wrap:wrap;gap:.5rem"><div><b>' + esc(r.title) + '</b><div class="mute">' + esc(r.filename) + ' · ' + mb(r.size) + ' · ' + esc(dtm(r.created_at)) + '</div></div><span>' + pill(ST[r.status] || r.status) + '</span></div>'
-      + (r.error ? '<p class="err">' + esc(r.error) + '</p>' : '') + (r.drive_err ? '<p class="mute">Drive copy pending: ' + esc(r.drive_err) + '</p>' : (r.drive_id ? '<p class="mute">Copy kept in cloud drive (KcLegal_Recording).</p>' : ''))
-      + (r.snippet && open !== r.id ? '<p class="mute">' + esc(r.snippet) + '…</p>' : '') + (open === r.id ? '<div id="tx' + r.id + '" style="white-space:pre-wrap;background:#f6f7fb;padding:.7rem;border-radius:8px;margin:.5rem 0">Loading…</div>' : '')
-      + '<div class="row" style="gap:.4rem;flex-wrap:wrap;margin-top:.4rem">' + (r.has_text ? '<button class="btn sm" data-v="' + r.id + '">' + (open === r.id ? 'Hide text' : 'Read text') + '</button><a class="btn sm ghost" href="/api/recordings/' + r.id + '/download">Download text</a>' : '')
-      + (r.status === 'error' || r.status === 'waiting_key' ? '<button class="btn sm ghost" data-r="' + r.id + '">Try again</button>' : '') + '<button class="btn sm ghost" data-d="' + r.id + '">Delete</button></div></div>').join('') : '<div class="card"><p class="mute">No recordings yet.</p></div>';
-    $('#rx').innerHTML = h; wire();
-  };
-  // one upload path for "Upload and convert" and "Record now"
-  const upload = async (f, title) => {
-    const fd = new FormData(); fd.append('title', title || ''); fd.append('file', f, f.name); toast('Uploading…');
-    let okd = false; try { await POST('/api/recordings', fd); okd = true; toast('Uploaded. Conversion runs in the background.'); } catch (x) { toast(x.message, true); }
-    load(); return okd;
-  };
-  const load = async () => {
-    D = await GET('/api/recordings'); draw();
-    clearTimeout(timer);
-    if (D.rows.some((r) => r.status === 'queued' || r.status === 'working')) timer = setTimeout(() => { if (location.hash.split('?')[0] === '#/recordings') load(); }, 8000);
-  };
-  const wire = () => {
-    const k = $('#setkey'); if (k) k.onclick = () => ask('Speech-to-text key', [{ name: 'key', label: 'Key (kept private on the server)', required: true }], 'Save', async (v) => { await PUT('/api/recordings/key', v); toast('Key saved.'); load(); }, true);
-    $('#ru').onclick = async () => {
-      const f = $('#rf').files[0]; if (!f) return toast('Choose a file first.', true);
-      const b = $('#ru'); b.disabled = true; await upload(f, $('#rt').value.trim()); b.disabled = false;
-    };
-
-    $$('[data-v]', $('#rx')).forEach((b) => { b.onclick = async () => { const id = Number(b.dataset.v); open = open === id ? null : id; draw(); if (open) { const r = await GET('/api/recordings/' + id); const el = $('#tx' + id); if (el) el.textContent = r.text || ''; } }; });
-    $$('[data-r]', $('#rx')).forEach((b) => { b.onclick = async () => { await POST('/api/recordings/' + b.dataset.r + '/retry', {}); load(); }; });
-    $$('[data-d]', $('#rx')).forEach((b) => { b.onclick = async () => { if (!(await sure('Delete this recording and its text from the portal? The copy in cloud drive stays.'))) return; await POST('/api/recordings/' + b.dataset.d + '/delete', {}); load(); }; });
-  };
-  view('<div class="row sp noprint"><h1>Recordings: voice and video to text</h1></div>' + (recNow ? recCardHtml() : '') + '<div id="rx"></div>');
-  if (recNow) recWire(upload);
-  await load();
-});
-
 /* ===== leads (CRM) ===== */
 const STAGES = ['new', 'contacted', 'callback', 'booked', 'won', 'lost'];
 route(/^\/leads$/, async (_, p) => {
@@ -654,34 +576,8 @@ route(/^\/meeting\/(\d+)$/, async ([id]) => {
     <div class="card"><p><b>${esc(m.name)}</b> · ${esc(m.phone || '')} · ${esc(m.email || '')}<br>${dtm(m.start_at)} to ${dtm(m.end_at)} (India time)<br>${esc(m.type_name)} with <b>${esc(m.advocate)}</b> · host: Admin</p>
       <p class="mute">${esc(m.issue || '')}</p>
       <div class="row"><button class="btn gold" id="jn" ${m.status === 'confirmed' && m.meet_link ? '' : 'disabled'}>Join video call</button><span class="mute">${m.meet_link ? 'Only the invited client, the booked advocate and the Admin are admitted.' : 'The link is still being prepared.'}</span></div>
-      ${m.meet_note ? `<p class="mute">${esc(m.meet_note)}</p>` : ''}</div>
-    <div class="card"><h2>Recording</h2>
-      <p class="mute">Tell the client the call is being recorded. Status: <b>${esc(m.rec_status || 'not recorded yet')}</b>. Recordings are kept in the firm's files:  ${esc(m.name)} › Recordings.</p>
-      ${m.can_record ? `<p id="rs" class="mute"></p><div class="row"><button class="btn" id="rb">● Start recording</button><button class="btn ghost" id="rx" hidden>■ Stop and save</button></div>
-      <p class="mute">To record from here: join the call in another tab, press Start, choose that <b>Meet tab</b> and tick <b>Share tab audio</b>. Keep this page open until you press Stop. (If Google's own recording is on for your account, it is filed automatically after the call.)</p>` : '<p class="mute">Connect secure cloud storage (Files → Storage settings) to record.</p>'}
-      <h3>Saved recordings for this client</h3>${m.recordings.length ? `<ul class="list">${m.recordings.map((r) => `<li><a href="/api/fs/${r.id}/download">${esc(r.name)}</a><span class="mute">${fxSize(r.size)} · ${dtm(r.created_at)}</span></li>`).join('')}</ul>` : '<p class="mute">None yet.</p>'}</div>`);
+      ${m.meet_note ? `<p class="mute">${esc(m.meet_note)}</p>` : ''}</div>`);
   $('#jn').onclick = async () => { try { const r = await GET(`/api/appointments/${id}/join`); window.open(r.link, '_blank', 'noopener'); } catch (e) { toast(e.message, true); } };
-  const rb = $('#rb'); if (!rb) return;
-  let mr = null, rid = null, off = 0, chain = Promise.resolve(), streams = [], ac = null;
-  const say = (t) => { $('#rs').textContent = t; };
-  const send = (blob) => { chain = chain.then(async () => { const buf = await blob.arrayBuffer(); for (let k = 0; k < 4; k++) { const r = await fetch(`/api/appointments/${id}/recording/chunk?rid=${rid}&off=${off}`, { method: 'POST', headers: { 'X-Requested-With': 'kcportal', 'Content-Type': 'application/octet-stream' }, body: buf }); if (r.ok) { off += buf.byteLength; return; } if (k === 3) throw new Error('upload'); await new Promise((z) => setTimeout(z, 1500 * (k + 1))); } }).catch((e) => say('A piece could not be sent — keep the page open; the recording may be incomplete.')); return chain; };
-  rb.onclick = async () => {
-    try {
-      const d = await POST(`/api/appointments/${id}/recording/start`); rid = d.rid; off = 0;
-      const scr = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: true }); streams = [scr];
-      ac = new AudioContext(); const dest = ac.createMediaStreamDestination();
-      if (scr.getAudioTracks().length) ac.createMediaStreamSource(new MediaStream(scr.getAudioTracks())).connect(dest);
-      try { const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); streams.push(mic); ac.createMediaStreamSource(mic).connect(dest); } catch (e) {}
-      const out = new MediaStream([...scr.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-      mr = new MediaRecorder(out, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm', videoBitsPerSecond: 700000, audioBitsPerSecond: 64000 });
-      mr.ondataavailable = (e) => { if (e.data && e.data.size) send(e.data); };
-      mr.onstop = async () => { streams.forEach((s) => s.getTracks().forEach((t) => t.stop())); try { ac.close(); } catch (e) {} await chain; say('Saving to secure cloud storage…'); try { const r = await POST(`/api/appointments/${id}/recording/finish`, { rid }); toast('Recording saved.'); go(); } catch (e) { say(e.message); $('#rx').hidden = false; $('#rx').textContent = 'Save again'; $('#rx').onclick = async () => { try { await POST(`/api/appointments/${id}/recording/finish`, { rid }); toast('Recording saved.'); go(); } catch (x) { say(x.message); } }; } };
-      scr.getVideoTracks()[0].onended = () => { if (mr && mr.state !== 'inactive') mr.stop(); };
-      mr.start(15000); rb.hidden = true; $('#rx').hidden = false; say('● Recording… keep this page open.');
-      window.onbeforeunload = () => (mr && mr.state !== 'inactive' ? 'A recording is in progress.' : undefined);
-    } catch (e) { toast(e.message || 'Recording was not started.', true); }
-  };
-  $('#rx').onclick = () => { if (mr && mr.state !== 'inactive') mr.stop(); $('#rx').hidden = true; };
 }, { roles: ['admin', 'advocate'] });
 
 

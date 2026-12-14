@@ -81,7 +81,7 @@ const TABS7 = (function () {
       { h: '#/draft', l: 'Drafting', own: ['/draft'], need: 'draft' },
       { h: '#/letters', l: 'Letters', own: ['/letters', '/letter'], need: 'letters' },
       { h: '#/register', l: 'In-Out Register', own: ['/register', '/dak'], need: 'register' },
-      { h: '#/recordings', l: 'Voice', own: ['/recordings', '/voicenotes'], need: 'pro', also: [['#/recordings', 'Recordings'], ['#/voicenotes', 'Voice notes']] },
+      { h: '#/voicenotes', l: 'Voice', own: ['/voicenotes'], need: 'pro', also: [['#/voicenotes', 'Voice notes']] },
       { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 },
       { h: '#/soon/anuvad', l: 'Translation (soon)', own: ['/soon/anuvad'], need: 'office', more: 1, soon: 1 }] },
     { id: 'sampark', en: 'Communication', short: 'Connect', icon: 'M4 5h16v10H9l-5 4z', subs: [
@@ -248,7 +248,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74e'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74f'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
