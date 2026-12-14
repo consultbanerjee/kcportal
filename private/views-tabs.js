@@ -248,20 +248,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74d'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=74e'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
       const pro = ['admin', 'advocate', 'staff'].includes(ME.role), q = p.get('q') || '';
       view(`<section class="hs${q ? ' hs-has' : ''}" role="search" aria-label="Search your firm's data">
-        ${pro ? '<a id="hrec" class="btn ghost hs-rec" href="#/recordings?rec=1">● Record</a>' : ''}
         <div class="hs-brand"><img src="/vakpati-mark.svg" width="56" height="56" alt=""><h1>Vakpati</h1></div>
         <form id="hform" class="hs-box" autocomplete="off"><input id="hq" type="search" enterkeyhint="search" maxlength="200" aria-label="Search" value="${esc(q)}" placeholder="Next date of Sharma · section 138 NI Act · hearings tomorrow">
           <button type="button" id="hmic" class="hs-ib" aria-label="Speak to search" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button class="btn hs-ib" id="hgo" aria-label="Search">${ico(I_SEARCH, 20)}</button></form>
         <div class="hs-scope" role="radiogroup" aria-label="Where to search"></div>
-        <div id="hhint" class="mute" aria-live="polite"></div><div id="hrecent"></div><div id="htoday"></div><div id="hout" aria-live="polite"></div></section>
-        ${pro ? '<a class="hs-recfab" href="#/recordings?rec=1" aria-label="Record">● Record</a>' : ''}`);
+        <div id="hhint" class="mute" aria-live="polite"></div><div id="hrecent"></div><div id="htoday"></div><div id="hout" aria-live="polite"></div></section>`);
       const f = $('#hform'); if (f) f.onsubmit = (e) => { e.preventDefault(); const v = $('#hq').value.trim(); if (v) location.hash = '#/find?q=' + encodeURIComponent(v); };  // until the search code has loaded
       try { const H = await TABS7.loadHome(); if ($('#hform')) H.mount(p); }
       catch (e) { const o = $('#hout'); if (o) o.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
