@@ -17,6 +17,11 @@ async function engine(path, qs) {
 }
 const LM = require('../lib/lawmap'); // repeal links of the law map decide the status shown (owner 11.12.2026)
 const lmStatus = (name, year, st) => { try { return LM.statusOf(LM.keyOf(name, year), st); } catch (e) { return st; } };
+const replacedBy = (name, year) => { // the Act that repealed this one (from the law map; read from the local cache only, no engine call)
+  try { const D = require('../db').db; const k = LM.keyOf(name, year);
+    const r = D.prepare("SELECT a.act_id id, a.name name FROM lm_repeals r JOIN lm_acts a ON a.akey = r.new_key WHERE r.old_key = ? AND r.status = 'in_force' ORDER BY r.rowid LIMIT 1").get(k);
+    return r && r.id ? { id: r.id, name: r.name } : null; } catch (e) { return null; }
+};
 const num = (v) => String(v || '').toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 12);
 
 module.exports = (app) => {
@@ -26,7 +31,7 @@ module.exports = (app) => {
   app.get('/api/acts', gate, W(async (req, res) => {
     const st = /^[A-Z]{2}$/.test(String(req.query.state || '')) ? String(req.query.state) : ''; // '' = Central Acts; WB = West Bengal State Acts (owner 11.12.2026)
     const j = await engine('/v2/acts', Object.assign(st ? { state: st } : { central: '1' }, { q: String(req.query.q || '').trim().slice(0, 120), limit: 1000 }));
-    res.json({ total: j.total || 0, acts: (j.acts || []).map((a) => ({ id: a.act_id, sno: a.list_sno, name: a.name, year: a.year, act_no: a.act_no, status: lmStatus(a.name, a.year, a.status), sections: a.sections_n || 0, judgments: a.n_docs || 0, text_as_on: a.text_as_on, note: a.note || '' })) });
+    res.json({ total: j.total || 0, acts: (j.acts || []).map((a) => ({ id: a.act_id, sno: a.list_sno, name: a.name, year: a.year, act_no: a.act_no, status: lmStatus(a.name, a.year, a.status), replaced_by: replacedBy(a.name, a.year), sections: a.sections_n || 0, judgments: a.n_docs || 0, text_as_on: a.text_as_on, note: a.note || '' })) });
   }));
   // one Act: sections with headings and how many judgments cite each
   app.get('/api/acts/:id', gate, W(async (req, res) => {
