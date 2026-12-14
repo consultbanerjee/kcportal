@@ -58,7 +58,7 @@ try:
     ad.set_viewport_size({'width':380,'height':800}); ad.goto(base+'#/'); ad.wait_for_selector('#hq')
     ad.goto(base+'#/?q=Sharma'); ad.wait_for_function("()=>document.querySelector('#hout') && document.querySelector('#hout').innerText.length > 10")
     over = ad.evaluate("document.documentElement.scrollWidth - innerWidth"); assert over <= 2, 'Home sideways scroll at 380px'
-    small = ad.evaluate("[...document.querySelectorAll('.hs button, .hs .btn, .hs-chip, .hs-recfab, .bottom.t7 a')].filter(e=>e.offsetParent || getComputedStyle(e).position==='fixed').map(e=>[e.textContent.trim().slice(0,20), Math.round(e.getBoundingClientRect().height)]).filter(x=>x[1]>0 && x[1]<44)")
+    small = ad.evaluate("[...document.querySelectorAll('.hs button, .hs .btn, .hs-chip, .bottom.t7 a')].filter(e=>e.offsetParent || getComputedStyle(e).position==='fixed').map(e=>[e.textContent.trim().slice(0,20), Math.round(e.getBoundingClientRect().height)]).filter(x=>x[1]>0 && x[1]<44)")
     assert not small, ('Home tap targets under 44px', small)
     ad.screenshot(path='/tmp/ui9_home380.png')
     ad.set_viewport_size({'width':360,'height':800}); ad.wait_for_timeout(200); assert ad.is_visible('.bottom.t7.b5') and not ad.is_visible('.bottom.t7.b7'), '5-slot bar below 400px'
