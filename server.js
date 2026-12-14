@@ -17,6 +17,7 @@ app.use(helmet({
 }));
 // Fetch Desk uploads arrive from the source page as raw bytes (JSON text or a PDF), up to 40 MB (owner 11.12.2026)
 app.use('/api/fetchdesk/up', express.raw({ type: () => true, limit: '40mb' }));
+app.use('/api/hnlocal', express.text({ type: () => true, limit: '2mb' })); // local headnote worker posts text/plain (owner 15.12.2026)
 app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/whatsapp/webhook/') || req.url === '/api/payments/razorpay-webhook' || req.url === '/api/payments/cashfree-webhook') req.rawBody = buf; } }));
 app.use(cookieParser());
 app.use(L.loadUser);
@@ -180,6 +181,7 @@ require('./routes/voicenotes')(app);
 require('./routes/causelist')(app);
 require('./routes/scintake')(app);
 require('./routes/fetchdesk')(app);
+require('./routes/hnlocal')(app, { getDoc: (...a) => app.locals.getDoc(...a) });
 require('./routes/serverinfo')(app);
 require('./routes/guidelines')(app);
 require('./routes/finalaccts')(app);
