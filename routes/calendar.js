@@ -183,7 +183,8 @@ async function runGreetings(t, day = todayIST()) {
 }
 
 // ---------- calendar feed for the page ----------
-function build(t, role, from, to, inc) {
+function build(t, role, from, to, inc, f) {
+  f = f || { sql: '', args: [] };   // 7-tab release: allotment scope (teamSql) on both halves
   ensure(t);
   const holidays = db.prepare('SELECT id,cat,date,end_date,title,note,src,provisional,origin FROM cal_holidays WHERE tenant_id=? AND date<=? AND COALESCE(end_date,date)>=? ORDER BY date,cat').all(t, to, from);
   const out = { holidays, birthdays: [], cases: [] }, y0 = +from.slice(0, 4), y1 = +to.slice(0, 4), today = todayIST();
@@ -192,9 +193,9 @@ function build(t, role, from, to, inc) {
   if (inc.cases && ['admin', 'advocate', 'staff'].includes(role)) {
     const sel = 'm.file_no, m.title, m.forum, m.case_no, c.name client FROM hearings h JOIN matters m ON m.id=h.matter_id AND m.status<>\'deleted\' JOIN clients c ON c.id=m.client_id';
     // next date = the next date recorded on the latest hearing of each open case; earlier hearings show as history
-    const rows = db.prepare(`SELECT h.matter_id, h.next_date d, h.purpose, 'next' kind, ${sel} WHERE h.tenant_id=? AND m.status<>'closed' AND h.next_date BETWEEN ? AND ?
+    const rows = db.prepare(`SELECT h.matter_id, h.next_date d, h.purpose, 'next' kind, ${sel} WHERE h.tenant_id=? AND m.status<>'closed' AND h.next_date BETWEEN ? AND ?${f.sql}
       AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=h.matter_id ORDER BY hearing_date DESC, id DESC LIMIT 1)
-      UNION ALL SELECT h.matter_id, h.hearing_date, h.purpose, 'heard', ${sel} WHERE h.tenant_id=? AND h.hearing_date BETWEEN ? AND ? AND h.hearing_date<? ORDER BY 2`).all(t, from, to, t, from, to, today);
+      UNION ALL SELECT h.matter_id, h.hearing_date, h.purpose, 'heard', ${sel} WHERE h.tenant_id=? AND h.hearing_date BETWEEN ? AND ? AND h.hearing_date<?${f.sql} ORDER BY 2`).all(t, from, to, ...f.args, t, from, to, today, ...f.args);
     const seen = new Set(); for (const r of rows) { const k = r.matter_id + r.d; if (!seen.has(k)) { seen.add(k); out.cases.push(r); } }
   }
   return out;
@@ -208,7 +209,7 @@ module.exports = (app) => {
   app.get('/api/calendar', ALL, (req, res) => {
     const t = T(req), from = L.isDate(req.query.from) ? req.query.from : todayIST().slice(0, 8) + '01', to = L.isDate(req.query.to) ? req.query.to : from;
     if (to < from || (new Date(to) - new Date(from)) > 400 * 86400000) return res.status(400).json({ error: 'Choose a shorter date range.' });
-    const r = build(t, req.user.role, from, to, { bday: req.query.bday === '1', cases: req.query.cases === '1' });
+    const r = build(t, req.user.role, from, to, { bday: req.query.bday === '1', cases: req.query.cases === '1' }, app.locals.teamSql ? app.locals.teamSql(req) : null);
     res.json({ ...r, settings: settings(t), today: todayIST(), can_edit: ['admin', 'advocate', 'staff'].includes(req.user.role) });
   });
   app.get('/api/calendar/settings', ALL, (req, res) => res.json(settings(T(req))));

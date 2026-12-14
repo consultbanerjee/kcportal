@@ -163,12 +163,12 @@ module.exports = (app) => {
 
   // Cause list: all upcoming dates for the office
   app.get('/api/dates', L.office, (req, res) => {
-    const days = L.int(req.query.days, 30);
+    const days = L.int(req.query.days, 30), f = app.locals.teamSql(req);   // 7-tab release: allotment scope
     res.json(db.prepare(`SELECT h.next_date AS date, m.id AS matter_id, m.file_no, m.title, m.forum, c.name AS client_name
       FROM hearings h JOIN matters m ON m.id=h.matter_id AND m.status<>'deleted' JOIN clients c ON c.id=m.client_id
-      WHERE h.tenant_id=? AND h.next_date>=date('now') AND h.next_date<=date('now','+'||?||' days') AND m.status='open'
+      WHERE h.tenant_id=? AND h.next_date>=date('now') AND h.next_date<=date('now','+'||?||' days') AND m.status='open'${f.sql}
       AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=h.matter_id ORDER BY hearing_date DESC, id DESC LIMIT 1)
-      ORDER BY h.next_date`).all(T(req), days));
+      ORDER BY h.next_date`).all(T(req), days, ...f.args));
   });
 
   // ---------- Documents (matter screen) — stored in the client's folder tree: Matters / <file no.> ----------

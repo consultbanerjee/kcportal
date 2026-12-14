@@ -41,7 +41,7 @@ const BOT_OK = /^\/(api\/whatsapp\/webhook\/|api\/storage\/callback|chat\.js|api
 module.exports = (app) => {
   const prod = process.env.NODE_ENV === 'production';
   app.use((req, res, next) => {
-    res.set({ 'Referrer-Policy': 'no-referrer', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()', 'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet' });
+    res.set({ 'Referrer-Policy': 'no-referrer', 'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()', 'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet' });
     if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
     if (prod && !BOT_OK.test(req.path)) {
       const ua = String(req.headers['user-agent'] || '');
