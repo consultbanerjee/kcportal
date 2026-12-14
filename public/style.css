@@ -710,9 +710,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .hs-brand{text-align:center;margin:8vh 0 1rem}
 .hs-brand h1{font-size:26px;margin:.3rem 0 0}
 .hs-has .hs-brand{display:none}
-.hs-rec{position:absolute;right:0;top:0;min-height:32px;font-size:12px}
-.hs-has .hs-rec{position:static;float:right;margin-bottom:.5rem}
-.hs-recfab{display:none}
 .hs-box{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #cfc9bb;border-radius:12px;padding:3px 4px 3px 10px;min-height:48px;clear:both}
 .hs-box input{border:0;outline:0;min-height:40px;padding:0;font-size:14px;flex:1;min-width:0}
 .hs-box input:focus{outline:0}
@@ -768,8 +765,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
  .shell.t7 .qbar{bottom:calc(56px + env(safe-area-inset-bottom))}
  body:has(.shell.t7) #kcvoice{bottom:calc(72px + env(safe-area-inset-bottom))}
  .hs-brand{margin:3vh 0 .8rem}.hs-brand img{width:40px;height:40px}
- .hs-rec{display:none}
- .hs-recfab{display:inline-flex;align-items:center;position:fixed;left:12px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:19;min-height:48px;padding:0 1rem;border-radius:999px;background:var(--navy);color:#fff;text-decoration:none;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.25)}
  .hs-box input{font-size:16px}
  .hs-ib{width:48px;height:48px;min-height:48px}
  .hs-scope button,.hs-chip{min-height:48px}
