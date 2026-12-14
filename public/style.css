@@ -739,7 +739,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .hs-li b{font-size:12px}.hs-li .mute{font-size:10px}
 .hs-meta{font-size:10px;color:var(--mute);white-space:nowrap}
 .hs-red{color:var(--bad)}
-.hs-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:.4rem;font-size:12px}
+.hs-card .hs-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:.4rem;font-size:12px}
 .hs-open{font-weight:600}
 .hs-dym{display:flex;flex-wrap:wrap;gap:6px;margin:.3rem 0 .6rem}
 .hs-skel{height:12px;border-radius:6px;background:#eee9dc;margin:.4rem 0;width:70%}.hs-skel+.hs-skel{width:45%}
@@ -776,7 +776,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
  .hs-li{min-height:48px}
 }
 @media (max-width:399px){.bottom.t7.b7{display:none}.bottom.t7.b5{display:flex}}
-@media (max-width:820px){.hs .btn.sm,.hs-foot a,.hs-dym .btn{min-height:48px;display:inline-flex;align-items:center}.shell.t7 .top a,.shell.t7 .top button{min-width:48px;min-height:48px}}
+@media (max-width:820px){.hs .btn.sm,.hs-card .hs-foot a,.hs-dym .btn{min-height:48px;display:inline-flex;align-items:center}.shell.t7 .top a,.shell.t7 .top button{min-width:48px;min-height:48px}}
 .hs-has #hrecent{display:none}.hs-has:focus-within #hrecent{display:block}
 @media (max-width:820px){.hs{padding-bottom:64px}}
 /* v9b Judgment › Ask (step 2): chips, structured note; 48px targets on phones, no sideways scroll at 380px */
@@ -801,5 +801,5 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .jn-links{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.3rem}
 .jn-hist summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 @media (max-width:820px){.jn-chip,.jn-links .btn,.jn .hs-foot a,.jn .hs-foot .btn{min-height:48px;display:inline-flex;align-items:center}.jn-chip{flex:1 1 auto;justify-content:center}}
-.hs-foot>details,.hs-foot>p,.hs-foot>ul{flex-basis:100%;width:100%;margin:.2rem 0}
-.hs-foot>ul.list li a{min-height:0}
+.jn .hs-foot>details,.jn .hs-foot>p,.jn .hs-foot>ul{flex-basis:100%;width:100%;margin:.2rem 0}
+.jn .hs-foot>ul.list li a{min-height:0}
