@@ -20,6 +20,10 @@ for (const f of [...ls('routes'), 'server.js']) {
 for (const f of ls('private')) {
   for (const m of rd(f).matchAll(/^route\(\/\^(\\\/[^\n]*?)\$\//gm)) now.add('SCREEN ' + m[1].replace(/\\\//g, '/'));
 }
+// 7-tab release (addition): also screens written route(/^[/]x$/ or indented, and the screens in public/app.js and public/views-public.js (S8)
+for (const f of [...ls('private'), 'public/app.js', 'public/views-public.js']) {
+  for (const m of rd(f).matchAll(/^\s*route\(\/\^((?:\\\/|\[\/\])[^\n]*?)\$\//gm)) now.add('SCREEN ' + m[1].replace(/\[\/\]/g, '/').replace(/\\\//g, '/'));
+}
 // tabs of the Super Admin page
 for (const m of rd('private/sa-core.js').matchAll(/const SAT = \[(.*?)\];\n/gs)) for (const t of m[1].matchAll(/\['(\w+)'/g)) now.add('SATAB ' + t[1]);
 
@@ -41,6 +45,13 @@ const need = [
   ['routes/caselaw.js', "/api/platform/caselaw/engine'", 'Case law engine endpoint'],
   ['private/sa-core.js', 'saCaselaw', 'Case law engine screen'],
   ['private/sa-core.js', "['caselaw', 'Case law engine']", 'Case law engine tab'],
+  // 7-tab shell and Home search (14.12.2026)
+  ['private/views-tabs.js', 'const TABS7', '7-tab shell'],
+  ['private/manifest.json', '"views-tabs"', '7-tab shell in the bundle'],
+  ['private/views-home.js', 'const HomeQ', 'Home search'],
+  ['public/app.js', 'yieldIfMe', 'In-Out Register route fix'],
+  ['routes/superadmin.js', "'ui_shell', 'sections'", 'office menu switch (default: old sections)'],
+  ['routes/hearboard.js', 'teamSql', 'Hearing board keeps to allotted cases'],
 ];
 for (const [f, needle, what] of need) if (!rd(f).includes(needle)) fail(`${what} is missing from ${f}`);
 
@@ -59,6 +70,10 @@ for (let i = 1; i < rel.length; i++) if (num(rel[i]) < num(rel[i - 1])) fail(`Bu
 const last = rel[rel.length - 1]; if (!ver || (+ver.split('.')[0] !== last[0] || +ver.split('.')[1] !== last[1])) fail(`journal VERSION ${ver} does not match the last release entry v${last && last.join('.')}`);
 if ((j.match(/this release/g) || []).length > 1) fail('more than one Build Journal entry says "this release"');
 if (/\+ BUILD_DATE \+/.test(j.replace(/\['v[\d.]+ \(this release, ' \+ BUILD_DATE \+ '\)'/, ''))) fail('an older Build Journal entry uses BUILD_DATE, so its date changes with every release');
+
+// 5b. 7-tab shell: tab ownership and Home search rules (test/homesearch.js; node only, no server)
+{ const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'homesearch.js')], { encoding: 'utf8' });
+  if (r.status !== 0) fail('test/homesearch.js failed:\n' + String(r.stdout || '').split('\n').filter((l) => /FAIL/.test(l)).slice(0, 15).join('\n') + String(r.stderr || '').slice(0, 500)); }
 
 // 6. cumulative release: the guarded files all present
 for (const f of ['Dockerfile', 'docker-compose.yml', 'Caddyfile', 'backup.sh', 'package.json', 'package-lock.json']) if (!fs.existsSync(path.join(root, f))) fail(`${f} is missing from the release`);

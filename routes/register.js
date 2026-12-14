@@ -30,6 +30,14 @@ const clean = (b) => { const o = {}; for (const k of FIELDS) if (b[k] !== undefi
 module.exports = (app) => {
   const T = (req) => req.user.tenant_id, OFFICE = L.need('admin', 'advocate', 'staff'), BOSS = L.need('admin', 'advocate');
   const clientOk = (t, id) => !id || db.prepare('SELECT 1 FROM clients WHERE id=? AND tenant_id=?').get(id, t);
+  // 7-tab release: a restricted advocate/staff sees only entries they made, entries on their allotted cases, and case-less entries of their allotted cases' clients (alias r = register)
+  const scope = (req) => {
+    const f = app.locals.teamSql ? app.locals.teamSql(req) : { sql: '', args: [] }, t = T(req);
+    if (!f.sql) return { sql: '', args: [] };
+    return { sql: ' AND (r.created_by=? OR r.matter_id IN (SELECT m.id FROM matters m WHERE m.tenant_id=?' + f.sql + ') OR (r.matter_id IS NULL AND r.client_id IN (SELECT m.client_id FROM matters m WHERE m.tenant_id=?' + f.sql + ')))', args: [req.user.id, t, ...f.args, t, ...f.args] };
+  };
+  const visible = (req, id) => { const s = scope(req); return db.prepare('SELECT r.* FROM register r WHERE r.id=? AND r.tenant_id=?' + s.sql).get(id, T(req), ...s.args); };
+  app.locals.registerScope = scope;
 
   app.get('/api/register', OFFICE, (req, res) => {
     const t = T(req), w = ['r.tenant_id=?'], a = [t];
@@ -38,6 +46,7 @@ module.exports = (app) => {
     if (L.isDate(req.query.from)) { w.push('r.entry_date>=?'); a.push(req.query.from); }
     if (L.isDate(req.query.to)) { w.push('r.entry_date<=?'); a.push(req.query.to); }
     const q = L.str(req.query.q, 80); if (q) { w.push('(r.no LIKE ? OR r.party LIKE ? OR r.subject LIKE ? OR r.their_ref LIKE ? OR r.tracking LIKE ? OR c.name LIKE ?)'); a.push(...Array(6).fill('%' + q + '%')); }
+    const sc = scope(req); if (sc.sql) { w.push(sc.sql.replace(/^ AND /, '')); a.push(...sc.args); }
     res.json(db.prepare(`SELECT r.*, c.name AS client_name, m.file_no FROM register r LEFT JOIN clients c ON c.id=r.client_id LEFT JOIN matters m ON m.id=r.matter_id
       WHERE ${w.join(' AND ')} ORDER BY COALESCE(r.entry_date,'') DESC, r.id DESC LIMIT 1000`).all(...a));
   });
@@ -73,7 +82,7 @@ module.exports = (app) => {
   });
 
   app.patch('/api/register/:id', OFFICE, (req, res) => {
-    const t = T(req), row = db.prepare('SELECT * FROM register WHERE id=? AND tenant_id=?').get(req.params.id, t);
+    const t = T(req), row = visible(req, req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found.' });
     const f = clean(req.body), set = [], a = [];
     if (req.body.no !== undefined) {
@@ -90,7 +99,7 @@ module.exports = (app) => {
   });
 
   app.delete('/api/register/:id', BOSS, (req, res) => {
-    const t = T(req), row = db.prepare('SELECT * FROM register WHERE id=? AND tenant_id=?').get(req.params.id, t);
+    const t = T(req), row = visible(req, req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found.' });
     db.prepare('DELETE FROM register WHERE id=?').run(row.id);
     audit(t, req.user.id, 'register_deleted', 'register', row.id, row.kind + ' ' + row.no, L.ip(req));

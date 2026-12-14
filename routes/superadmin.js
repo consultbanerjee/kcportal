@@ -86,11 +86,21 @@ module.exports = (app) => {
     }
     next();
   });
+  // 7-tab release (14.12.2026): Super Admin switches for the office menu, the Home search scopes, the AI hook and the Home mic.
+  // Default 'sections' = the old menu, so deploying changes nothing until the Super Admin switches it on (and switching back is the rollback).
+  const SCOPES = ['mine', 'library', 'web'];
+  const shellFirms = () => String(AI.getS(0, 'ui_shell_firms', '')).split(',').map((x) => L.int(x)).filter(Boolean);
+  const uiFlags = (t) => ({
+    shell: AI.getS(0, 'ui_shell', 'sections') === 'tabs7' || shellFirms().includes(t) ? 'tabs7' : 'sections',
+    scopes: String(AI.getS(0, 'search_scopes', 'mine')).split(',').filter((x) => SCOPES.includes(x)),
+    search_ai: AI.getS(0, 'search_ai', '0') === '1',
+    search_mic: AI.getS(0, 'search_mic', '1') === '1',
+  });
   app.get('/api/modules', L.requireLogin, (req, res) => {
     const t = req.user.tenant_id, off = req.user.role === 'superadmin' ? [] : offList(t).concat(require('./research').firmOn(t) ? [] : ['research']);
     const advOff = require('./team').offList(t, req.user.role);
     const powered = AI.getS(t, 'sa_powered', '');
-    res.json({ off, advOff, claude: AI.allowed(t), powered, product: AI.getS(0, 'sa_product', '') });
+    res.json({ off, advOff, claude: AI.allowed(t), powered, product: AI.getS(0, 'sa_product', ''), ...uiFlags(t) });
   });
 
   // ---- firms: plan, modules, Claude switch ----
@@ -106,7 +116,8 @@ module.exports = (app) => {
     });
     res.json({ month, firms, modules: MODULES, plans: Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.label])),
       claude_all: AI.getS(0, 'sa_claude_all', '1') === '1', ecourts_all: AI.getS(0, 'sa_ecourts_all', '1') === '1', courtdata_mode: AI.getS(0, 'courtdata_mode', 'free'), ecourts_key_set: !!AI.secret(0, 'platform_ecourts_key'), rates: { in: R.rin, out: R.rout, fx: R.fx }, key_set: !!AI.secret(0, 'platform_key'), key_env: !!process.env.ANTHROPIC_API_KEY,
-      product: AI.getS(0, 'sa_product', ''), auto_bill: AI.getS(0, 'sa_auto', '0') === '1' });
+      product: AI.getS(0, 'sa_product', ''), auto_bill: AI.getS(0, 'sa_auto', '0') === '1',
+      ui_shell: AI.getS(0, 'ui_shell', 'sections'), ui_shell_firms: shellFirms().join(','), search_scopes: String(AI.getS(0, 'search_scopes', 'mine')), search_ai: AI.getS(0, 'search_ai', '0') === '1', search_mic: AI.getS(0, 'search_mic', '1') === '1' });
   });
   app.put('/api/platform/firms/:id/plan', SA, (req, res) => {
     const f = db.prepare("SELECT * FROM tenants WHERE id=? AND kind='firm'").get(req.params.id);
@@ -135,6 +146,11 @@ module.exports = (app) => {
     if (typeof b.platform_key === 'string' && b.platform_key !== '') AI.setSecret(0, 'platform_key', b.platform_key === '__clear__' ? '' : L.str(b.platform_key, 300));
     if (b.product !== undefined) AI.setS(0, 'sa_product', L.str(b.product, 80));
     if (b.auto_bill !== undefined) AI.setS(0, 'sa_auto', b.auto_bill ? '1' : '0');
+    if (b.ui_shell !== undefined) { if (!['tabs7', 'sections'].includes(b.ui_shell)) return res.status(400).json({ error: 'Choose 7 tabs or the old sections.' }); AI.setS(0, 'ui_shell', b.ui_shell); }
+    if (b.ui_shell_firms !== undefined) AI.setS(0, 'ui_shell_firms', [...new Set(String(b.ui_shell_firms).split(/[\s,]+/).map((x) => L.int(x)).filter(Boolean))].join(','));
+    if (b.search_scopes !== undefined) { const xs = (Array.isArray(b.search_scopes) ? b.search_scopes : String(b.search_scopes).split(',')).filter((x) => SCOPES.includes(x)); AI.setS(0, 'search_scopes', ['mine', ...xs.filter((x) => x !== 'mine')].join(',')); }
+    if (b.search_ai !== undefined) AI.setS(0, 'search_ai', b.search_ai ? '1' : '0');
+    if (b.search_mic !== undefined) AI.setS(0, 'search_mic', b.search_mic ? '1' : '0');
     audit(null, req.user.id, 'platform_settings', 'platform', 0, Object.keys(b).join(','), L.ip(req));
     res.json({ ok: true });
   });

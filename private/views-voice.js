@@ -153,7 +153,7 @@
     [/^(take (a )?note|note|new note|add (a )?note|save (a )?note|make (a )?note)\s+(.+)$/, (m) => { saveNote(m[m.length - 1]); return null; }],
     [/^(add|new|create) (a )?client$/, () => { if (typeof addClient === 'function') { addClient(); return 'New client: speak the name.'; } return null; }],
     [/^(schedule (a )?(message|email|whatsapp)|new scheduled message)$/, () => { location.hash = '#/scheduled'; setTimeout(() => clickByLabel('schedule a message'), 900); return 'Schedule a message.'; }],
-    [/^(search for|search|find|look up|look for)\s+(.+)$/, (m) => { location.hash = '#/find?q=' + encodeURIComponent(m[2]); return 'Searching: ' + m[2]; }],
+    [/^(search for|search|find|look up|look for)\s+(.+)$/, (m) => { location.hash = (window.__TABS7 ? '#/?q=' : '#/find?q=') + encodeURIComponent(m[2]); return 'Searching: ' + m[2]; }],
     [/^(focus|go to|select|jump to)\s+(.+?)\s+(field|box)$/, (m) => (focusField(m[2]) ? 'Field: ' + m[2] : null)],
     [/^(go to|open|show|take me to|switch to|goto)\s+(.+)$/, (m) => (goTo(m[2]) ? 'Opening ' + m[2] : null)],
     [/^(click|press|tap|hit|choose|push)\s+(.+)$/, (m) => doClick(m[2])],

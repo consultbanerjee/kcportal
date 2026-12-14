@@ -21,6 +21,7 @@ def setup(b, tok, email):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox','--headless=new'], timeout=30000)
     ad = setup(b, ad_tok, 'kclegal.in@gmail.com')
+    ad.goto(base+'#/?view=classic'); ad.wait_for_selector('.hero-hi')   # 7-tab release (S12): the old dashboard stays at #/?view=classic
     print('firm home:', ad.inner_text('.hero-hi'), '|', ad.inner_text('#hc'), '|', ad.inner_text('#hw')[:60].replace('\n',' '))
     ad.screenshot(path='/tmp/ui5_home.png')
     firm_pages = ['','clients','matters','tasks','letters','dak','messages','leads','appointments','billing/invoices','billing/payments','billing/cash','billing/bank','billing/reports','judgments','team','settings','account','calendar','files','plan','template','draft','mail','chats','ecourts','causelist','ai','storage','courtdata','fcfg/1','journal']

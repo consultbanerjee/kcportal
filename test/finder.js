@@ -97,6 +97,15 @@ const grp = (r, k) => (r.j.groups || []).find((g) => g.key === k);
     ok((await find(ad, 'x y')).j.types.some(([k]) => k === 'statutes'), 'statutes listed as a search type');
   }
 
+  // ---- 7-tab release: the In-Out Register source reads the live register table; the Drive arrow only while Drive is connected
+  {
+    r = await ad('POST', '/api/register', { kind: 'in', subject: 'Show cause notice from Labour Commissioner', party: 'Labour Commissioner' }); ok(r.s === 200, 'register entry added');
+    r = await find(ad, 'labour commissioner', '&types=register'); ok(grp(r, 'register') && grp(r, 'register').items.some((x) => /Show cause notice/.test(x.title) && /^#\/register\?kind=in/.test(x.href)), 'register entry found by search (live register table)');
+    ok((r.j.types || []).some((x) => x[0] === 'dak'), 'old dak table still searchable as "Dak (old)"');
+    const t1 = db.prepare("SELECT tenant_id FROM users WHERE email='kclegal.in@gmail.com'").get().tenant_id;
+    db.prepare("INSERT INTO fs_nodes(tenant_id,parent_id,kind,name,drive_id) VALUES (?,?,?,?,?)").run(t1, null, 'file', 'Vakalatnama Zircon.pdf', 'DRIVEID123');
+    r = await find(ad, 'zircon', '&types=files'); ok(grp(r, 'files') && grp(r, 'files').items.length === 1 && !('drive' in grp(r, 'files').items[0]), 'no Drive link while Drive is not connected');
+  }
   // ---- saved searches
   r = await ad('POST', '/api/find/saved', { q: 'sukhobrishti', types: 'matters,clients' }); ok(r.s === 200 && r.j.id, 'save a search'); const sid = r.j.id;
   ok((await ad('POST', '/api/find/saved', { q: 'Sukhobrishti', types: 'matters,clients' })).j.dup === true, 'same search is not saved twice');

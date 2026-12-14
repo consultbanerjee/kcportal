@@ -99,8 +99,23 @@ async function saSettings(head) {
       <div><label>₹ per US$</label><input name="usd_inr" type="number" step="0.01" value="${O.rates.fx}"></div>
       <div><label>Product name shown to firms (optional)</label><input name="product" value="${esc(O.product)}"></div>
       <p class="mute">The price boxes are placeholders. Set them from Anthropic's current price list for the model you use; the meter then shows a close estimate of what each firm costs you.</p>
+      <button class="btn">Save</button></form></div>
+    <div class="card" id="uicard"><h2>Office menu and Home search</h2>
+    <p class="mute">"Old sections" is the menu every firm has today. "7 tabs" gives office users the 7-tab menu and the search-first Home. Switching back to "Old sections" is the rollback; each person sees the change after a reload. Super Admin and client-portal menus never change.</p>
+    <form id="uif" class="grid2">
+      <div><label>Office menu for all firms</label><select name="ui_shell"><option value="sections" ${(O.ui_shell || 'sections') === 'sections' ? 'selected' : ''}>Old sections (default)</option><option value="tabs7" ${O.ui_shell === 'tabs7' ? 'selected' : ''}>7 tabs + search-first Home</option></select></div>
+      <div><label>Firms that get the 7 tabs first (firm ids, comma-separated)</label><input name="ui_shell_firms" value="${esc(O.ui_shell_firms || '')}" placeholder="e.g. 1"></div>
+      <label class="chk"><input type="checkbox" name="sc_library" ${String(O.search_scopes || '').split(',').includes('library') ? 'checked' : ''}> Home search: show the "Legal library" scope (not connected yet)</label>
+      <label class="chk"><input type="checkbox" name="sc_web" ${String(O.search_scopes || '').split(',').includes('web') ? 'checked' : ''}> Home search: show the "Web" scope (not connected yet)</label>
+      <label class="chk"><input type="checkbox" name="search_mic" ${O.search_mic !== false ? 'checked' : ''}> Home search: microphone (speech is recognised by the browser maker's service)</label>
+      <label class="chk"><input type="checkbox" name="search_ai" ${O.search_ai ? 'checked' : ''}> AI answers in search (hook only; nothing is connected)</label>
       <button class="btn">Save</button></form></div>`);
   if (A) saAiWire(A);
+  $('#uif').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target.elements;
+    try { await PUT('/api/platform/settings', { ui_shell: f.ui_shell.value, ui_shell_firms: f.ui_shell_firms.value, search_scopes: ['mine'].concat(f.sc_library.checked ? ['library'] : [], f.sc_web.checked ? ['web'] : []), search_mic: f.search_mic.checked, search_ai: f.search_ai.checked }); toast('Saved'); go(); }
+    catch (ex) { toast(ex.message, true); }
+  };
   $('#sf').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target.elements;
     try { await PUT('/api/platform/settings', { ecourts_all: f.ecourts_all.checked, courtdata_mode: f.courtdata_mode.value, ecourts_key: f.ecourts_key.value.trim(), claude_all: f.claude_all.checked, auto_bill: f.auto_bill.checked, platform_key: f.platform_key.value.trim(), rate_in: f.rate_in.value, rate_out: f.rate_out.value, usd_inr: f.usd_inr.value, product: f.product.value }); toast('Saved'); go(); }

@@ -51,6 +51,45 @@ const signup = async (c, email, pw) => { const row = db.prepare("SELECT invite_t
   // lead advocate (assigned_to) has full
   db.prepare('UPDATE matters SET assigned_to=? WHERE id=?').run(u1, mid2);
   ok((await a1('GET', '/api/matters/' + mid2)).j.my_level === 'full', 'lead advocate gets full');
+  // 7-tab release (B1, B2, B3, B4): every list behind Case Diary / Documents keeps a restricted advocate to allotted cases
+  {
+    const ist = new Date(Date.now() + 19800000).toISOString().slice(0, 10), mid3 = (await ad('POST', '/api/matters', { client_id: cid, title: 'Hidden Matter Zeta' })).j.id;
+    const cid4 = (await ad('POST', '/api/clients', { name: 'Hidden Client Omega' })).j.id, mid4 = (await ad('POST', '/api/matters', { client_id: cid4, title: 'Omega Matter' })).j.id;
+    const mid5 = (await ad('POST', '/api/matters', { client_id: cid, title: 'Allotted Matter Five' })).j.id; await ad('PUT', `/api/matters/${mid5}/team`, { members: [{ user_id: u2, level: 'view' }] });
+    for (const m of [mid, mid3, mid4, mid5]) await ad('POST', `/api/matters/${m}/hearings`, { hearing_date: '2026-01-01', next_date: ist });
+    await ad('PUT', '/api/team/settings', { advocate: ['calendar', 'register'] });       // modules on, "All cases" still off
+    const ids = (rows) => (rows || []).map((x) => x.id || x.matter_id);
+    let x = await a2('GET', '/api/hearings/board'); ok(x.s === 200 && ids(x.j).includes(mid) && !ids(x.j).includes(mid3) && !ids(x.j).includes(mid4), 'board: restricted advocate sees only allotted cases');
+    x = await ad('GET', '/api/hearings/board'); ok(ids(x.j).includes(mid3) && ids(x.j).includes(mid4), 'board: admin sees all');
+    x = await a2('GET', '/api/voice/causelist'); ok(x.s === 200 && ids(x.j.rows).includes(mid) && !ids(x.j.rows).includes(mid3), 'voice cause list: allotted cases only');
+    x = await a2('GET', '/api/voice/summary?q=Omega'); ok(x.s === 200 && !/Omega Matter/.test(x.j.text), 'voice summary: non-allotted case not read out');
+    x = await a2('GET', '/api/dates?days=5'); ok(x.s === 200 && ids(x.j).includes(mid5) && !ids(x.j).includes(mid3), '/api/dates: allotted cases only');
+    x = await a2('GET', `/api/calendar?cases=1&from=${ist}&to=${ist}`); ok(x.s === 200 && x.j.cases.some((c) => c.matter_id === mid5) && !x.j.cases.some((c) => c.matter_id === mid3 || c.matter_id === mid4), 'calendar: allotted cases only');
+    x = await ad('GET', `/api/calendar?cases=1&from=${ist}&to=${ist}`); ok(x.j.cases.some((c) => c.matter_id === mid4), 'calendar: admin sees all');
+    // In-Out Register (B2)
+    const rOk = (await ad('POST', '/api/register', { kind: 'in', subject: 'Notice on allotted case', matter_id: mid })).j.id;
+    const rHid = (await ad('POST', '/api/register', { kind: 'in', subject: 'Notice on hidden case', matter_id: mid3 })).j.id;
+    const rCl = (await ad('POST', '/api/register', { kind: 'in', subject: 'Letter for hidden client', client_id: cid4 })).j.id;
+    const rCl2 = (await ad('POST', '/api/register', { kind: 'in', subject: 'Letter for allotted client', client_id: cid })).j.id;
+    x = await a2('GET', '/api/register'); const rs = (x.j || []).map((r) => r.id);
+    ok(x.s === 200 && rs.includes(rOk) && rs.includes(rCl2) && !rs.includes(rHid) && !rs.includes(rCl), 'register: restricted advocate sees only entries of allotted cases and their clients');
+    ok((await ad('GET', '/api/register')).j.length >= 4, 'register: admin sees all');
+    ok((await a2('PATCH', '/api/register/' + rHid, { remarks: 'x' })).s === 404, 'register: cannot change a hidden entry');
+    ok((await a2('PATCH', '/api/register/' + rOk, { remarks: 'seen' })).s === 200, 'register: can change a visible entry');
+    x = await a2('GET', '/api/find?types=register&q=notice'); const fr = ((x.j.groups || []).find((g) => g.key === 'register') || { items: [] }).items.map((i) => i.id);
+    ok(fr.includes(rOk) && !fr.includes(rHid), 'search: register source reads the live register, with the same scope');
+    x = await ad('GET', '/api/find?types=register&q=hidden'); ok(((x.j.groups || []).find((g) => g.key === 'register') || { count: 0 }).count === 2, 'search: admin finds all register entries');
+    // Home must not reach clients round the module switch (B3): an accounts user gets no clients from search
+    await ad('POST', '/api/users', { name: 'Acc One', email: 'acc1@example.com', role: 'accounts' }); const ac = client(); await signup(ac, 'acc1@example.com', 'StrongPass123');
+    x = await ac('GET', '/api/find?q=Team&types=clients'); ok(x.s === 200 && !(x.j.groups || []).some((g) => g.key === 'clients'), 'accounts user: no clients from search');
+    x = await a2('GET', '/api/find?q=Omega&types=clients'); ok(!(x.j.groups || []).some((g) => g.key === 'clients'), 'advocate with "All clients" off: non-allotted client not found');
+    // Home's court dates come from the board (no 300-case cap, latest hearing, open cases), not /api/matters (B4)
+    const t = db.prepare('SELECT tenant_id FROM matters WHERE id=?').get(mid).tenant_id, ins = db.prepare("INSERT INTO matters(tenant_id,client_id,file_no,title,status) VALUES (?,?,?,?,'open')"), ih = db.prepare('INSERT INTO hearings(tenant_id,matter_id,hearing_date,next_date) VALUES (?,?,?,?)');
+    db.transaction(() => { for (let i = 0; i < 301; i++) { const r = ins.run(t, cid, 'BULK/' + i, 'Bulk case ' + i); ih.run(t, r.lastInsertRowid, '2026-01-01', ist); } })();
+    x = await ad('GET', '/api/hearings/board'); ok(x.j.filter((r) => r.next_date === ist).length >= 304, 'board returns more than 300 cases with today\'s date (' + x.j.length + ')');
+    ok((await ad('GET', '/api/matters')).j.length === 300, '/api/matters stops at 300 (why Home does not use it for dates)');
+    await ad('PUT', '/api/team/settings', { advocate: [] });
+  }
   // turn off again
   await ad('PUT', '/api/team/settings', { restrict: false });
   ok((await a1('GET', '/api/matters')).j.length === 2, 'off again: all visible');

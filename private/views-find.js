@@ -1,7 +1,10 @@
 /* ===== Finder: one search for everything (results page + Ctrl+K quick finder + saved searches) ===== */
 const FIND_RECENT = 'kc-find-recent';
-const findRecent = () => { try { return JSON.parse(localStorage.getItem(FIND_RECENT) || '[]'); } catch (e) { return []; } };
-const findRemember = (q) => { try { const a = [q, ...findRecent().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8); localStorage.setItem(FIND_RECENT, JSON.stringify(a)); } catch (e) { /* storage unavailable */ } };
+// per person (7-tab release): 'kc-find-recent:<user id>'; the old shared list is copied once when the new one is empty
+const findKey = () => FIND_RECENT + ((typeof ME !== 'undefined' && ME && ME.id) ? ':' + ME.id : '');
+const findRecent = () => { try { const k = findKey(); let v = localStorage.getItem(k); if (v == null && k !== FIND_RECENT) { v = localStorage.getItem(FIND_RECENT) || '[]'; localStorage.setItem(k, v); } return JSON.parse(v || '[]'); } catch (e) { return []; } };
+const findRemember = (q) => { try { const a = [q, ...findRecent().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8); localStorage.setItem(findKey(), JSON.stringify(a)); } catch (e) { /* storage unavailable */ } };
+const findForget = () => { try { localStorage.setItem(findKey(), '[]'); } catch (e) { /* storage unavailable */ } };
 const findHl = (text, tokens) => {
   const t = String(text == null ? '' : text); if (!tokens || !tokens.length) return esc(t);
   const re = new RegExp('(' + tokens.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
@@ -51,7 +54,7 @@ function findQuick() {
     if (v.length < 2) { const r = findRecent(); box.innerHTML = r.length ? `<p class="mute">Recent</p>${r.map((x) => `<div><a href="#/find?q=${encodeURIComponent(x)}">${esc(x)}</a></div>`).join('')}` : '<p class="mute">Type at least two letters.</p>'; return; }
     try {
       const d = await GET('/api/find?' + qs({ q: v, per: 4 })); if (my !== seq) return;
-      box.innerHTML = d.groups.length ? d.groups.map((g) => `<div class="mute" style="margin-top:.5rem"><b>${esc(g.label)}</b> (${g.count}${g.capped ? '+' : ''})</div><ul class="list">${g.items.map((it) => findItem(it, d.tokens)).join('')}</ul>`).join('') + `<p><a href="#/find?q=${encodeURIComponent(v)}"><b>See all results</b></a></p>` : '<p class="mute">Nothing found.</p>';
+      box.innerHTML = d.groups.length ? d.groups.map((g) => `<div class="mute" style="margin-top:.5rem"><b>${esc(g.label)}</b> (${g.count}${g.capped ? '+' : ''})</div><ul class="list">${g.items.map((it) => findItem(it, d.tokens)).join('')}</ul>`).join('') + `<p><a href="#/find?q=${encodeURIComponent(v)}"><b>See all results</b></a>${window.__TABS7 ? ` · <a href="#/?q=${encodeURIComponent(v)}">Open in Home search</a>` : ''}</p>` : '<p class="mute">Nothing found.</p>';
     } catch (e) { if (my === seq) box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
   inp.oninput = () => { clearTimeout(t); t = setTimeout(draw, 200); };

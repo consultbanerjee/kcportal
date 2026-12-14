@@ -80,7 +80,12 @@ module.exports = (app) => {
       where: (req) => { const c = caseOk(req, 'l.matter_id'); return { sql: 'l.tenant_id=?' + c.sql, args: [T(req), ...c.args] }; },
       sel: 'l.id,l.ref_no,l.to_name,l.subject,l.body,l.status,l.created_at',
       map: (r) => ({ id: r.id, title: r.subject, sub: [r.ref_no, 'to ' + r.to_name, r.status].filter(Boolean).join(' · '), body: r.body, href: '#/letter/' + r.id, date: r.created_at }) },
-    { key: 'register', label: 'In-Out register', roles: PRO, mod: 'register', cols: ['d.subject', 'd.from_name', 'd.ref_no'], order: 'd.id DESC', from: () => 'FROM dak d',
+    // 7-tab release: 'register' now searches the live In-Out Register table (it used to read the old dak table, which the register no longer writes); the old table stays as 'dak'
+    { key: 'register', label: 'In-Out register', roles: PRO, mod: 'register', cols: ['r.subject', 'r.party', 'r.no', 'r.their_ref'], order: 'r.id DESC', from: () => 'FROM register r',
+      where: (req) => { const s = app.locals.registerScope ? app.locals.registerScope(req) : caseOk(req, 'r.matter_id'); return { sql: 'r.tenant_id=?' + s.sql, args: [T(req), ...s.args] }; },
+      sel: 'r.id,r.kind,r.no,r.entry_date,r.party,r.subject,r.their_ref,r.created_at',
+      map: (r) => ({ id: r.id, title: r.subject || r.no, sub: [(r.kind === 'in' ? 'Inward ' : 'Outward ') + r.no, r.party && (r.kind === 'in' ? 'from ' : 'to ') + r.party, r.entry_date].filter(Boolean).join(' · '), body: r.their_ref ? 'Their ref: ' + r.their_ref : '', href: '#/register?kind=' + r.kind + '&q=' + encodeURIComponent(r.no), date: r.entry_date || r.created_at }) },
+    { key: 'dak', label: 'Dak (old)', roles: PRO, mod: 'register', cols: ['d.subject', 'd.from_name', 'd.ref_no'], order: 'd.id DESC', from: () => 'FROM dak d',
       where: (req) => { const c = caseOk(req, 'd.matter_id'); return { sql: 'd.tenant_id=?' + c.sql, args: [T(req), ...c.args] }; },
       sel: 'd.id,d.ref_no,d.received_on,d.from_name,d.subject,d.status,d.created_at',
       map: (r) => ({ id: r.id, title: r.subject, sub: [r.ref_no, 'from ' + r.from_name, r.received_on].filter(Boolean).join(' · '), body: '', href: '#/register?kind=in', date: r.created_at }) },
@@ -99,8 +104,8 @@ module.exports = (app) => {
     { key: 'files', label: 'Files', roles: FIN, mod: 'files', cols: ['f.name', 'c.name'], order: 'f.id DESC', from: () => 'FROM fs_nodes f LEFT JOIN clients c ON c.id=f.client_id',
       where: (req) => { if (!app.locals.clientRestricted(req)) return { sql: "f.tenant_id=? AND f.kind='file' AND f.deleted_at IS NULL", args: [T(req)] }; const f = app.locals.teamSql(req);
         return { sql: "f.tenant_id=? AND f.kind='file' AND f.deleted_at IS NULL AND (f.client_id IS NULL OR f.client_id IN (SELECT m.client_id FROM matters m WHERE 1=1" + f.sql + '))', args: [T(req), ...f.args] }; },
-      sel: 'f.id,f.name,f.size,f.client_id,f.created_at,c.name AS client',
-      map: (r) => ({ id: r.id, title: r.name, sub: [r.client || 'Firm files', r.size ? (r.size / 1048576 >= 1 ? (r.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(r.size / 1024)) + ' KB') : ''].filter(Boolean).join(' · '), body: '', href: r.client_id ? '#/client/' + r.client_id : '#/files', date: r.created_at }) },
+      sel: 'f.id,f.name,f.size,f.client_id,f.created_at,f.drive_id,c.name AS client',
+      map: (r) => ({ id: r.id, drive: (r.drive_id && r.drive_id !== '1') ? r.drive_id : '', title: r.name, sub: [r.client || 'Firm files', r.size ? (r.size / 1048576 >= 1 ? (r.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(r.size / 1024)) + ' KB') : ''].filter(Boolean).join(' · '), body: '', href: r.client_id ? '#/client/' + r.client_id : '#/files', date: r.created_at }) },
     { key: 'documents', label: 'Case documents', roles: PRO, cols: ['dc.name', 'dc.category', 'm.title', 'm.file_no'], order: 'dc.id DESC', from: () => 'FROM documents dc LEFT JOIN matters m ON m.id=dc.matter_id',
       where: (req) => { const c = caseOk(req, 'dc.matter_id'); return { sql: 'dc.tenant_id=?' + c.sql, args: [T(req), ...c.args] }; },
       sel: 'dc.id,dc.matter_id,dc.name,dc.category,dc.created_at,m.title,m.file_no',
@@ -185,6 +190,9 @@ module.exports = (app) => {
     // loose fallback: only meaningful words (3+ letters, not filler), and never the link catalogues, which would match almost anything
     const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'vs', 'versus', 'case', 'matter', 'of', 'in', 'on', 'to', 'or', 'an']), loose = tokens.filter((t) => t.length >= 3 && !STOP.has(t));
     if (!groups.length && loose.length > 1) { groups = search(req, loose, 'any', only.length ? only : null, per, true); relaxed = groups.length > 0; }
+    // the Drive arrow is shown only while the firm's Google Drive is connected
+    let driveOn = false; try { driveOn = !!require('./drive').connected(T(req)); } catch (e) { /* drive module unavailable */ }
+    for (const g of groups) if (g.key === 'files') for (const it of g.items) if (!driveOn || !it.drive) delete it.drive;
     res.json({ q: tokens.join(' '), tokens, total: groups.reduce((n, g) => n + g.count, 0), groups, took_ms: Date.now() - t0, relaxed, types: SOURCES.filter((s) => s.roles.includes(req.user.role) && !off(req, s)).map((s) => [s.key, s.label]).concat(off(req, { mod: 'repository' }) ? [] : [['repository', 'Repository links']]).concat(PRO.includes(req.user.role) && !off(req, { mod: 'efiling' }) ? [['forums', 'Filing forums']] : []).concat(PRO.includes(req.user.role) ? [['statutes', 'Statutes and sections']] : []) });
   });
   app.get('/api/find/saved', L.requireLogin, noClient, (req, res) => res.json(db.prepare('SELECT id,q,types,created_at FROM saved_finds WHERE tenant_id=? AND user_id=? ORDER BY id DESC LIMIT 30').all(T(req), req.user.id)));

@@ -13,7 +13,7 @@
   function bar() {
     var top = document.querySelector('.top'); if (!top || document.getElementById('mgtools')) return;
     var sp = top.querySelector('span'), w = document.createElement('span'); w.id = 'mgtools'; w.style.cssText = 'margin-right:.5rem;white-space:nowrap';
-    w.innerHTML = (ok() ? '<a href="#/courtdesk" class="btn sm ghost" style="text-decoration:none">Court desk</a> ' : '') + '<button class="btn sm ghost" id="mgsz" type="button" title="Text size">Aa</button> <button class="btn sm ghost" id="mgdk" type="button" title="Light or dark">Dark</button>';
+    w.innerHTML = (ok() && !window.__TABS7 ? '<a href="#/courtdesk" class="btn sm ghost" style="text-decoration:none">Court desk</a> ' : '') + '<button class="btn sm ghost" id="mgsz" type="button" title="Text size">Aa</button> <button class="btn sm ghost" id="mgdk" type="button" title="Light or dark">Dark</button>';
     top.insertBefore(w, top.querySelector('#mgbell') || sp || null);
     var dk = document.getElementById('mgdk'); dk.textContent = get('kc-dark', '0') === '1' ? 'Light' : 'Dark';
     document.getElementById('mgsz').onclick = function () { var n = (+get('kc-size', '0') + 1) % SZ.length; put('kc-size', n); apply(); this.title = 'Text size: ' + NM[n]; if (typeof toast === 'function') toast('Text size: ' + NM[n]); };
