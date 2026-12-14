@@ -146,7 +146,7 @@ async function embedPage(htmlUrl, jsUrl) {
   view('<div class="emb">' + b.innerHTML + '</div>');
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = jsUrl + '?v=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('Could not load the page script.')); document.body.appendChild(s); });
 }
-route(/^\/statutes$/, () => embedPage('/statute-updates', '/statute-updates.js'));
+route(/^\/statutes$/, () => embedPage('/statute-updates', '/statute-updates.js'), { only: ['superadmin'] });   // 7-tab shell: a firm user falls through to Statutes by subject
 route(/^\/sarthac$/, () => embedPage('/sarthac-admin', '/sarthac-admin.js'));
 const view = (html) => { const v = $('#view'); if (v) { v.innerHTML = html; window.scrollTo(0, 0); } return v; };
 function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.target.closest(sel); if (t && root.contains(t)) fn(e, t); }); }
@@ -229,8 +229,12 @@ document.addEventListener('click', (e) => { const a = e.target.closest && e.targ
 const SOON_TXT = { shulk: 'Collecting fees by UPI, bank transfer and payment links from one place is coming soon. Until then, receipts and payment links are available under Accounts.', anuvad: 'Translating documents between English, Hindi and Bengali is coming soon.' };
 route(/^\/soon\/(shulk|anuvad)$/, async ([id]) => { layout(); const s = SECTIONS.find((x) => x[0] === id); view('<h1>' + esc(s[1]) + '</h1><div class="card"><p><b>Coming soon.</b></p><p class="mute">' + esc(SOON_TXT[id]) + '</p></div>'); });
 /* Left panel for office staff: the Vakpati sections. A section with several screens shows them as tabs at the top right (gtStrip). */
+/* 7-tab office shell (private/views-tabs.js). Off unless the Super Admin switches the office menu to "7 tabs"; the default 'sections' keeps this file's old menu. */
+function tabsOn() { return typeof TABS7 !== 'undefined' && !!TABS7.on && TABS7.on(); }
 function navItems() {
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
+  if (tabsOn()) { window.__GT = {}; window.__TABS7 = TABS7.compute(); return window.__TABS7.map((t) => [t.first, t.en]); }
+  window.__TABS7 = null;
   const has = (h) => all.find((x) => x[0] === h), out = []; window.__GT = {};
   SECTIONS.forEach(([id, en, bh, hs]) => {
     if (id === 'prarambh') { out.push(['#/', secName(id)]); return; }
@@ -280,11 +284,11 @@ function navHtml(items, active) {
   return out;
 }
 function layout() {
-  const items = navItems(), cur = location.hash.split('?')[0] || '#/';
+  const items = navItems(), cur = location.hash.split('?')[0] || '#/', t7 = !!window.__TABS7;
   const full = location.hash, onCl = ME.role === 'superadmin' && /^#\/firms\?(.*&)?tab=caselaw/.test(full);
   const active0 = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
   const active = (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
-  $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
+  if (t7) TABS7.draw(); else $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
     ${navHtml(items, active)}
     <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a></div></nav>
@@ -294,13 +298,14 @@ function layout() {
   $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; if (o) $$('.side .tg').forEach((u) => { if (u !== t && !u.nextElementSibling.hidden) { u.nextElementSibling.hidden = true; u.setAttribute('aria-expanded', false); $('.car', u).textContent = '▸'; try { localStorage.setItem('kc-nav-' + u.dataset.g, '0'); } catch (e) {} } }); b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}
     if (!seen) { show('Notice: your access will end', `<p>None of your cases with ${esc(FIRM)} is open at present.</p><p><b>Your access to this portal will end on ${esc(ME.access_notice.date)}.</b> Please download any papers you need before that date.</p><p class="mute">If you have a new matter, please contact the office.</p>`); try { sessionStorage.setItem('kc-acc-notice', ME.access_notice.until); } catch (e) {} } }
-  if (ME.role === 'admin') GET('/api/alerts/count').then((c) => { const a = $('.side a[href="#/alerts"]'); if (a && c.open && !$('.abadge', a)) a.insertAdjacentHTML('beforeend', ` <span class="abadge${c.high ? ' hi' : ''}">${c.open}</span>`); }).catch(() => {});
+  if (ME.role === 'admin') GET('/api/alerts/count').then((c) => { if (t7) { TABS7.badge(c); return; } const a = $('.side a[href="#/alerts"]'); if (a && c.open && !$('.abadge', a)) a.insertAdjacentHTML('beforeend', ` <span class="abadge${c.high ? ' hi' : ''}">${c.open}</span>`); }).catch(() => {});
   if (typeof voiceInit === 'function') { try { voiceInit(); } catch (e) {} }
   // firm logo in the side brand (loaded once; harmless if the firm has none)
   getTpl().then((t) => { const b = $('.side .brand'); if (t && t.has_logo && b && !$('.blogo', b)) b.insertAdjacentHTML('afterbegin', `<img class="blogo" src="/api/template/logo?v=${t.lv}" alt="">`); }).catch(() => {});
 }
 
 let navToken = 0;
+const tabsOn0 = () => { try { return !!ME && tabsOn(); } catch (e) { return false; } };
 async function go() {
   const tok = ++navToken;
   const hash = location.hash.replace(/^#/, '') || '/';
@@ -308,6 +313,8 @@ async function go() {
   for (const r of routes) {
     const m = path.match(r.re);
     if (!m) continue;
+    if (r.only && tabsOn0() && !(ME && r.only.includes(ME.role))) continue;          // 7-tab shell: route kept for these roles only; others fall through
+    if (r.yieldIfMe && ME && tabsOn0() && r.yieldIfMe(m)) continue;                  // 7-tab shell: public page steps aside for a signed-in user
     if (!r.public) {
       if (!ME) { location.hash = '#/login'; return; }
       if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
@@ -340,7 +347,7 @@ route(/^\/(register|contact)$/, async ([kind]) => {
     try { await POST('/api/public/enquiry', { kind, name: el.name.value, email: el.email.value, phone: el.phone.value, firm_name: el.firm_name ? el.firm_name.value : '', city: el.city ? el.city.value : '', message: el.message.value, website: el.website.value }); f.outerHTML = '<p><b>Thank you.</b> We have received your message and will contact you soon.</p>'; }
     catch (ex) { err.hidden = false; err.textContent = ex.message; b.disabled = false; }
   };
-}, { public: true });
+}, { public: true, yieldIfMe: (m) => m[1] === 'register' });   // signed-in office user: #/register is the In-Out Register (S13: #/contact keeps its redirect)
 route(/^\/enquiries$/, async () => {
   const r = await GET('/api/platform/enquiries');
   view('<h1>Enquiries</h1><div class="card"><div class="tw"><table><tr><th>Date</th><th>Type</th><th>Name</th><th>Firm / city</th><th>Contact</th><th>Message</th><th>Status</th><th></th></tr>' + (r.rows.length ? r.rows.map((x) => '<tr><td>' + esc(x.created_at) + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.name) + '</td><td>' + esc((x.firm_name || '') + (x.city ? ', ' + x.city : '')) + '</td><td>' + esc(x.email) + '<br>' + esc(x.phone || '') + '</td><td>' + esc(x.message || '') + '</td><td>' + esc(x.status) + '</td><td><button class="btn sm ghost" data-i="' + x.id + '" data-s="approved">Approve</button> <button class="btn sm ghost" data-i="' + x.id + '" data-s="declined">Decline</button></td></tr>').join('') : '<tr><td colspan="8" class="mute">No enquiries yet.</td></tr>') + '</table></div><p class="mute">Approving only marks the enquiry. Create the firm from Settings when you are ready.</p></div>');
@@ -421,7 +428,7 @@ route(/^\/account$/, async () => {
 let BUNDLED = false;
 async function loadBundle() {
   if (BUNDLED || !ME) return;
-  const files = (await GET('/api/bundle')).files || [];
+  const files = ((await GET('/api/bundle')).files || []).filter((n) => n !== 'views-tabs' || MODS.shell === 'tabs7');   // the 7-tab shell code loads only when it is switched on (speed)
   await Promise.all(files.map((n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/' + n + '.js'; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Could not load the application.')); document.body.appendChild(s); })));
   BUNDLED = true;
 }
