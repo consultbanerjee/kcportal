@@ -6,7 +6,7 @@
       "does": "Login, roles, firms, settings, audit, database, storage link, deploy tools, Super Admin",
       "root": ["server.js", "lib.js", "db.js", "aicore.js", "aiproviders.js", "build.js"],
       "routes": ["auth", "platform", "superadmin", "control", "shield", "serverinfo", "activity", "journal", "acctdel", "aiadmin", "xlsxw", "drive", "alerts", "modules"],
-      "views": ["sa-core", "sa-config", "sa-journal", "sa-dash", "sa-engine", "sa-modules", "views-select", "views-alerts"],
+      "views": ["sa-core", "sa-config", "sa-journal", "sa-dash", "sa-engine", "sa-vk", "sa-modules", "views-select", "views-alerts"],
       "lib": ["notifschema"],
       "tables": ["tenants", "users", "sessions", "counters", "audit_log", "firm_settings", "ai_usage", "drive_folders", "drive_tombstones", "fs_nodes"]
     },
@@ -23,7 +23,7 @@
       "title": "Research",
       "does": "Judgments, landmarks, headnotes, subjects and Acts, statute library, Law Sets, Bills, Sarthac, engine bridge",
       "root": [],
-      "routes": ["caselaw", "research", "landmarks", "lawmap", "lawsets", "bills", "centralacts", "statupdates", "ssu", "statute-ui", "judgexport", "legalai", "guidelines", "sarthac-admin", "sarthac-fetch", "sarthac-relay", "sarthac-ui", "ingest", "ingest-sarthac"],
+      "routes": ["caselaw", "research", "landmarks", "lawmap", "lawsets", "bills", "centralacts", "statupdates", "ssu", "statute-ui", "judgexport", "legalai", "guidelines", "sarthac-admin", "vsources", "sarthac-fetch", "sarthac-relay", "sarthac-ui", "ingest", "ingest-sarthac"],
       "views": ["views-research", "views-desk", "views-landmarks", "views-legalai", "views-books", "views-statutes", "views-lawmap", "views-acts", "views-lawsets", "views-bills", "views-sarthac", "views-repo"],
       "lib": ["exportjudgment", "headnote", "hndraft", "lawmap", "lawreport", "lawsetpdf", "searchclient"],
       "tables": ["judgments"]
