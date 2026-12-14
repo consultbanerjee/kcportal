@@ -163,7 +163,7 @@ function allNavItems() {
   if (pro && mod('land')) n.push(['#/land', 'Land Records', LG]);
   if (pro) n.push(['#/whatsapp', 'WhatsApp', LG]);
   if (pro) n.push(['#/scheduled', 'Scheduled Messages', LG]);
-  if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]); if (pro) n.push(['#/recordings', 'Recordings', LG]);
+  if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]);
   if (pro) n.push(['#/matters', 'Cases', LG]);
   if (pro && FEAT.courtdata && mod('ecourts')) n.push(['#/ecourts', 'Court search', LG], ['#/causelist', 'Cause list', LG]);
   if (mod('tasks')) n.push(['#/tasks', 'Tasks', LG]);
@@ -201,7 +201,7 @@ const SECTIONS = [
   ['prarambh', 'Home', 'प्रारम्भ', ['#/']],
   ['dainandini', 'Case Diary', 'दैनन्दिनी', ['#/workspace', '#/matters', '#/hearings', '#/ecourts', '#/causelist', '#/moves', '#/limitation', '#/forums', '#/land', '#/register']],
   ['nirnay', 'Judgments', 'निर्णय', ['#/judgments', '#/landmarks']],
-  ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes', '#/recordings']],
+  ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes']],
   ['praroop', 'Drafting', 'प्रारूप', ['#/draft', '#/letters']],
   ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq']],
   ['panchang', 'Calendar', 'पंचांग', ['#/calendar']],
@@ -218,7 +218,7 @@ const SECTIONS = [
   ['dwar', 'Links', 'द्वार', []],
   ['sanchalan', 'Settings', 'संचालन', []],
 ];
-const SEC_LAB = { '#/workspace': 'Case Diary', '#/matters': 'Cases', '#/hearings': 'Hearing board', '#/ecourts': 'Court search', '#/causelist': 'Cause list', '#/limitation': 'Limitation', '#/forums': 'Filing forums', '#/land': 'Land Records', '#/register': 'In-Out Register', '#/moves': 'File movement', '#/messages': 'Grievance', '#/chats': 'Live chats', '#/addressbook': 'Contacts', '#/draft': 'Drafting (petitions, notices)', '#/recordings': 'Recordings (voice and video to text)', '#/mailai': 'AI mail replies', '#/files': 'Folders', '#/template': 'Design', '#/settings': 'Firm settings', '#/research': 'Research Desk' };
+const SEC_LAB = { '#/workspace': 'Case Diary', '#/matters': 'Cases', '#/hearings': 'Hearing board', '#/ecourts': 'Court search', '#/causelist': 'Cause list', '#/limitation': 'Limitation', '#/forums': 'Filing forums', '#/land': 'Land Records', '#/register': 'In-Out Register', '#/moves': 'File movement', '#/messages': 'Grievance', '#/chats': 'Live chats', '#/addressbook': 'Contacts', '#/draft': 'Drafting (petitions, notices)', '#/mailai': 'AI mail replies', '#/files': 'Folders', '#/template': 'Design', '#/settings': 'Firm settings', '#/research': 'Research Desk' };
 function uiLang() { try { return localStorage.getItem('kc-lang') === 'bh' ? 'bh' : 'en'; } catch (e) { return 'en'; } }
 function secName(id) { const s = SECTIONS.find((x) => x[0] === id); if (!s) return id; return uiLang() === 'bh' ? '<b>' + s[2] + '</b><small style="display:block;color:#8a92a6;font-size:.7rem;font-weight:400">' + s[1] + '</small>' : s[1]; }
 function langSwitch() {
@@ -253,7 +253,7 @@ const HOME_BOXES = [
   ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
   ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find']],
   ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
-  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/scheduled', '#/voicenotes', '#/recordings']],
+  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/scheduled', '#/voicenotes']],
   ['Accounts', ['#/accounts']],
 ];
 function homeBoxes(counts) {
