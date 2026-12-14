@@ -46,7 +46,7 @@ module.exports = (app) => {
     if (!configured()) return res.json({ on: false, courts: [], credit: CREDIT });
     try { const c = await SC.courts(); res.json({ on: c.on, courts: c.courts, credit: CREDIT }); } catch (e) { res.json({ on: false, courts: [], credit: CREDIT }); }
   });
-  const getDoc = (folder, id) => SC.doc(folder, id);
+  const getDoc = (folder, id) => SC.doc(folder, id); app.locals.getDoc = getDoc;
   app.get('/api/research/caselaw/search', L.office, OFF, lim, async (req, res) => {
     const q = L.str(req.query.q, 300).trim(); if (q.length < 3) return res.json({ results: [], credit: CREDIT });
     const p = new URLSearchParams({ q, limit: String(Math.min(L.int(req.query.limit) || 20, 30)), offset: String(Math.max(L.int(req.query.offset) || 0, 0)), sort: req.query.sort === 'date' ? 'date' : 'rank' });

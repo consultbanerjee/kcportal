@@ -22,6 +22,7 @@ ok(HD.check(good, doc, good.headnote).some((e) => /repeats/.test(e)), 'copy chec
 ok(HD.check(null, doc, '').length === 1, 'unparseable answer caught');
 
 (async () => {
+  AI.setS(0, 'headnote_claude_check', '1'); // the older Gemini-drafts-Claude-checks flow (the default since 15.12.2026 is local + Gemini, see test/hnlocal.js)
   // fake Gemini: first answer has a wrong paragraph, the retry is right
   const origCall = P.callGemini, origKey = P.keyOf; let calls = 0; let mode = 'fix';
   P.keyOf = () => 'k';
