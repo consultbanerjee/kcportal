@@ -184,7 +184,8 @@ module.exports = (app) => {
     const cap = Math.max(10, L.int(AI.getS(t.id, 'chat_daily_cap', '400'), 400));
     const today = db.prepare("SELECT COUNT(*) n FROM chat_messages m JOIN chat_sessions c ON c.id=m.session_id WHERE c.tenant_id=? AND m.role='user' AND m.created_at>=date('now')").get(t.id).n;
     if (today >= cap) return res.status(429).json({ error: 'Our assistant is unavailable at the moment. Please call the office.' });
-    { const f = require('./chatfaq').reply(t.id, text);
+    { const hasPhone = /(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/.test(text); /* a visitor who leaves a phone number goes to lead capture, not the canned answer */
+      const f = hasPhone ? null : require('./chatfaq').reply(t.id, text);
       if (f) {
         db.prepare('INSERT INTO chat_messages(session_id,role,content) VALUES (?,?,?)').run(s.id, 'user', text);
         db.prepare('INSERT INTO chat_messages(session_id,role,content) VALUES (?,?,?)').run(s.id, 'assistant', f.answer);

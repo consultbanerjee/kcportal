@@ -8,8 +8,8 @@ const post=async(u,b)=>{const r=await fetch(base+u,{method:'POST',headers:{'Cont
  const tok=db.prepare("SELECT invite_token t FROM users WHERE role='admin' AND email='kclegal.in@gmail.com'").get().t;
  await post('/api/invite/'+tok,{password:'StrongPass123'});
  const cred={email:'kclegal.in@gmail.com',password:'StrongPass123'};
- let r=await post('/api/login',{...cred,as:'client'});ok(r.s===403&&/Administrator Login/.test(r.j.error),'admin refused on the client page: '+r.j.error);
- r=await post('/api/login',{...cred,as:'firm'});ok(r.s===403,'admin refused on the law firm page');
+ let r=await post('/api/login',{...cred,as:'client'});ok(r.s===401&&/Incorrect email or password/.test(r.j.error),'admin refused on the client page (same message as a wrong password): '+r.j.error);
+ r=await post('/api/login',{...cred,as:'firm'});ok(r.s===200,'firm admin accepted on the law firm page (firm group includes admin)');
  r=await post('/api/login',{...cred,as:'admin'});ok(r.s===200,'admin accepted on the admin page');
  r=await post('/api/login',cred);ok(r.s===200,'plain login still works');
  console.log(pass+' passed, '+fail+' failed');srv.close();process.exit(fail?1:0)})();
