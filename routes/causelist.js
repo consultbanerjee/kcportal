@@ -486,9 +486,10 @@ module.exports = (app) => {
   const SA = L.need('superadmin');
   // upcoming and recent cause-list entries for this firm's cases
   app.get('/api/causelist/hits', L.office, (req, res) => {
+    const f = app.locals.teamSql ? app.locals.teamSql(req) : { sql: '', args: [] };   // a restricted advocate sees only allotted cases
     res.json(db.prepare(`SELECT h.list_date, h.source, h.court_no, h.item_no, h.snippet, h.bench, h.list_type, h.stage, h.connected, h.confidence, h.board_item, h.board_at, m.id matter_id, m.title, m.file_no, m.case_no, l.side
       FROM cause_hits h JOIN matters m ON m.id=h.matter_id LEFT JOIN cause_lists l ON l.id=h.list_id
-      WHERE h.tenant_id=? AND h.list_date>=date('now','-7 days') ORDER BY h.list_date DESC, m.title LIMIT 300`).all(T(req)));
+      WHERE h.tenant_id=? AND h.list_date>=date('now','-7 days')${f.sql} ORDER BY h.list_date DESC, m.title LIMIT 300`).all(T(req), ...f.args));
   });
   // possible matches by advocate name: shown for a person to confirm against a case, or dismiss. Never applied on their own.
   app.get('/api/causelist/possible', L.office, (req, res) => {

@@ -232,6 +232,7 @@ route(/^\/soon\/(shulk|anuvad)$/, async ([id]) => { layout(); const s = SECTIONS
 /* 7-tab office shell (private/views-tabs.js). Off unless the Super Admin switches the office menu to "7 tabs"; the default 'sections' keeps this file's old menu. */
 function tabsOn() { return typeof TABS7 !== 'undefined' && !!TABS7.on && TABS7.on(); }
 function navItems() {
+  window.__TABS7 = null;
   const all = allNavItems(); if (ME.role === 'superadmin' || isClient()) return all;
   if (tabsOn()) { window.__GT = {}; window.__TABS7 = TABS7.compute(); return window.__TABS7.map((t) => [t.first, t.en]); }
   window.__TABS7 = null;
