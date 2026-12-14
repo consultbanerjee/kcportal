@@ -114,7 +114,8 @@ async function research(queries, opt = {}) {
     if (sources.length >= maxSrc) break;
   }
   sources.slice(0, maxSrc).forEach((s, i) => { s.tag = 'S' + (i + 1); });
-  return { sources: sources.slice(0, maxSrc), engineOk, terms: ts };
+  // hits: the engine's own order, for callers that also show near matches (Judgment tab, step 2; additive)
+  return { sources: sources.slice(0, maxSrc), engineOk, terms: ts, hits: order.map((h) => ({ id: h.id, court: h.court, title: h.title || h.parties || '', decision_date: h.decision_date || h.date || '', citation: h.citation || '', status: h.status || '', landmark: !!h.landmark })) };
 }
 const srcBlock = (sources) => sources.map((s) => `[${s.tag}] ${s.title} — ${s.court_name || s.court}${s.date ? ', ' + s.date : ''}${s.citation ? ', ' + s.citation : ''}${s.status === 'overruled' ? ' — OVERRULED' : ''}${s.landmark ? ' — landmark' : ''}\nParagraph ${s.para || '(unnumbered)'}: ${s.text}`).join('\n\n');
 

@@ -109,11 +109,12 @@ async function saSettings(head) {
       <label class="chk"><input type="checkbox" name="sc_web" ${String(O.search_scopes || '').split(',').includes('web') ? 'checked' : ''}> Home search: show the "Web" scope (not connected yet)</label>
       <label class="chk"><input type="checkbox" name="search_mic" ${O.search_mic !== false ? 'checked' : ''}> Home search: microphone (speech is recognised by the browser maker's service)</label>
       <label class="chk"><input type="checkbox" name="search_ai" ${O.search_ai ? 'checked' : ''}> AI answers in search (hook only; nothing is connected)</label>
+      <label class="chk"><input type="checkbox" name="judg_search" ${O.judg_search ? 'checked' : ''}> Judgment tab: "Ask" question search with a structured note (only with the 7 tabs; no AI, no paid service)</label>
       <button class="btn">Save</button></form></div>`);
   if (A) saAiWire(A);
   $('#uif').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target.elements;
-    try { await PUT('/api/platform/settings', { ui_shell: f.ui_shell.value, ui_shell_firms: f.ui_shell_firms.value, search_scopes: ['mine'].concat(f.sc_library.checked ? ['library'] : [], f.sc_web.checked ? ['web'] : []), search_mic: f.search_mic.checked, search_ai: f.search_ai.checked }); toast('Saved'); go(); }
+    try { await PUT('/api/platform/settings', { ui_shell: f.ui_shell.value, ui_shell_firms: f.ui_shell_firms.value, search_scopes: ['mine'].concat(f.sc_library.checked ? ['library'] : [], f.sc_web.checked ? ['web'] : []), search_mic: f.search_mic.checked, search_ai: f.search_ai.checked, judg_search: f.judg_search.checked }); toast('Saved'); go(); }
     catch (ex) { toast(ex.message, true); }
   };
   $('#sf').onsubmit = async (e) => {

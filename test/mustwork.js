@@ -52,6 +52,12 @@ const need = [
   ['public/app.js', 'yieldIfMe', 'In-Out Register route fix'],
   ['routes/superadmin.js', "'ui_shell', 'sections'", 'office menu switch (default: old sections)'],
   ['routes/hearboard.js', 'teamSql', 'Hearing board keeps to allotted cases'],
+  // Judgment tab "Ask" (step 2, 14.12.2026)
+  ['routes/judgsearch.js', "'/api/research/judgnote'", 'Judgment tab question search endpoint'],
+  ['lib/judgnote.js', 'function build(', 'Judgment tab structured note builder'],
+  ['routes/superadmin.js', "'judg_search', '0'", 'Judgment tab switch (default off)'],
+  ['private/views-tabs.js', "route(/^\\/jsearch$/", 'Judgment tab Ask screen'],
+  ['private/views-home.js', 'function mountJudg', 'Judgment tab search box and chips'],
 ];
 for (const [f, needle, what] of need) if (!rd(f).includes(needle)) fail(`${what} is missing from ${f}`);
 

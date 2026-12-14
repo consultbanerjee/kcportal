@@ -144,7 +144,28 @@ const HomeQ = (function () {
       default: return ['admin', 'advocate', 'staff', 'accounts', 'telecaller'].includes(r);
     }
   }
-  return { norm, classify, allowed, dateOf, actOf, caseNo, ACTS, istToday, iso };
+  // ---- Judgment tab (step 2): sections named inside a question, and which search a query + chip takes (pure; node-tested) ----
+  const SEC_IN = /(?:^|\s)(section|sec\.?|s\.|u\/s|article|art\.?|rule|order)\s*(\d+[a-z]{0,3})(?:\s*\(\s*[0-9a-z]{1,4}\s*\))*\s*(?:of\s+(?:the\s+)?)?((?:[a-z.&-]+\s+){0,5}?(?:act|code|ipc|crpc|cpc|bns|bnss|bsa|constitution|sarfaesi|ndps|pocso|ibc))?(?=\s|,|$)/g;
+  function secsIn(q) {
+    const t = norm(q), out = [];
+    for (const m of t.matchAll(SEC_IN)) { const k = KIND(m[1]), a = m[3] ? actOf(m[3]) : (k === 'a' ? actOf('constitution') : null); out.push({ kind: k, num: m[2], act: a ? a.name : '' }); }
+    for (const m of t.matchAll(/(?:^|\s)(\d{2,4}[a-z]?)\s+(ipc|crpc|cpc|bns|bnss|bsa|ni act)(?=\s|,|$)/g)) if (!out.some((x) => x.num === m[1])) out.push({ kind: 's', num: m[1], act: actOf(m[2]).name });
+    return out.slice(0, 3);
+  }
+  const JCHIPS = [['question', 'Question'], ['section', 'Section'], ['caseno', 'Case no.'], ['citation', 'Citation'], ['party', 'Party'], ['judge', 'Judge'], ['act', 'Act']];
+  function judgRoute(q, chip, ctx) {
+    const t = String(q || '').trim(); if (!t) return { go: 'empty' };
+    if (chip === 'act') return { go: 'act', q: t };
+    if (chip === 'section' || !chip) {
+      let c = classify(t, ctx || {});
+      if (c.intent !== 'section' && chip === 'section' && !/^(?:section|sec|s\.|article|art|rule|order)\b/i.test(t)) c = classify('section ' + t, ctx || {});
+      if (c.intent === 'section') return { go: 'section', slots: c.slots, alts: c.alts };
+      if (chip === 'section') return { go: 'note', kind: 'question', sec: secsIn(t) };
+    }
+    const kind = ['question', 'caseno', 'citation', 'party', 'judge'].includes(chip) ? chip : 'auto';
+    return { go: 'note', kind, sec: kind === 'auto' || kind === 'question' ? secsIn(t) : [] };
+  }
+  return { norm, classify, allowed, dateOf, actOf, caseNo, ACTS, istToday, iso, secsIn, judgRoute, JCHIPS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HomeQ;
 
@@ -262,13 +283,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const [sec, lm] = await Promise.all([GET(`/api/acts/${a.id}/section?kind=${enc(s.kind)}&num=${enc(s.num)}`).catch(() => null), GET(`/api/lawmap/act/${a.id}/section?kind=${enc(s.kind)}&num=${enc(s.num)}`).catch(() => null)]);
       const p = (sec && sec.section) || {}, txt = String(p.text || ''), head = p.heading || '';
       const st = a.status ? ' ' + pill(a.status === 'repealed' ? 'Repealed' : 'In force', a.status === 'repealed' ? 'bad' : 'ok') : '';
-      const rows = ((sec && sec.judgments) || []).slice(0, 3).map((j) => row('#/judgment/' + j.id + (j.paras && j.paras[0] ? '?p=' + j.paras[0] : ''), esc(j.title), esc([j.court, j.date, j.citation].filter(Boolean).join(' · '))));
+      const rows = ((sec && sec.judgments) || []).slice(0, 3).map((j) => row('#/judgment/' + j.id + (j.paras && j.paras[0] ? '?p=' + j.paras[0] : ''), esc(j.title) + (JON() && j.overruled ? ' ' + pill('Overruled', 'bad') : ''), esc([j.court, j.date, j.citation].filter(Boolean).join(' · ')) + (JON() && j.paras && j.paras[0] ? ' · para ' + esc(j.paras[0]) : '')));
+      const hist = JON() ? await secHistory(a, p) : '';
       const notes = lm && lm.notes && lm.notes.length ? `<p class="mute">Commentary: ${lm.notes.length} note${lm.notes.length > 1 ? 's' : ''}. ${esc(String(lm.notes[0].body || '').slice(0, 160))}</p>` : '';
       const body = txt ? `<details class="hs-sec"${txt.length < 600 ? ' open' : ''}><summary>${esc(txt.slice(0, 600))}${txt.length > 600 ? '… <b>Show more</b>' : ''}</summary>${txt.length > 600 ? `<pre>${esc(txt)}</pre>` : ''}</details>` : '<p class="mute">The text of this provision is not in the library yet.</p>';
-      return card(`${kl} ${esc(s.num)}, <b>${esc(a.name)}${a.year ? ', ' + a.year : ''}</b>${st}${head ? ': ' + esc(head) : ''}.`, [], body + (sec ? `<p><b>${sec.total || 0} judgment${sec.total === 1 ? '' : 's'} cite this ${kl.toLowerCase()}</b></p>` : '') + (rows.length ? `<ul class="list">${rows.join('')}</ul>` : '') + notes
-        + [link(`#/acts/${a.id}?s=${enc(s.num)}&k=${enc(s.kind)}`, 'Open the Act in Bare Act'), PRO() && mod('research') ? link('#/research?mode=caselaw&q=' + enc(kl.toLowerCase() + ' ' + s.num + ' ' + nm), 'Judgments on this ' + kl.toLowerCase(), 1) : '', vis('#/subjects') ? link('#/subjects', 'Subjects', 1) : ''].join(' '));
+      return card(`${kl} ${esc(s.num)}, <b>${esc(a.name)}${a.year ? ', ' + a.year : ''}</b>${st}${head ? ': ' + esc(head) : ''}.`, [], body + (sec ? `<p><b>${sec.total || 0} judgment${sec.total === 1 ? '' : 's'} cite this ${kl.toLowerCase()}</b></p>` : '') + (rows.length ? `<ul class="list">${rows.join('')}</ul>` : '') + notes + hist
+        + [link(`#/acts/${a.id}?s=${enc(s.num)}&k=${enc(s.kind)}`, 'Open the Act in Bare Act'), JON() ? link('#/jsearch?' + qs({ q: kl.toLowerCase() + ' ' + s.num + ' ' + nm, chip: 'question' }), 'Judgments on this ' + kl.toLowerCase() + ' (note)', 1) : '', PRO() && mod('research') ? link('#/research?mode=caselaw&q=' + enc(kl.toLowerCase() + ' ' + s.num + ' ' + nm), 'Judgments on this ' + kl.toLowerCase(), 1) : '', vis('#/subjects') ? link('#/subjects', 'Subjects', 1) : '', JON() && lm && lm.notes && lm.notes.length ? link(`#/acts/${a.id}?s=${enc(s.num)}&k=${enc(s.kind)}`, 'Commentary', 1) : ''].join(' '));
     };
     I.legal = async (s) => {
+      if (JON()) return I.note({ q: s.topic, kind: 'auto', sec: HomeQ.secsIn(s.topic) });   // step 2: same engine and note as Judgment › Ask
       const q = s.topic, lmOk = vis('#/landmarks');
       const [cl, lm] = await Promise.all([GET('/api/research/caselaw/search?' + qs({ q, limit: 5 })).catch(() => null), lmOk ? GET('/api/landmarks?q=' + enc(q)).catch(() => null) : Promise.resolve(null)]);
       const toks = toksOf(q), rows = [];
@@ -290,6 +313,85 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const groups = d.groups.map((g) => `<div class="card hs-card"><div class="row sp"><b>${esc(g.label)}</b> <a href="#/find?q=${enc(q)}&types=${enc(g.key)}" class="mute">${g.count}${g.capped ? '+' : ''} ›</a></div><ul class="list">${g.items.map((it) => (typeof findItem === 'function' ? findItem(it, d.tokens) : row(it.href, esc(it.title), esc(it.sub)))).join('')}</ul></div>`).join('');
       return pre + `<p class="hs-ans">${d.total}${d.groups.some((g) => g.capped) ? '+' : ''} results in your firm's data. <a href="#/find?q=${enc(q)}">See all results</a>${aiBtn(q, 'generic')}</p>` + groups;
     };
+    // ---------- step 2: Judgment tab "Ask" (switch MODS.judg_search; same code serves Home's legal questions) ----------
+    const JON = () => !!(MODS && MODS.judg_search) && PRO() && mod('research');
+    // what the library holds about a section's history (no section-level amendment table exists: say so)
+    async function secHistory(a, p) {
+      const bills = await GET('/api/bills?' + qs({ act: a.id, limit: 5 })).catch(() => null), B = (bills && bills.bills) || [];
+      const eq = (p.equivalents || []).map((x) => esc(x.act + ', ' + ({ a: 'Article ', r: 'Rule ', o: 'Order ' }[x.kind] || 'Section ') + String(x.num).toUpperCase()));
+      const li = [a.text_as_on ? 'Text as on <b>' + esc(a.text_as_on) + '</b>.' : '', a.replaced_by ? `Act repealed; now <a href="#/acts/${esc(a.replaced_by.id)}">${esc(a.replaced_by.name)}</a>.` : '', eq.length ? 'Corresponding: ' + eq.join('; ') + '.' : '',
+        B.length ? 'Bills on this Act: ' + B.slice(0, 5).map((b) => `<a href="#/bills?act=${esc(a.id)}">${esc(b.title)}${b.assented ? ' (assent ' + esc(b.assented) + ')' : b.status ? ' (' + esc(b.status) + ')' : ''}</a>`).join('; ') + '.' : ''].filter(Boolean);
+      return `<details class="hs-sec jn-hist"><summary><b>Amendment history</b></summary><ul class="jn-ul">${li.map((x) => '<li>' + x + '</li>').join('')}<li class="mute">Dates of amendment of each section are not in the library yet; open the Act and its Bills for the full record.</li></ul></details>`;
+    }
+    const jRef = (f) => (f ? ` <a class="jn-ref" href="${esc(f.view)}">${esc(f.title)}${f.court ? ', ' + esc(f.court) : ''}${f.para ? ', para ' + esc(f.para) : ''}</a>` : '');
+    const jCard = (j, toks) => `<li class="jn-j${j.overruled ? ' jn-ovr' : ''}"><div><b>${hl(j.title, toks)}</b> ${j.overruled ? pill('Overruled', 'bad') : ''}${j.landmark ? ' ' + pill('Landmark') : ''}</div>
+      <div class="mute">${esc([j.court_name || j.court, j.date, j.citation, j.case_no].filter(Boolean).join(' · '))}</div>
+      ${j.overruled && j.status_ref ? `<p class="jn-warn">Overruled${' by ' + esc(j.status_ref)}. Do not rely on it.</p>` : ''}
+      ${(j.paras || []).filter((p) => p.text).slice(0, 2).map((p) => `<p class="jn-para"><b>${p.n ? 'Para ' + esc(p.n) : 'Extract'}:</b> ${hl(String(p.text).slice(0, 300), toks)}${String(p.text).length > 300 ? '…' : ''}</p>`).join('')}
+      <div class="jn-links"><a class="btn sm" href="${esc(j.report)}" target="_blank" rel="noopener">Vakpati Law Report</a><a class="btn sm ghost" href="${esc(j.view)}">${j.paras && j.paras[0] && j.paras[0].n ? 'Read at para ' + esc(j.paras[0].n) : 'Read'}</a></div></li>`;
+    const jRow = (j) => `<li class="jn-j${j.overruled ? ' jn-ovr' : ''}"><div><b>${esc(j.title)}</b> ${j.overruled ? pill('Overruled', 'bad') : ''}${j.landmark ? ' ' + pill('Landmark') : ''}</div><div class="mute">${esc([j.court, j.date, j.citation, j.case_no].filter(Boolean).join(' · '))}</div>${j.snip ? `<p class="jn-para">${esc(j.snip)}</p>` : ''}<div class="jn-links"><a class="btn sm" href="${esc(j.report)}" target="_blank" rel="noopener">Vakpati Law Report</a><a class="btn sm ghost" href="${esc(j.view)}">Read</a></div></li>`;
+    I.note = async (s) => {
+      const q = s.q || s.topic, sec = (s.sec || [])[0];
+      const r = await GET('/api/research/judgnote?' + qs({ q, kind: s.kind || 'auto', sec: (s.sec || []).map((x) => x.kind + ':' + x.num).join(','), act: sec ? sec.act : '' }));
+      const toks = toksOf(q).filter((w) => w.length > 2 && !/^(the|and|how|what|who|when|which|whether|can|could|under|with|for|from|that|this|possible|condition|conditions)$/.test(w)), foot = link('#/research?mode=caselaw&q=' + enc(q), 'Open in Judgment › Search') + (vis('#/landmarks') ? ' ' + link('#/landmarks?q=' + enc(q), 'Landmarks', 1) : '') + aiBtn(q, 'note');
+      if (r.engine === false && !(r.judgments || []).length) return errCard('the judgment database', 'legal');
+      if (r.kind !== 'question') {   // Case no. / Citation / Party / Judge: ranked list, firm library below
+        const fr = (r.firm || []).map((x) => row('#/judgments', esc(x.title), esc([x.court, x.case_no, x.decided_on, x.citation].filter(Boolean).join(' · ')), pill('firm library')));
+        const lab = { caseno: 'case number', citation: 'citation', party: 'party', judge: 'judge' }[r.kind] || 'search';
+        return `<div class="card hs-card jn"><p class="hs-ans">${(r.judgments || []).length ? (r.judgments.length + ' judgment' + (r.judgments.length > 1 ? 's' : '') + ' for ' + lab + ' <i>' + esc(q) + '</i>, best first.') : 'No judgment in the library for ' + lab + ' <i>' + esc(q) + '</i>.'}</p>
+          ${(r.judgments || []).length ? `<ul class="jn-list">${r.judgments.slice(0, 10).map(jRow).join('')}</ul>` : ''}${fr.length ? `<p><b>Your firm's library</b></p><ul class="list">${fr.join('')}</ul>` : ''}<div class="hs-foot">${foot}</div></div>`;
+      }
+      const iss = r.issue || {}, byId = new Map((r.judgments || []).map((j) => [String(j.id), j]));
+      const secLinks = (iss.sections || []).map((x) => { const kl = { a: 'Article', r: 'Rule', o: 'Order' }[x.kind] || 'Section'; return link('#/jsearch?' + qs({ q: kl.toLowerCase() + ' ' + x.num + (x.act ? ' ' + x.act.replace(/,?\s*(19|20)\d{2}$/, '') : ''), chip: 'section' }), kl + ' ' + x.num + (x.act ? ', ' + x.act : '') + ': text and history', 1) + (x.act ? ' ' + link('#/acts?q=' + enc(x.act.replace(/,?\s*(19|20)\d{2}$/, '')), 'Bare Act', 1) : ''); }).join(' ');
+      if (!r.found) {
+        const near = (r.nearest || []).map((j) => `<li class="jn-j"><a href="${esc(j.view)}"><b>${esc(j.title)}</b></a> ${j.overruled ? pill('Overruled', 'bad') : ''}<div class="mute">${esc([j.court, j.date, j.citation].filter(Boolean).join(' · '))}</div></li>`).join('');
+        const wide = (iss.topics || [])[0] ? link('#/jsearch?' + qs({ q: iss.topics[0], chip: 'question' }), 'Search the topic only: ' + iss.topics[0], 1) : '';
+        return `<div class="card hs-card jn"><p class="hs-ans">No paragraph in the judgment library answers <i>${esc(q)}</i> closely.</p>${near ? `<p><b>Nearest judgments</b></p><ul class="jn-list">${near}</ul>` : '<p class="mute">Try fewer words, a section number, or the topic alone.</p>'}<div class="hs-foot">${[wide, secLinks, foot].filter(Boolean).join(' ')}</div></div>`;
+      }
+      const groups = (r.groups || []).map((g) => `<div class="jn-g${g.overruled ? ' jn-govr' : ''}"><p class="jn-prop">${esc(g.proposition)}</p><ul class="jn-list">${g.items.map((id) => byId.get(String(id))).filter(Boolean).map((j) => jCard(j, toks)).join('')}</ul></div>`).join('');
+      return `<div class="card hs-card jn">
+        <p class="hs-ans">Issue: <b>${esc(iss.label || q)}</b>${r.widened ? ' <span class="mute">(searched the topic more widely)</span>' : ''}</p>
+        ${(r.warnings || []).map((w) => `<p class="jn-warn" role="alert">${esc(w)}</p>`).join('')}
+        ${r.rule ? `<h3 class="jn-h">Rule / ratio</h3><blockquote class="jn-q">${hl(r.rule.text, toks)}</blockquote><p class="jn-src">${jRef(r.rule.from)}</p>` : ''}
+        ${(r.conditions || []).length ? `<h3 class="jn-h">Conditions</h3><ol class="jn-ol">${r.conditions.map((c) => `<li>${hl(c.text, toks)}${jRef(c.from)}</li>`).join('')}</ol>` : ''}
+        <h3 class="jn-h">Best judgments, by proposition</h3>${groups}
+        ${(r.practical || []).length ? `<h3 class="jn-h">How it can be done</h3><ol class="jn-ol">${r.practical.map((p) => `<li${p.warn ? ' class="jn-warnli"' : ''}>${esc(p.text)}${p.view ? ` <a class="jn-ref" href="${esc(p.view)}">Read</a>` : ''}</li>`).join('')}</ol>` : ''}
+        <p class="mute jn-note">Built from the judgment library and Vakpati headnotes by fixed rules; no AI. Every sentence above is from a judgment or its headnote. Verify in the Vakpati Law Report before relying on it.</p>
+        <div class="hs-foot">${[secLinks, foot].filter(Boolean).join(' ')}</div></div>`;
+    };
+    // Act chip: Acts by name, each with its Bare Act page and its judgments
+    I.actList = async (s) => {
+      const r = await GET('/api/acts?q=' + enc(s.q)), A = (r.acts || []).slice(0, 8);
+      if (!A.length) return card(`No Act named <i>${esc(s.q)}</i> is in the Bare Act library.`, [], link('#/acts?q=' + enc(s.q), 'Search Central Acts'));
+      return card(`${A.length} Act${A.length > 1 ? 's' : ''} for <i>${esc(s.q)}</i>.`, A.map((a) => row('#/acts/' + a.id, esc(a.name) + (a.status === 'repealed' ? ' ' + pill('Repealed', 'bad') : ''), esc([a.act_no ? 'Act No. ' + a.act_no : '', a.sections ? a.sections + ' sections' : '', a.judgments ? a.judgments + ' judgments' : ''].filter(Boolean).join(' · ')), `<a href="#/jsearch?${qs({ q: a.name.replace(/,?\s*(19|20)\d{2}$/, ''), chip: 'question' })}">Judgments</a>`)), link('#/acts?q=' + enc(s.q), 'Open in Bare Act'));
+    };
+    async function runJudg(q, chip) {
+      const out = $('#jout'); if (!out) return; const my = ++SEQ, r = HomeQ.judgRoute(q, chip, ctx());
+      if (r.go === 'empty') { out.innerHTML = ''; return; }
+      out.innerHTML = '<div class="card hs-card"><p class="hs-ans">Searching the judgment library…</p><div class="hs-skel"></div><div class="hs-skel"></div></div>';
+      let html;
+      try { html = r.go === 'section' ? await I.section(r.slots) : r.go === 'act' ? await I.actList({ q }) : await I.note({ q, kind: r.kind, sec: r.sec }); }
+      catch (e) { html = errCard(r.go === 'section' || r.go === 'act' ? 'the Bare Act library' : 'the judgment database', 'judg'); }
+      if (my !== SEQ || !$('#jout')) return;
+      const alts = (r.alts || []).map((a) => `<a class="btn sm ghost" href="#/jsearch?${qs({ q: (({ a: 'article ', r: 'rule ', o: 'order ' }[a.slots.kind]) || 'section ') + a.slots.num + ' ' + a.slots.act, chip: 'section' })}">${esc(a.label)}</a>`).join('');
+      out.innerHTML = (alts ? `<div class="hs-dym" role="group" aria-label="Which Act">${alts}</div>` : '') + html;
+      if (!/No paragraph|No judgment|No Act/.test(html)) remember(q);
+    }
+    // Judgment › Ask: one box + chips (Question | Section | Case no. | Citation | Party | Judge | Act); no chip = understood from the words
+    function mountJudg(p) {
+      const inp = $('#jq'), f = $('#jform'), chips = $('.jn-chips'); if (!inp || !f) return;
+      let chip = HomeQ.JCHIPS.some((c) => c[0] === p.get('chip')) ? p.get('chip') : '';
+      const PH = { '': 'Ask in plain words: under section 437 CrPC, on what conditions is bail granted?', question: 'A legal question in plain words', section: 'Section 138 NI Act · Article 21 · Order 39 Rule 1 CPC', caseno: 'Civil Appeal 1234 of 2020', citation: '(2014) 8 SCC 273 · AIR 1978 SC 597 · 2024 INSC 12', party: 'Name of a party', judge: 'Name of a judge', act: 'Name of an Act' };
+      const draw = () => { chips.innerHTML = HomeQ.JCHIPS.map(([k, l]) => `<button type="button" role="radio" class="jn-chip${chip === k ? ' on' : ''}" aria-checked="${chip === k}" data-chip="${k}">${esc(l)}</button>`).join(''); inp.placeholder = PH[chip] || PH['']; };
+      draw();
+      chips.onclick = (e) => { const b = e.target.closest('[data-chip]'); if (!b) return; chip = chip === b.dataset.chip ? '' : b.dataset.chip; draw(); inp.focus(); };
+      const go2 = () => { const v = inp.value.trim(); if (!v) return; const h = '#/jsearch?' + qs({ q: v, chip }); if (location.hash === h) runJudg(v, chip); else location.hash = h; };
+      f.onsubmit = (e) => { e.preventDefault(); go2(); };
+      inp.addEventListener('input', () => { const h = $('#jhint'); if (!h) return; const r = inp.value.trim().length > 2 ? HomeQ.judgRoute(inp.value, chip, ctx()) : null; h.textContent = r ? 'Looks like: ' + (r.go === 'section' ? 'a section: its text, history and judgments' : r.go === 'act' ? 'an Act' : { caseno: 'a case number', citation: 'a citation', party: 'a party', judge: 'a judge' }[r.kind] || 'a legal question: a note with the rule, conditions and best judgments') : ''; });
+      on($('#jout'), 'click', '[data-retry]', () => runJudg(inp.value.trim(), chip));
+      on($('#jout'), 'click', '[data-ai]', (e, b) => { if (SearchAI.usable()) SearchAI.adapter({ q: b.dataset.q, intent: b.dataset.ai, cards: $('#jout').innerText.slice(0, 6000) }); });
+      const q = p.get('q'); if (q) { inp.value = q; runJudg(q, chip); } else if (window.matchMedia && window.matchMedia('(min-width:821px)').matches) inp.focus();
+    }
     const aiBtn = (q, intent) => (SearchAI.usable() ? ` <button class="btn sm ghost" type="button" data-ai="${esc(intent)}" data-q="${esc(q)}">Ask ${esc(typeof AINAME !== 'undefined' ? AINAME : 'Vakpati')} AI</button>` : '');
 
     async function run(q) {
@@ -391,6 +493,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       };
       (window.requestIdleCallback || ((fn) => setTimeout(fn, 200)))(() => load().catch(() => {}), { timeout: 1500 });
     }
-    return { mount, today, run, SearchAI };
+    return { mount, today, run, SearchAI, mountJudg, runJudg };
   })();
 }
