@@ -1,7 +1,7 @@
 'use strict';
 // Supreme Court / Calcutta High Court judgment intake (owner 14.12.2026).
 //   POST /api/fetchdesk/up/scpdf?t=<day token>&court=SC&date=YYYY-MM-DD&case_no=..&parties=..&bench=..&cite=..&cite=..
-//   body = the court's judgment PDF. Text is read on the server (pdftotext), sent to the engine as clear text; the PDF is never kept.
+//   body = the court's judgment PDF. Text is read on the server (pdftotext), sent to the engine as clear text; the PDF is spooled to /data/pdfspool and moved to Drive by the VPS.
 //   The day token is HMAC(ingest token, "scintake|YYYY-MM-DD") for the current IST day; it works for this route only.
 const fs = require('fs');
 const os = require('os');
@@ -38,6 +38,7 @@ module.exports = (app) => {
       if (!date || !key) return res.status(400).json({ error: 'date (YYYY-MM-DD) and key are required.' });
       const file = path.join(os.tmpdir(), 'sci-' + crypto.randomBytes(6).toString('hex') + '.pdf');
       let text = '';
+      try { const sd = path.join('/data/pdfspool', court, date.slice(0, 7)); fs.mkdirSync(sd, { recursive: true }); fs.writeFileSync(path.join(sd, key.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) + '.pdf'), buf); } catch (e) { /* keeping the PDF must never block the intake */ }
       try { fs.writeFileSync(file, buf); text = (await run('pdftotext', ['-layout', file, '-'])) || ''; } finally { try { fs.rmSync(file, { force: true }); } catch (e) { /* */ } }
       text = text.replace(/\f/g, '\n').split('\n').filter((l) => !PUB.test(l)).join('\n').trim();
       if (text.length < 1500) return res.status(422).json({ error: 'Text too short (' + text.length + '); the PDF may be scanned.', chars: text.length });
