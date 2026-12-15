@@ -62,5 +62,12 @@ ok(ST.complete([{ name: 'Code of Criminal Procedure, 1973', sections: ['482', '4
   // 8. Claude fallback (owner 15.12.2026): Gemini failing -> the local draft waits for Claude's check instead of being published alone
   AI.setS(0, 'headnote_claude_fallback', '1'); AI.setS(0, 'hnlocal_seen', String(Date.now())); AI.setS(0, 'headnote_gemini', '0'); HN.enqueue('SC', 9, 5); db.prepare("UPDATE judgment_queue SET status='ldrafting' WHERE doc_id='9'").run(); put(9, { ...good, headnote: 'short' }); await HD.tick();
   ok(!HN.get('SC', 9) && db.prepare("SELECT status FROM judgment_queue WHERE doc_id='9'").get().status === 'draft-gemini', 'draft that cannot be repaired goes to Claude for check');
+  // 9. tiered Claude check (owner 15.12.2026): one or two judges publish after the server checks; landmarks, three or more judges and one in twenty wait for Claude
+  AI.setS(0, 'headnote_claude_fallback', '0'); AI.setS(0, 'headnote_claude_review', '1'); AI.setS(0, 'headnote_gemini', '0');
+  const st9 = (id) => db.prepare('SELECT status FROM judgment_queue WHERE doc_id=?').get(String(id)).status;
+  HN.enqueue('SC', 31, 10); put(31, good); await HD.tick(); ok(HN.get('SC', 31), 'one judge: published after the server checks');
+  HN.enqueue('SC', 32, 10); put(32, { ...good, bench: ['A, J.', 'B, J.', 'C, J.'] }); await HD.tick(); ok(!HN.get('SC', 32) && st9(32) === 'draft-gemini', 'three judges: waits for the Claude check');
+  HN.enqueue('SC', 33, 12); put(33, good); await HD.tick(); ok(!HN.get('SC', 33) && st9(33) === 'draft-gemini', 'landmark: waits for the Claude check');
+  HN.enqueue('SC', 40, 10); put(40, good); await HD.tick(); ok(!HN.get('SC', 40) && st9(40) === 'draft-gemini', 'one in twenty is sampled for the Claude check');
   P.callGemini = origCall; P.keyOf = origKey; console.log('hnlocal: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
