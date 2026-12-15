@@ -53,6 +53,9 @@ for f in FX:
         if f.get('new_name'): r['name'] = clean(f['new_name'])
         if s.get('st'): r['st'] = s['st']
         _rb(r, s.get('repealed_by'))
+        if 'wef' in s: r['wef'] = s['wef']; r['d']['wef'] = s['wef']
+        if 'sub' in s: r['sub'] = bool(s['sub'])
+        if s.get('kind') == 'replaced': r['d']['replaced_by'] = [{'key': x} for x in (s.get('repealed_by') or [])]
         if f.get('new_year'): r['year'] = f['new_year']
         if f.get('new_no') and f.get('new_year'):
             nc = 'c%s-%s' % (f['new_year'], f['new_no'])
@@ -91,7 +94,9 @@ rel = {}   # id -> [[byId, kind, wef]]
 for r in rows:
     d = r['d']; rb = d.get('repealed_by_key') if False else None
     # repealed_by text "Act N of Y"
-    m = re.findall(r'Act\s+(\d+)\s+of\s+(\d{4})', d.get('repealed_by') or '')
+    rbtxt = d.get('repealed_by') or ''
+    m = [] if '(see note)' in rbtxt else re.findall(r'Act\s+(\d+)\s+of\s+(\d{4})', rbtxt)
+    if '(see note)' in rbtxt: review['provincial_repealer'].append(r['key'])
     tgts = []
     for no, yr in m:
         t = byk.get('%s/%d' % (yr, int(no)))
@@ -101,7 +106,7 @@ for r in rows:
     out = []
     for t in tgts:
         kind = 'replaced' if (any(s is t for s in sub_rb) and not re.search(r'repeal', t['name'], re.I)) else 'repealed'
-        out.append([t['id'], kind, d.get('wef') or t['d'].get('wef') or None])
+        out.append([t['id'], kind, d.get('wef') or None])
     for s in sub_rb:
         if s and not any(s['id'] == x[0] for x in out) and later(s, r): out.append([s['id'], 'replaced', d.get('wef') or None])
     for rk, kind in OV.get(r['key'], {}).get('rel', []):
@@ -150,7 +155,8 @@ for r in rows:
         L.sort(key=lambda x: (x[2] or ''), reverse=True)
         if L: g[k] = L
     if g: kids[r['id']] = g
-meta = dict(v='2026-12-15', counts=dict(all=len(idx), live=sum(1 for x in idx if x[4] in 'LP'), repealed=sum(1 for x in idx if x[4] == 'R')))
+import datetime
+meta = dict(v=datetime.datetime.now().strftime('%Y-%m-%dT%H:%M'), counts=dict(all=len(idx), live=sum(1 for x in idx if x[4] in 'LP'), repealed=sum(1 for x in idx if x[4] == 'R')))
 os.makedirs('lib/barecentral', exist_ok=True)
 J = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':'))
 open('lib/barecentral/index.json', 'w').write(J(dict(v=meta['v'], cols=['id', 'name', 'year', 'no', 'st', 'rb', 'wef', 'nk', 'fl'], rows=idx, alias=alias)))
