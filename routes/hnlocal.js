@@ -98,6 +98,12 @@ module.exports = function (app, deps) {
     res.json({ token: token(), base: String(process.env.PUBLIC_URL || 'https://app.vakpatilabs.com').replace(/\/+$/, '') });
   });
 
+  // drafts waiting for the Claude check, with their queue priority (12 or more = landmark), so the checker can tell landmarks from the rest
+  app.get('/api/research/headnote-queue/waiting', L.requireLogin, (req, res) => {
+    if (!canPair(req)) return res.status(403).json({ error: 'Not allowed.' });
+    res.json({ items: db.prepare("SELECT d.folder AS folder, d.doc_id AS id, COALESCE(q.priority,0) AS priority FROM hn_drafts d LEFT JOIN judgment_queue q ON q.folder=d.folder AND q.doc_id=d.doc_id WHERE d.status IN ('draft-gemini','reviewing')").all() });
+  });
+
   // editor: token and the line the Mac tab runs
   app.get('/api/research/headnote-queue/local-token', L.requireLogin, (req, res) => {
     const T = (r) => (r.user && r.user.tenant_id); // owner's own firm admin (the headnote editor tenant) may fetch it too
