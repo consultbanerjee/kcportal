@@ -33,6 +33,15 @@ module.exports = (app) => {
   });
   // A to Z index; jur=C (Central) or WB (State, with ?state=WB). Names from the statutes engine are added when it answers.
   app.get('/api/bare/index', gate, W(async (req, res) => {
+    if (req.query.jur !== 'S') { // Central: the whole register in one small cached file; filtering and sorting happen in the browser
+      const ci = B.centralIndex();
+      if (ci) {
+        res.set({ ETag: ci.etag, 'Cache-Control': 'private, max-age=3600', 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' });
+        if (req.headers['if-none-match'] === ci.etag) return res.status(304).end();
+        if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { res.set('Content-Encoding', 'gzip'); return res.send(ci.gz); }
+        return res.send(ci.json);
+      }
+    }
     const st = req.query.jur === 'S' ? String(req.query.state || 'WB').toUpperCase().slice(0, 2) : '';
     const jur = st ? st : 'C';
     const eng = await engineActs(st === '' ? '' : st);
@@ -40,6 +49,8 @@ module.exports = (app) => {
     res.json({ state: B.state(), jur, engine: !!eng, total: items.length, acts: items });
   }));
   app.get('/api/bare/act/:id', gate, (req, res) => { const a = B.act(String(req.params.id)); if (!a) return res.status(404).json({ error: 'Not found.' }); res.json(a); });
+  app.get('/api/bare/act/:id/list', gate, (req, res) => { const r = B.list(String(req.params.id), String(req.query.kind || ''), String(req.query.year || ''), req.query.page, String(req.query.q || '').slice(0, 80)); if (!r) return res.status(404).json({ error: 'Not found.' }); res.json(r); });
+  app.get('/api/bare/act/:id/repeals', gate, (req, res) => { const r = B.repeals(String(req.params.id), req.query.page); if (!r) return res.status(404).json({ error: 'Not found.' }); res.json(r); });
   app.get('/api/bare/act/:id/node/:nid', gate, (req, res) => { const n = B.node(String(req.params.id), String(req.params.nid)); if (!n) return res.status(404).json({ error: 'Not found.' }); res.json(n); });
   app.get('/api/bare/act/:id/node/:nid/section', gate, (req, res) => { const s = B.section(String(req.params.id), String(req.params.nid), String(req.query.num || '')); if (!s) return res.status(404).json({ error: 'Not found.' }); res.json(s); });
   app.get('/api/bare/act/:id/node/:nid/all', gate, (req, res) => { const s = B.all(String(req.params.id), String(req.params.nid)); if (!s) return res.status(404).json({ error: 'Not found.' }); res.json(s); });
