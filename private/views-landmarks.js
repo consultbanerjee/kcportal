@@ -27,17 +27,41 @@ route(/^\/landmarks$/, async (_m, prm) => {
   $('#lmList').onclick = (e) => { const b = e.target.closest('.lm-open'); if (b) location.hash = '#/judgment/' + b.dataset.id; };
   lmLoad();
 });
+/* Judgment text: re-flow the broken lines of the source text into proper justified paragraphs (display only, the stored text is not changed) */
+function jFmt(body, hp) {
+  const SW = /^(of|the|and|in|to|for|by|or|a|an|on|at|as|with|from|is|be|it|that|which|was|were|not)$/;
+  const isHead = (l) => l.length <= 110 && /[A-Z]/.test(l) && !/[a-z]/.test(l);
+  const blocks = []; let cur = [];
+  const flush = () => { if (cur.length) { blocks.push({ h: false, l: cur }); cur = []; } };
+  for (const l0 of String(body || '').replace(/\r/g, '').split('\n')) {
+    const l = l0.replace(/\s+/g, ' ').trim();
+    if (!l) { flush(); continue; }
+    if (isHead(l) && l.length > 3 && !/^\d/.test(l)) { flush(); blocks.push({ h: true, l: [l] }); continue; }
+    if (/^\d{1,3}\s*\.\s/.test(l)) flush();
+    cur.push(l);
+  }
+  flush();
+  const join = (arr) => arr.reduce((a, l) => {
+    if (!a) return l;
+    const m = a.match(/([A-Za-z]{3,})-$/), nx = l.match(/^([a-z]+)/);
+    if (m && nx && !SW.test(nx[1])) return a.slice(0, -1) + l;
+    return a + ' ' + l;
+  }, '');
+  return blocks.map((b) => {
+    const t = join(b.l);
+    if (b.h) return '<p style="text-align:center;font-weight:700;margin:1.1em 0 .6em;letter-spacing:.02em">' + esc(t) + '</p>';
+    const hit = hp > 0 && new RegExp('^' + hp + '\\s*\\.\\s').test(t);
+    return '<p style="text-align:justify;margin:0 0 .85em">' + (hit ? '<mark id="hpara">' + esc(t) + '</mark>' : esc(t)) + '</p>';
+  }).join('');
+}
 route(/^\/judgment\/(\d+)$/, async ([id], prm) => {
   let r; try { r = await GET('/api/landmarks/' + id); } catch (e) { view(`<div class="card"><p>${esc(e.message)}</p><a class="btn ghost sm" href="#/landmarks">Back</a></div>`); return; }
   const d0 = r.doc || {}, d = Object.assign({}, d0.header || {}, d0); const body = d.text || d.body || ''; const hp = prm && +prm.get('p');
-  // highlight paragraph hp (from the AI tab or search): from the line "hp." up to the line "hp+1."
-  let html = esc(body);
-  if (hp > 0) { const lines = body.split('\n'), st = lines.findIndex((l) => new RegExp('^\\s*' + hp + '\\s*\\.\\s').test(l)); if (st >= 0) { let en = lines.findIndex((l, i) => i > st && new RegExp('^\\s*' + (hp + 1) + '\\s*\\.\\s').test(l)); if (en < 0) en = Math.min(lines.length, st + 1);
-    html = esc(lines.slice(0, st).join('\n')) + (st ? '\n' : '') + '<mark id="hpara">' + esc(lines.slice(st, en).join('\n')) + '</mark>\n' + esc(lines.slice(en).join('\n')); } }
-  view(`<div class="card"><a class="btn ghost sm" href="#/landmarks" id="jBack">‹ Back</a><h2>${esc(d.title || 'Judgment')}</h2><div class="row" style="gap:.5rem;margin:.4rem 0"><a class="btn ghost sm" href="/api/research/caselaw/doc/kn${esc(d.court || 'SC')}/${id}/pdf">Download PDF</a></div>
-    <p class="mute">${esc([d.court || (d.header && d.header.court_name), d.case_no || (d.header && d.header.case_no), d.decision_date || (d.header && d.header.decision_date), d.bench || (d.header && d.header.judges)].filter(Boolean).join(' · '))}</p>
+  const html = jFmt(body, hp);
+  view(`<div class="card"><a class="btn ghost sm" href="#/landmarks" id="jBack">‹ Back</a><h2 style="text-align:center;margin:.6rem 0">${esc(d.title || 'Judgment')}</h2><div class="row" style="gap:.5rem;margin:.4rem 0"><a class="btn ghost sm" href="/api/research/caselaw/doc/kn${esc(d.court || 'SC')}/${id}/pdf">Download PDF</a></div>
+    <p class="mute" style="text-align:center">${esc([d.court || (d.header && d.header.court_name), d.case_no || (d.header && d.header.case_no), d.decision_date || (d.header && d.header.decision_date), d.bench || (d.header && d.header.judges)].filter(Boolean).join(' · '))}</p>
     ${d.status === 'overruled' ? '<p style="color:#9b1c1c"><b>Overruled</b>' + (d.status_ref ? ': ' + esc(typeof d.status_ref === 'string' ? d.status_ref : JSON.stringify(d.status_ref)) : '') + '</p>' : ''}
-    <div style="white-space:pre-wrap;font-size:12px;line-height:1.6;margin-top:.8rem">${html}</div></div>`);
+    <div style="max-width:860px;margin:1rem auto 0;padding:0 .5rem;font-family:'Bookman Old Style',Georgia,'Times New Roman',serif;font-size:16px;line-height:1.75">${html}</div></div>`);
   $('#jBack').onclick = (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } };
   const m = $('#hpara'); if (m) m.scrollIntoView({ block: 'center' });
 });
