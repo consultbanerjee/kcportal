@@ -421,9 +421,11 @@ module.exports = (app) => {
       AND (callback_at IS NOT NULL AND substr(callback_at,1,10)<=date(?,'+3 day') OR (callback_at IS NULL AND stage='new' AND created_at<datetime('now','-1 day'))) ORDER BY COALESCE(callback_at,created_at) LIMIT 60`).all(t, ...a, today)
       .map((x) => ({ ...x, due: x.callback_at ? x.callback_at.slice(0, 10) : x.created_at.slice(0, 10), why: x.callback_at ? 'Call back' : 'New lead, not yet contacted', overdue: (x.callback_at ? x.callback_at.slice(0, 10) : '9999') < today }));
     const tickets = db.prepare(`SELECT id,subject,name,phone,priority,created_at FROM tickets WHERE tenant_id=? AND status='open' AND created_at<datetime('now','-2 day') ORDER BY created_at LIMIT 40`).all(t);
-    const nodate = db.prepare(`SELECT m.id,m.file_no,m.title,m.forum FROM matters m WHERE m.tenant_id=? AND m.status='open' AND NOT EXISTS (SELECT 1 FROM hearings h WHERE h.matter_id=m.id AND h.next_date>=?) ORDER BY m.id DESC LIMIT 40`).all(t, today);
+    const cr = app.locals.clientRestricted ? !!app.locals.clientRestricted(req) : false;
+    const tf = app.locals.teamSql ? app.locals.teamSql(req) : { sql: '', args: [] };
+    const nodate = db.prepare(`SELECT m.id,m.file_no,m.title,m.forum FROM matters m WHERE m.tenant_id=? AND m.status='open'${tf.sql} AND NOT EXISTS (SELECT 1 FROM hearings h WHERE h.matter_id=m.id AND h.next_date>=?) ORDER BY m.id DESC LIMIT 40`).all(t, ...tf.args, today);
     const dues = db.prepare(`SELECT c.id,c.name,c.phone, SUM(i.total_paise) - COALESCE((SELECT SUM(amount_paise) FROM payments p WHERE p.client_id=c.id),0) due FROM invoices i JOIN clients c ON c.id=i.client_id
-      WHERE i.tenant_id=? AND i.status NOT IN ('draft','cancelled') AND i.inv_date<date(?,'-30 day') GROUP BY c.id HAVING due>0 ORDER BY due DESC LIMIT 40`).all(t, today);
+      WHERE i.tenant_id=? AND i.status NOT IN ('draft','cancelled') AND i.inv_date<date(?,'-30 day')${cr ? ' AND c.id IN (SELECT m.client_id FROM matters m WHERE 1=1' + tf.sql + ')' : ''} GROUP BY c.id HAVING due>0 ORDER BY due DESC LIMIT 40`).all(t, today, ...(cr ? tf.args : []));
     const tasks = db.prepare(`SELECT id,title,due_date FROM tasks WHERE tenant_id=? AND status<>'done' AND due_date IS NOT NULL AND due_date<=date(?,'+2 day') ${A} ORDER BY due_date LIMIT 40`).all(t, today, ...a);
     const stages = db.prepare('SELECT stage, COUNT(*) n FROM leads WHERE tenant_id=? GROUP BY stage').all(t);
     res.json({ today, leads, tickets, nodate, dues, tasks, stages });

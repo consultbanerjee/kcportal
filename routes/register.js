@@ -67,10 +67,13 @@ module.exports = (app) => {
     res.json({ ok: true, example: render(t, fmt, next || 1, new Date().getFullYear()) });
   });
 
+  // a case may be attached only if this person can reach it (restricted advocates see their own cases only)
+  const matterOk = (req, t, id) => { const f = app.locals.teamSql ? app.locals.teamSql(req) : { sql: '', args: [] }; return !!db.prepare('SELECT 1 FROM matters m WHERE m.id=? AND m.tenant_id=?' + f.sql).get(id, t, ...f.args); };
+
   app.post('/api/register', OFFICE, (req, res) => {
     const t = T(req), kind = ckind(req.body.kind), f = clean(req.body), clientId = L.int(req.body.client_id), matterId = L.int(req.body.matter_id);
     if (!clientOk(t, clientId)) return res.status(400).json({ error: 'Choose a client from the list.' });
-    if (matterId && !db.prepare('SELECT 1 FROM matters WHERE id=? AND tenant_id=?').get(matterId, t)) return res.status(400).json({ error: 'Case not found.' });
+    if (matterId && !matterOk(req, t, matterId)) return res.status(400).json({ error: 'Case not found.' });
     if (!f.entry_date) f.entry_date = new Date().toISOString().slice(0, 10);
     let no = L.str(req.body.no, 80);
     if (no) { if (db.prepare('SELECT 1 FROM register WHERE tenant_id=? AND kind=? AND no=?').get(t, kind, no)) return res.status(409).json({ error: `${kind === 'in' ? 'Inward' : 'Outward'} No. ${no} is already used.` }); }
@@ -91,7 +94,7 @@ module.exports = (app) => {
       set.push('no=?'); a.push(no);
     }
     if (req.body.client_id !== undefined) { const c = L.int(req.body.client_id); if (!clientOk(t, c)) return res.status(400).json({ error: 'Choose a client from the list.' }); set.push('client_id=?'); a.push(c); }
-    if (req.body.matter_id !== undefined) { const m = L.int(req.body.matter_id); if (m && !db.prepare('SELECT 1 FROM matters WHERE id=? AND tenant_id=?').get(m, t)) return res.status(400).json({ error: 'Case not found.' }); set.push('matter_id=?'); a.push(m); }
+    if (req.body.matter_id !== undefined) { const m = L.int(req.body.matter_id); if (m && m !== row.matter_id && !matterOk(req, t, m)) return res.status(400).json({ error: 'Case not found.' }); set.push('matter_id=?'); a.push(m); }
     for (const [k, v] of Object.entries(f)) { set.push(k + '=?'); a.push(v); }
     if (!set.length) return res.json({ ok: true });
     db.prepare(`UPDATE register SET ${set.join(',')}, updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(...a, row.id);
