@@ -366,6 +366,18 @@ async function go() {
 }
 window.addEventListener('hashchange', go);
 
+/* ===== floating Back / Forward arrows on every page (left and right edge, signed-in only) ===== */
+(function navArrows() {
+  const mk = (cls, txt, fn, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'navarrow ' + cls; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; b.style.display = 'none'; document.body.appendChild(b); return b; };
+  const L = mk('na-l', '\u2039', () => history.back(), 'Back'), R = mk('na-r', '\u203a', () => history.forward(), 'Forward');
+  const upd = () => {
+    const on = !!ME && !/^#\/(login|forgot|reset)/.test(location.hash);
+    L.style.display = R.style.display = on ? '' : 'none';
+    if (on) { const sd = document.querySelector('.side'), w = sd && sd.offsetWidth ? sd.getBoundingClientRect().right : 0; L.style.left = (w + 6) + 'px'; }
+  };
+  window.addEventListener('hashchange', () => setTimeout(upd, 50)); window.addEventListener('resize', upd); setInterval(upd, 1500); setTimeout(upd, 300);
+})();
+
 /* ===== auth views ===== */
 function authShell(inner) {
   $('#app').innerHTML = `<div class="login"><div class="pubhead"><h1 style="margin:0"><img src="/vakpati-mark.svg" alt="" width="48" height="48" style="vertical-align:middle;margin-right:.5rem;border-radius:50%">Vakpati</h1></div><div class="card">${inner}</div></div>`;
