@@ -152,6 +152,7 @@ require('./routes/clientbooks')(app);
 require('./routes/portalctl')(app);
 require('./routes/board')(app); // Engines Board (75f)
 require('./routes/bare')(app); // Bare Act library: Central/State, A to Z, Act -> rules, regulations, notifications (75h)
+require('./routes/mercuryimport')(app); // one-time Mercury.lawyer case import, firm Admin only (76)
 require('./routes/meet')(app);
 require('./routes/whatsapp')(app);
 require('./routes/upi')(app);
