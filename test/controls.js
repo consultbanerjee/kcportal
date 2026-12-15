@@ -35,7 +35,15 @@ const signup = async (c, email, pw) => { const row = db.prepare('SELECT invite_t
   ok((await sa('PUT', '/api/platform/controls', { key: 'moves', state: 'inherit' })).s === 400, 'platform default has no inherit');
   ok((await sa('PUT', '/api/platform/controls', { firm: 'abc', key: 'moves', state: 'off' })).s === 400, 'malformed firm refused');
   ok((await sa('GET', '/api/letters')).s !== 403, 'superadmin passes the gate');
-  ok(db.prepare('SELECT COUNT(*) n FROM ctl_log').get().n === 2, 'changes logged');
+  ok((await sa('PUT', '/api/platform/controls', { firm: 1, key: 'mail', state: 'off' })).s === 200, 'mail off');
+  let hh = await sa('GET', '/api/platform/controls/history?firm=1'); ok(hh.s === 200 && hh.j.rows.length >= 1 && hh.j.rows[0].ckey === 'mail', 'history lists newest first');
+  ok((await sa('POST', '/api/platform/controls/rollback/' + hh.j.rows[0].id, {})).s === 200, 'rollback ok');
+  ok((await sa('GET', '/api/platform/controls?firm=1')).j.items.find((x) => x.key === 'mail').firm === 'inherit', 'rollback restored inherit');
+  await sa('PUT', '/api/platform/controls', { firm: 1, key: 'chats', state: 'off' }); await sa('PUT', '/api/platform/controls', { firm: 1, key: 'consents', state: 'off' });
+  const rs = await sa('POST', '/api/platform/controls/reset', { firm: 1 }); ok(rs.s === 200 && rs.j.cleared === 2, 'reset clears firm overrides');
+  ok((await ad('POST', '/api/platform/controls/reset', { firm: 1 })).s === 403, 'firm admin cannot reset');
+  ok((await sa('POST', '/api/platform/controls/reset', {})).s === 400, 'reset needs a firm');
+  ok(db.prepare('SELECT COUNT(*) n FROM ctl_log').get().n >= 2, 'changes logged');
   // drive the switches through the stored settings (same store the endpoint writes) and prove the gate
   AI.setS(1, 'ctl_set', JSON.stringify({ letters: 'off' }));
   ok((await ad('GET', '/api/letters')).s === 403, 'letters off for the firm: 403');

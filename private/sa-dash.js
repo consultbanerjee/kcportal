@@ -61,6 +61,10 @@ route(/^\/dashboard$/, async () => {
     <div class="dbg">${b1}${b2}${b3}${b4}${b5}${b6}</div>`);
   const tick = () => { const t = $('#dbt'); if (!t) { clearInterval(dbClock); return; } const d = new Date(), o = { timeZone: 'Asia/Kolkata' };
     t.textContent = d.toLocaleTimeString('en-GB', { ...o, hour12: false }); $('#dbd').textContent = d.toLocaleDateString('en-IN', { ...o, weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }); };
+  GET('/api/platform/controls').then((c) => { const v = $('#view'); if (!v || !c || document.getElementById('dbctl')) return; const own = (c.firms || []).reduce((n, f) => n + (f.overrides || 0), 0);
+    const d = document.createElement('div'); d.id = 'dbctl'; d.className = 'row'; d.style.cssText = 'gap:.4rem;margin:0 0 .5rem;flex-wrap:wrap;font-size:12px';
+    d.innerHTML = `<a href="#/control" class="pill ${c.defaults_off ? 'warn' : 'ok'}">Control Centre: ${c.defaults_off} off for all firms</a><a href="#/control" class="pill ${own ? 'warn' : 'ok'}">${own} firm override${own === 1 ? '' : 's'}</a>`;
+    const h = v.querySelector('.dbg'); if (h) h.parentNode.insertBefore(d, h); }).catch(() => {});
   tick(); dbClock = setInterval(tick, 1000);
   dbAgain = setInterval(() => { if (!$('#dbt')) { clearInterval(dbAgain); return; } if (location.hash === '#/dashboard') go(); }, 60000);
 });
