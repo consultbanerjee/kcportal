@@ -198,7 +198,7 @@ function allNavItems() {
   if (pro && FEAT.courtdata && mod('ecourts')) n.push(['#/ecourts', 'Court search', LG], ['#/causelist', 'Cause list', LG]);
   if (mod('tasks')) n.push(['#/tasks', 'Tasks', LG]);
   n.push(['#/hearings', 'Hearing board', LG]); n.push(['#/workspace', 'Case Diary', LG]); n.push();
-  if (r !== 'accounts') n.push(['#/moves', 'File movement', LG]);
+  if (r !== 'accounts' && mod('moves')) n.push(['#/moves', 'File movement', LG]);
   if (mod('calendar')) n.push(['#/calendar', 'Calendar', LG]);
   if ((pro || r === 'accounts') && mod('files')) n.push(['#/files', 'Files', LG]);
   
@@ -221,7 +221,7 @@ function allNavItems() {
   if (mod('accounts') && ['admin', 'advocate', 'staff', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
-  if (r !== 'telecaller' && r !== 'accounts') n.push(['#/books', 'Books'], ['#/acts', 'Central Acts']);
+  if (r !== 'telecaller' && r !== 'accounts') { n.push(['#/books', 'Books']); if (mod('library')) n.push(['#/acts', 'Central Acts']); }
   if (mod('repository')) REPO_CATS.forEach(([sl, nm]) => n.push(['#/repository/' + sl, nm, 'Repository']));
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
   return n;
