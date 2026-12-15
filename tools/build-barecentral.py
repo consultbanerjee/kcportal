@@ -31,6 +31,34 @@ seen = set()
 for r in rows:
     while r['cid'] in seen: r['cid'] += 'z'
     seen.add(r['cid'])
+# reviewed duplicate/mislabel fixes (tools/barecentral-fixes.json)
+FX = json.load(open('tools/barecentral-fixes.json')) if os.path.exists('tools/barecentral-fixes.json') else []
+bycid = {r['cid']: r for r in rows}
+def _rb(r, lst):
+    if lst: r['d']['repealed_by'] = '; '.join('Act %d of %s' % (int(x.split('/')[1]), x.split('/')[0]) for x in lst)
+for f in FX:
+    r = bycid.get(f['drop_id'])
+    if not r: review['fix_missing'].append(f['drop_id']); continue
+    if f['action'] == 'merge':
+        t = bycid.get(f['keep_id'])
+        if not t or t is r: review['fix_missing'].append(f['drop_id']); continue
+        c = f.get('carry') or {}
+        if c.get('st'): t['st'] = c['st']
+        if f.get('new_name'): t['name'] = clean(f['new_name'])
+        _rb(t, c.get('repealed_by')) if c.get('repealed_by') else None
+        for kd, its in r['d']['kids'].items(): t['d']['kids'].setdefault(kd, []).extend(its)
+        byk[r['key']] = t; rows.remove(r); del bycid[r['cid']]
+    else:
+        s = f.get('set') or {}
+        if f.get('new_name'): r['name'] = clean(f['new_name'])
+        if s.get('st'): r['st'] = s['st']
+        _rb(r, s.get('repealed_by'))
+        if f.get('new_year'): r['year'] = f['new_year']
+        if f.get('new_no') and f.get('new_year'):
+            nc = 'c%s-%s' % (f['new_year'], f['new_no'])
+            if nc not in bycid or nc == r['cid']:
+                del bycid[r['cid']]; r['cid'] = nc; r['no'] = f['new_no']; bycid[nc] = r
+                byk['%s/%s' % (f['new_year'], f['new_no'])] = r
 # match to baretree (jur C)
 alias = {}; tree_used = set()
 manual = {'sarfaesi-2002': '2002/54', 'stamp-1899': '1899/2'}
@@ -76,6 +104,9 @@ for r in rows:
         out.append([t['id'], kind, d.get('wef') or t['d'].get('wef') or None])
     for s in sub_rb:
         if s and not any(s['id'] == x[0] for x in out) and later(s, r): out.append([s['id'], 'replaced', d.get('wef') or None])
+    for rk, kind in OV.get(r['key'], {}).get('rel', []):
+        t = byk.get(rk)
+        if t and t is not r and not any(t['id'] == x[0] for x in out): out.append([t['id'], kind, None])
     if out: rel[r['id']] = out
 # index positions: rb = first 'replaced' target
 order = sorted(rows, key=lambda r: re.sub(r'^the\s+', '', r['name'], flags=re.I).lower())
