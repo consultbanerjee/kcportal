@@ -78,6 +78,26 @@ module.exports = function (app, deps) {
     } catch (e) { res.status(e.status || 500).json({ error: String(e.message || e).slice(0, 300) }); }
   });
 
+  // pairing (owner 15.12.2026): the worker tab swaps a short one-time code for the token, so the token itself never has to be copied by hand
+  const pairs = new Map(); let pairBad = 0;
+  const canPair = (req) => req.user && (req.user.role === 'superadmin' || (req.user.role === 'admin' && String((req.user && req.user.tenant_id)) === String(AI.getS(0, 'headnote_editor_tenant', '1'))));
+  app.options('/api/hnlocal/pair', (req, res) => { cors(req, res); res.status(204).end(); });
+  app.post('/api/research/headnote-queue/pair-code', L.requireLogin, (req, res) => {
+    if (!canPair(req)) return res.status(403).json({ error: 'Not allowed.' });
+    const now = Date.now(); for (const [k, v] of pairs) if (v < now) pairs.delete(k);
+    const code = String(crypto.randomInt(10000000, 99999999)); pairs.set(code, now + 300000); pairBad = 0;
+    res.json({ code, valid_minutes: 5 });
+  });
+  app.post('/api/hnlocal/pair', (req, res) => {
+    cors(req, res);
+    if (!ORIGINS.includes(req.headers.origin)) return res.status(403).json({ error: 'Not allowed.' });
+    let code = ''; try { const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; code = String((b && b.code) || ''); } catch (e) { code = ''; }
+    const exp = pairs.get(code);
+    if (!exp || exp < Date.now()) { if (++pairBad >= 5) { pairs.clear(); pairBad = 0; } return res.status(403).json({ error: 'Code not valid.' }); }
+    pairs.delete(code); pairBad = 0;
+    res.json({ token: token(), base: String(process.env.PUBLIC_URL || 'https://app.vakpatilabs.com').replace(/\/+$/, '') });
+  });
+
   // editor: token and the line the Mac tab runs
   app.get('/api/research/headnote-queue/local-token', L.requireLogin, (req, res) => {
     const T = (r) => (r.user && r.user.tenant_id); // owner's own firm admin (the headnote editor tenant) may fetch it too
