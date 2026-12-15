@@ -98,7 +98,7 @@ module.exports = (app) => {
   // ---- headnote queue for the scheduled Claude editor session (owner 11.12.2026: no API credits for this work) ----
   const editorOk = (req) => req.user && (req.user.role === 'superadmin' || (req.user.role === 'admin' && String(T(req)) === String(AI.getS(0, 'headnote_editor_tenant', '1'))));
   const EDIT = (req, res, next) => (editorOk(req) ? next() : res.status(403).json({ error: 'Not allowed.' }));
-  app.get('/api/research/headnote-queue/status', L.office, EDIT, (req, res) => res.json({ counts: require('../lib/headnote').counts(), api: require('../lib/headnote').apiOn(), gemini: require('../lib/hndraft').status() }));
+  app.get('/api/research/headnote-queue/status', L.office, EDIT, (req, res) => res.json({ counts: require('../lib/headnote').counts(), api: require('../lib/headnote').apiOn(), gemini: require('../lib/hndraft').status(), notes: require('../db').db.prepare("SELECT status, substr(note,1,260) n, count(*) c FROM judgment_queue WHERE status IN ('local-weak','failed','localfail') AND note IS NOT NULL GROUP BY status, substr(note,1,140) ORDER BY c DESC LIMIT 25").all() }));
   // plain page with the next judgment's full text, so the editor session can read it in the browser
   app.get('/api/research/headnote-queue/next', L.office, EDIT, async (req, res) => {
     const HN = require('../lib/headnote'); const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
