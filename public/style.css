@@ -800,3 +800,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .sapills{margin:0 0 .6rem}.sapills a{padding:.3rem .7rem;font-size:13px}
 /* 75a: wide tables scroll inside their card on phones instead of widening the page */
 @media(max-width:700px){.shell.sa .main table.tbl{display:block;max-width:100%;overflow-x:auto}}
+
+/* floating Back / Forward arrows */
+.navarrow{position:fixed;top:50%;transform:translateY(-50%);z-index:60;width:30px;height:56px;border:1px solid var(--line,#e6dfcf);background:rgba(255,255,255,.88);color:var(--navy,#1b2a5c);font-size:26px;line-height:1;padding:0 0 3px;cursor:pointer;box-shadow:0 1px 6px rgba(20,30,70,.12);opacity:.55;transition:opacity .15s}
+.navarrow:hover{opacity:1}
+.na-l{border-radius:0 28px 28px 0}
+.na-r{right:0;border-radius:28px 0 0 28px}
+@media print{.navarrow{display:none!important}}
