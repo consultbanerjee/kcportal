@@ -11,6 +11,7 @@ const TABS7 = (function () {
     office: () => true,
     pro: (c) => PRO.includes(c.role),
     admin: (c) => c.role === 'admin',
+    superadmin: (c) => c.role === 'superadmin',
     research: (c) => PRO.includes(c.role) && c.mod('research'),
     judgsearch: (c) => PRO.includes(c.role) && c.mod('research') && !!c.judg,   // step 2: Super Admin switch judg_search (default off)
     landmarks: (c) => PRO.includes(c.role) && c.mod('landmarks'),
@@ -62,8 +63,8 @@ const TABS7 = (function () {
       { h: '#/lawsets', l: 'Law Sets', own: ['/lawsets'], need: 'library' },
       { h: '#/bills', l: 'Bills', own: ['/bills'], need: 'libbase' },
       { h: '#/books', l: 'Books', own: ['/books', '/statutes'], need: 'libbase', also: [['#/books', 'Books'], ['#/statutes', 'Statutes by subject']] },
-      { h: '#/lawmap-admin', l: 'Subject map queue', own: ['/lawmap-admin'], need: 'lawmapadmin', more: 1 },
-      { h: '#/fetchdesk', l: 'Fetch Desk', own: ['/fetchdesk'], need: 'admin', more: 1 }] },
+      { h: '#/lawmap-admin', l: 'Subject map queue', own: ['/lawmap-admin'], need: 'superadmin', more: 1 },
+      { h: '#/fetchdesk', l: 'Fetch Desk', own: ['/fetchdesk'], need: 'superadmin', more: 1 }] },
     { id: 'dainandini', en: 'Case Diary', short: 'Diary', icon: 'M5 4h14v16H5zM5 9h14M9 4v5M15 4v5', subs: [
       { h: '#/workspace', l: 'Diary', own: ['/workspace'], need: 'office' },
       { h: '#/matters', l: 'Cases', own: ['/matters', '/matter', '/cases-by-client', '/new-entry', '/registered', '/deleted-cases', '/args'], need: 'pro' },
