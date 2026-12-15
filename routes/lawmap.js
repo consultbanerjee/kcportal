@@ -11,8 +11,8 @@ async function eng(path, qs) {
 }
 
 module.exports = (app) => {
-  const gate = L.need('admin', 'advocate', 'staff');
-  const edit = L.need('admin', 'advocate');
+  const gate = L.need('admin', 'advocate', 'staff', 'superadmin');
+  const edit = L.need('superadmin');   // release 75l: only Super Admin edits or assigns the subject map
   const W = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: e.message || 'Could not load the law map.' }); } };
 
   // LLB subjects that have Acts
