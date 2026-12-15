@@ -1,5 +1,6 @@
 /* ===== Fetch Desk (owner 11.12.2026): what the Mac mini sessions have fetched, and texts waiting for conversion ===== */
 route(/^\/fetchdesk$/, async () => {
+  if (!ME || ME.role !== 'superadmin') { location.hash = '#/'; return; }
   view('<div class="row sp"><h1>Fetch Desk</h1><a class="btn ghost" href="#/lawsets">Law Sets</a></div><div class="card" id="fdS"><span class="mute">Loading...</span></div>'
     + '<div class="card" id="fdH"></div><div class="card"><h3>Waiting for conversion</h3><p class="mute">Texts that came only as scanned or garbled copies. A scheduled Claude session reads and types them; "Queue again" sends the item back to the fetch queue.</p><div id="fdC"><span class="mute">Loading...</span></div></div>');
   let s; try { s = await GET('/api/fetchdesk/status'); } catch (e) { $('#fdS').innerHTML = '<p>' + esc(e.message) + '</p>'; $('#fdC').innerHTML = ''; return; }
