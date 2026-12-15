@@ -31,6 +31,9 @@ const srv = app.listen(0, async () => {
     r = await fetch(base + '/api/hnlocal/put/SC/11', { method: 'POST', headers: { ...H, 'Content-Type': 'text/plain' }, body: 'not json' }); ok(r.status === 400, 'bad body refused');
     r = await fetch(base + '/api/hnlocal/put/SC/99', { method: 'POST', headers: { ...H, 'Content-Type': 'text/plain' }, body: JSON.stringify({ skip: 'x' }) }); ok(r.status === 404, 'unknown item refused');
     r = await fetch(base + '/api/hnlocal/next', { method: 'OPTIONS', headers: { Origin: O, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'x-hn-token' } }); ok(r.status === 204 && /X-HN-Token/i.test(r.headers.get('access-control-allow-headers')), 'preflight ok');
+    r = await fetch(base + '/api/hnlocal/pair', { method: 'POST', headers: { Origin: O }, body: JSON.stringify({ code: '12345678' }) }); ok(r.status === 403, 'wrong pairing code refused');
+    r = await fetch(base + '/api/hnlocal/pair', { method: 'POST', headers: { Origin: 'https://evil.example' }, body: JSON.stringify({ code: '12345678' }) }); ok(r.status === 403, 'pairing from another origin refused');
+    r = await fetch(base + '/api/hnlocal/pair', { method: 'OPTIONS', headers: { Origin: O } }); ok(r.status === 204, 'pairing preflight answers');
     console.log('hnlocalroute: ' + n + ' checks passed');
   } catch (e) { console.error(e); process.exitCode = 1; } finally { srv.close(); setTimeout(() => process.exit(), 200); }
 });
