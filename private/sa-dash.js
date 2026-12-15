@@ -65,6 +65,10 @@ route(/^\/dashboard$/, async () => {
     const d = document.createElement('div'); d.id = 'dbctl'; d.className = 'row'; d.style.cssText = 'gap:.4rem;margin:0 0 .5rem;flex-wrap:wrap;font-size:12px';
     d.innerHTML = `<a href="#/control" class="pill ${c.defaults_off ? 'warn' : 'ok'}">Control Centre: ${c.defaults_off} off for all firms</a><a href="#/control" class="pill ${own ? 'warn' : 'ok'}">${own} firm override${own === 1 ? '' : 's'}</a>`;
     const h = v.querySelector('.dbg'); if (h) h.parentNode.insertBefore(d, h); }).catch(() => {});
+  GET('/api/platform/board').then((c) => { const v = $('#view'); if (!v || !c || document.getElementById('dbeng')) return; const n = (c.attention || []).length;
+    const d = document.createElement('div'); d.id = 'dbeng'; d.className = 'row'; d.style.cssText = 'gap:.4rem;margin:0 0 .5rem;flex-wrap:wrap;font-size:12px';
+    d.innerHTML = `<a href="#/board" class="pill ${n ? 'warn' : 'ok'}">Engines: ${n ? n + ' need' + (n === 1 ? 's' : '') + ' you' : 'all running by themselves'}</a><a href="#/board" class="dbl">Open Engines Board</a>`;
+    const h = v.querySelector('.dbg'); if (h) h.parentNode.insertBefore(d, h); }).catch(() => {});
   tick(); dbClock = setInterval(tick, 1000);
   dbAgain = setInterval(() => { if (!$('#dbt')) { clearInterval(dbAgain); return; } if (location.hash === '#/dashboard') go(); }, 60000);
 });

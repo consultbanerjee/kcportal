@@ -50,6 +50,7 @@
     "sa-engine",
     "sa-modules",
     "sa-vk",
-    "sa-control"
+    "sa-control",
+    "sa-board"
   ]
 }

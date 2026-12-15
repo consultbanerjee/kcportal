@@ -21,7 +21,7 @@ t(ctx.saGroupOf('#/fcfg/3') === 'firms', 'fcfg belongs to Firms'); t(re.test('/f
 t(re.test('/control') && re.test('/history') && re.test('/modules'), 'whitelist ready for control, history, modules');
 // 3. pills draw for a multi-pill group and exactly one is on
 ctx.location.hash = '#/engine'; const h = ctx.saPills(); t((h.match(/class="on"/g) || []).length === 1 && /Vakpati Data/.test(h), 'Data pills draw with one active');
-ctx.location.hash = '#/dashboard'; t(ctx.saPills() === '', 'Home has no pill row');
+ctx.location.hash = '#/dashboard'; { const hp = ctx.saPills(); t(/Overview/.test(hp) && /Engines Board/.test(hp) && (hp.match(/class="on"/g) || []).length === 1, 'Home pills: Overview and Engines Board, one active'); }
 ctx.ME = { role: 'advocate' }; t(ctx.saPills() === '', 'firm roles never get pills');
 // 4. the firm bundle must not carry super admin code
 console.log('sashell: ' + ok + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);
