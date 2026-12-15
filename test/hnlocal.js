@@ -30,6 +30,7 @@ ok(ST.complete([{ name: 'Code of Criminal Procedure, 1973', sections: ['482', '4
   HD.configure({ getDoc: async () => doc, parseHeadnote: () => '' });
   const put = (id, j, st) => { db.prepare("INSERT OR REPLACE INTO hn_drafts(folder,doc_id,data,model,checks,status) VALUES('SC',?,?,?,?,'draft-local')").run(String(id), JSON.stringify(j), 'local:test', 'passed'); HN.enqueue('SC', id, 5); db.prepare("UPDATE judgment_queue SET status=? WHERE doc_id=?").run(st || 'local-done', String(id)); };
 
+  AI.setS(0, 'headnote_claude_fallback', '0'); // the old local-alone behaviour is tested first
   // 1. Gemini ready: local draft refined and saved, no Claude step
   put(1, good); let r = await HD.tick(); ok(r.drained === 1 && calls === 1, 'Gemini refined the local draft');
   let saved = HN.get('SC', 1); ok(saved && /Held:/.test(saved.headnote), 'headnote saved and shown at once (no Claude approval)');
@@ -48,7 +49,7 @@ ok(ST.complete([{ name: 'Code of Criminal Procedure, 1973', sections: ['482', '4
   mode = 'boom'; put(5, good); await HD.tick(); ok(!HN.get('SC', 5) && db.prepare("SELECT status FROM judgment_queue WHERE doc_id='5'").get().status === 'local-done', 'one Gemini error: retried later, not published unrefined');
   for (let i = 0; i < 2; i++) { AI.setS(0, 'headnote_gemini_next_at', '0'); await HD.tick(); } ok(HN.get('SC', 5), 'Gemini keeps failing: local alone finalised');
   // 5. Gemini answers badly twice -> local alone
-  AI.setS(0, 'headnote_gemini_next_at', '0'); mode = 'bad'; put(6, good); await HD.tick(); ok(HN.get('SC', 6) && db.prepare("SELECT provider FROM judgment_notes WHERE doc_id='6'").get().provider === 'local', 'Gemini fails checks twice: local alone');
+  AI.setS(0, 'headnote_gemini_next_at', '0'); mode = 'bad'; put(6, good); await HD.tick(); ok(HN.get('SC', 6) && db.prepare("SELECT provider FROM judgment_notes WHERE doc_id='6'").get().provider === 'local+gemini' && !/\[99\]/.test(JSON.stringify(HN.get('SC', 6))), 'Gemini cites a paragraph that does not exist: repaired automatically, not rejected');
   // 6. weak local draft and no Gemini: parked as local-weak, picked up when Gemini is back
   AI.setS(0, 'headnote_gemini', '0'); put(7, { ...good, headnote: 'too short Held: x' }); await HD.tick();
   ok(db.prepare("SELECT status FROM judgment_queue WHERE doc_id='7'").get().status === 'local-weak', 'weak local draft parked, not published');
@@ -58,5 +59,8 @@ ok(ST.complete([{ name: 'Code of Criminal Procedure, 1973', sections: ['482', '4
   HN.enqueue('SC', 8, 5); AI.setS(0, 'hnlocal_seen', String(Date.now())); AI.setS(0, 'headnote_gemini_next_at', '0'); const c1 = calls; await HD.tick();
   ok(calls === c1 && db.prepare("SELECT status FROM judgment_queue WHERE doc_id='8'").get().status === 'queued', 'Mac worker active: Gemini leaves queued items to it');
   AI.setS(0, 'hnlocal_seen', '0'); await HD.tick(); ok(HN.get('SC', 8), 'Mac worker silent: Gemini drafts it itself');
+  // 8. Claude fallback (owner 15.12.2026): Gemini failing -> the local draft waits for Claude's check instead of being published alone
+  AI.setS(0, 'headnote_claude_fallback', '1'); AI.setS(0, 'hnlocal_seen', String(Date.now())); AI.setS(0, 'headnote_gemini', '0'); HN.enqueue('SC', 9, 5); db.prepare("UPDATE judgment_queue SET status='ldrafting' WHERE doc_id='9'").run(); put(9, { ...good, headnote: 'short' }); await HD.tick();
+  ok(!HN.get('SC', 9) && db.prepare("SELECT status FROM judgment_queue WHERE doc_id='9'").get().status === 'draft-gemini', 'draft that cannot be repaired goes to Claude for check');
   P.callGemini = origCall; P.keyOf = origKey; console.log('hnlocal: ' + n + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

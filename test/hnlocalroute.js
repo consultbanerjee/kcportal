@@ -19,6 +19,11 @@ const srv = app.listen(0, async () => {
     ok(db.prepare("SELECT status FROM judgment_queue WHERE doc_id='11'").get().status === 'ldrafting', 'leased as ldrafting');
     r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.empty, 'not handed out twice');
     const hn = 'Payment of Gratuity Act, 1972 - s.4(6) - forfeiture - Held: ' + 'the employer could not forfeit gratuity without a finding of misconduct causing loss, and the order was set aside '.repeat(5) + '[3-5]';
+    r = await fetch(base + '/api/hnlocal/put/SC/11', { method: 'POST', headers: { ...H, 'Content-Type': 'text/plain' }, body: JSON.stringify({ dry: true, data: { headnote: 'short', bench: ['X, J.'], date_of_judgment: '2020-01-02', case_number: 'CA 1/2020' } }) }); j = await r.json();
+    ok(r.status === 200 && j.dry && j.checks.length > 0, 'dry run lists what is wrong');
+    r = await fetch(base + '/api/hnlocal/put/SC/11', { method: 'POST', headers: { ...H, 'Content-Type': 'text/plain' }, body: JSON.stringify({ dry: true, data: { headnote: hn, bench: ['X, J.'], date_of_judgment: '2020-01-02', case_number: 'CA 1/2020' } }) }); j = await r.json();
+    ok(j.dry && j.checks.length === 0, 'dry run passes a good draft: ' + JSON.stringify(j));
+    ok(db.prepare("SELECT status FROM judgment_queue WHERE doc_id='11'").get().status === 'ldrafting' && !db.prepare("SELECT 1 FROM hn_drafts WHERE doc_id='11'").get(), 'dry run saves nothing');
     r = await fetch(base + '/api/hnlocal/put/SC/11', { method: 'POST', headers: { ...H, 'Content-Type': 'text/plain' }, body: JSON.stringify({ data: { headnote: hn, bench: ['X, J.'], date_of_judgment: '2020-01-02', case_number: 'CA 1/2020' }, model: 'gemma4:e4b' }) }); j = await r.json();
     ok(r.status === 200 && j.ok && j.checks.length === 0, 'draft accepted: ' + JSON.stringify(j));
     ok(db.prepare("SELECT status FROM judgment_queue WHERE doc_id='11'").get().status === 'local-done', 'queue local-done');
