@@ -68,17 +68,18 @@ const DOC_TASK = (post) => `Find the official text of the item above (Act, Rules
 module.exports = (app) => {
   const editorOk = (req) => req.user && (req.user.role === 'superadmin' || (req.user.role === 'admin' && String(req.user.tenant_id) === String(AI.getS(0, 'headnote_editor_tenant', '1'))));
   const EDIT = (req, res, next) => (editorOk(req) ? next() : res.status(403).json({ error: 'Not allowed.' }));
+  const OFFSA = (req, res, next) => (req.user && req.user.role === 'superadmin' ? next() : L.office(req, res, next));
 
-  app.get('/api/fetchdesk/status', L.office, EDIT, (req, res) => { FD.importSeeds(); res.json({ counts: FD.counts() }); });
+  app.get('/api/fetchdesk/status', OFFSA, EDIT, (req, res) => { FD.importSeeds(); res.json({ counts: FD.counts() }); });
   // texts that could not be read (scanned PDFs): waiting for conversion by a scheduled Claude session
-  app.get('/api/fetchdesk/convert', L.office, EDIT, (req, res) => { const DW = require('../lib/deskwire'); res.json({ items: DW.convertList(req.query.status === 'done' ? 'done' : 'pending') }); });
-  app.post('/api/fetchdesk/convert/:id/requeue', L.office, EDIT, (req, res) => {
+  app.get('/api/fetchdesk/convert', OFFSA, EDIT, (req, res) => { const DW = require('../lib/deskwire'); res.json({ items: DW.convertList(req.query.status === 'done' ? 'done' : 'pending') }); });
+  app.post('/api/fetchdesk/convert/:id/requeue', OFFSA, EDIT, (req, res) => {
     const id = L.int(req.params.id); const c = db.prepare('SELECT * FROM desk_convert WHERE item_id=?').get(id); if (!c) return res.status(404).json({ error: 'Not found.' });
     db.prepare("UPDATE desk_convert SET status='done', done_at=datetime('now') WHERE item_id=?").run(id);
     db.prepare("UPDATE desk_items SET status='queued', tries=0, note='requeued after conversion request', updated_at=datetime('now') WHERE id=?").run(id);
     res.json({ ok: true }); });
 
-  app.get('/api/fetchdesk/next', L.office, EDIT, async (req, res) => {
+  app.get('/api/fetchdesk/next', OFFSA, EDIT, async (req, res) => {
     const kind = String(req.query.kind || ''); if (!FD.KINDS.includes(kind)) return res.status(400).json({ error: 'kind: ' + FD.KINDS.join(' | ') });
     FD.importSeeds();
     if (kind === 'causelist') planCauseLists();
@@ -96,7 +97,7 @@ module.exports = (app) => {
     res.type('html').send(`<!doctype html><meta charset="utf-8"><title>Fetch Desk ${it.id}</title><pre id="vk-meta">${esc(meta.join('\n'))}</pre><pre id="vk-task">${esc(TASK[kind](it, post))}</pre>`);
   });
 
-  app.post('/api/fetchdesk/:id', L.office, EDIT, (req, res) => {
+  app.post('/api/fetchdesk/:id', OFFSA, EDIT, (req, res) => {
     const it = db.prepare('SELECT * FROM desk_items WHERE id=?').get(L.int(req.params.id)); if (!it) return res.status(404).json({ error: 'Not found.' });
     const b = req.body || {};
     if (b.skip) { FD.finish(it.id, 'skipped', String(b.skip)); return res.json({ ok: true }); }
