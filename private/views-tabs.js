@@ -17,12 +17,13 @@ const TABS7 = (function () {
     judgments: (c) => c.mod('judgments') && !['telecaller', 'accounts'].includes(c.role),
     legalai: (c) => PRO.includes(c.role) && c.mod('legalai'),
     repository: (c) => c.mod('repository'),
-    library: (c) => !['telecaller', 'accounts'].includes(c.role),
+    library: (c) => !['telecaller', 'accounts'].includes(c.role) && c.mod('library'),
+    libbase: (c) => !['telecaller', 'accounts'].includes(c.role),
     lawmapadmin: (c) => ['admin', 'advocate'].includes(c.role),
     courtdata: (c) => PRO.includes(c.role) && !!c.FEAT.courtdata && c.mod('ecourts'),
     calendar: (c) => c.mod('calendar'),
     tasks: (c) => c.mod('tasks'),
-    moves: (c) => c.role !== 'accounts',
+    moves: (c) => c.role !== 'accounts' && c.mod('moves'),
     limitation: (c) => PRO.includes(c.role) && c.mod('limitation'),
     forums: (c) => PRO.includes(c.role) && c.mod('efiling'),
     land: (c) => PRO.includes(c.role) && c.mod('land'),
@@ -57,8 +58,8 @@ const TABS7 = (function () {
       { h: '#/acts', l: 'Central Acts', own: ['/acts', '/actfind'], need: 'library', also: [['#/acts', 'Central Acts'], ['#/actfind', 'Find the Act']] },
       { h: '#/subjects', l: 'Subjects', own: ['/subjects'], need: 'library' },
       { h: '#/lawsets', l: 'Law Sets', own: ['/lawsets'], need: 'library' },
-      { h: '#/bills', l: 'Bills', own: ['/bills'], need: 'library' },
-      { h: '#/books', l: 'Books', own: ['/books', '/statutes'], need: 'library', also: [['#/books', 'Books'], ['#/statutes', 'Statutes by subject']] },
+      { h: '#/bills', l: 'Bills', own: ['/bills'], need: 'libbase' },
+      { h: '#/books', l: 'Books', own: ['/books', '/statutes'], need: 'libbase', also: [['#/books', 'Books'], ['#/statutes', 'Statutes by subject']] },
       { h: '#/lawmap-admin', l: 'Subject map queue', own: ['/lawmap-admin'], need: 'lawmapadmin', more: 1 },
       { h: '#/fetchdesk', l: 'Fetch Desk', own: ['/fetchdesk'], need: 'admin', more: 1 }] },
     { id: 'dainandini', en: 'Case Diary', short: 'Diary', icon: 'M5 4h14v16H5zM5 9h14M9 4v5M15 4v5', subs: [
@@ -248,7 +249,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=75a'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=75b'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
