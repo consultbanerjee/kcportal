@@ -3,7 +3,7 @@
  "note": "Leads only. An item has text only after the factory publishes it (see lib/bare.js).",
  "acts": [
   {
-   "id": "constitution-india",
+   "id": "constitution-1950",
    "name": "Constitution of India",
    "year": null,
    "jur": "C",
@@ -14,27 +14,27 @@
    "repeals": [],
    "children": [
     {
-     "id": "constitution-india.amend1",
+     "id": "constitution-1950.amend1",
      "kind": "amend",
      "title": "Constitution Amendment Acts (1st to 107th)"
     },
     {
-     "id": "constitution-india.order1",
+     "id": "constitution-1950.order1",
      "kind": "order",
      "title": "Constitution (Application to Jammu and Kashmir) Order, 2019"
     },
     {
-     "id": "constitution-india.order2",
+     "id": "constitution-1950.order2",
      "kind": "order",
      "title": "Constitution (Scheduled Castes) Order, 1950"
     },
     {
-     "id": "constitution-india.order3",
+     "id": "constitution-1950.order3",
      "kind": "order",
      "title": "Constitution (Scheduled Tribes) Order, 1950"
     },
     {
-     "id": "constitution-india.notif1",
+     "id": "constitution-1950.notif1",
      "kind": "notif",
      "title": "Commencement notifications of recent Amendment Acts"
     }
