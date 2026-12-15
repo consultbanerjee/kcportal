@@ -134,6 +134,22 @@ module.exports = (app, deps) => {
     if (!what) return ERR(res, 400, 'Say what was completed.'); res.json({ id: doneAdd(scope, what) });
   });
   // overview for the page header
+  // live headnote campaign counts for the Vakpati Data page (owner 16.12.2026: update the count always in Super Admin)
+  app.get('/api/platform/vk/headnote-stats', SA, (req, res) => {
+    const grp = (sql) => { const o = {}; try { for (const r of db.prepare(sql).all()) o[r.k || 'none'] = r.n; } catch (e) { /* table not there yet */ } return o; };
+    const one = (sql) => { try { return db.prepare(sql).get().n || 0; } catch (e) { return 0; } };
+    let g = {}; try { const st = require('../lib/hndraft').status(); g = { on: st.on, key: st.key, cap: st.cap, today: st.today, out: (st.models || []).filter((m) => m.out_today).map((m) => m.model), last_error: st.last_error }; } catch (e) { /* */ }
+    res.json({
+      queue: grp('SELECT status k, count(*) n FROM judgment_queue GROUP BY status'),
+      queue_court: grp("SELECT folder || ' ' || status k, count(*) n FROM judgment_queue GROUP BY folder, status"),
+      notes_by: grp('SELECT provider k, count(*) n FROM judgment_notes GROUP BY provider'),
+      notes_total: one('SELECT count(*) n FROM judgment_notes'),
+      notes_today: one("SELECT count(*) n FROM judgment_notes WHERE created_at >= datetime('now','start of day')"),
+      notes_hour: one("SELECT count(*) n FROM judgment_notes WHERE created_at >= datetime('now','-1 hour')"),
+      drafts: grp('SELECT status k, count(*) n FROM hn_drafts GROUP BY status'),
+      last_local: (() => { try { return db.prepare("SELECT max(created_at) t FROM hn_drafts WHERE status='draft-local'").get().t || ''; } catch (e) { return ''; } })(),
+      gemini: g, at: new Date().toISOString() });
+  });
   app.get('/api/platform/vk/summary', SA, (req, res) => {
     const c = {}; for (const r of db.prepare('SELECT link_state s, count(*) n FROM vk_sources WHERE active=1 GROUP BY link_state').all()) c[r.s || 'new'] = r.n;
     let desk = {}; try { for (const r of db.prepare("SELECT kind, status, count(*) n FROM desk_items WHERE kind IN ('landmark','act') GROUP BY kind, status").all()) (desk[r.kind] = desk[r.kind] || {})[r.status] = r.n; } catch (e) { /* */ }
