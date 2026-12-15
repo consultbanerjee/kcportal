@@ -68,6 +68,9 @@ module.exports = function (app, deps) {
       const j = b.data && typeof b.data === 'object' ? b.data : null;
       if (!j || !j.headnote) return res.status(400).json({ error: 'No headnote in the answer.' });
       const d = await getDoc('kn' + HN.key(folder), id).catch(() => null);
+      if (b.dry) { // the worker asks what is still wrong, so the local model can mend its own draft before it is saved
+        const dd = d ? { ...d, folder: HN.key(folder), doc_id: String(id) } : null; return res.json({ ok: true, dry: true, checks: HD.check(HD.autofix(j, dd), dd, '') });
+      }
       const errs = HD.check(j, d ? { ...d, folder: HN.key(folder), doc_id: String(id) } : null, '');
       db.prepare("INSERT OR REPLACE INTO hn_drafts(folder,doc_id,data,model,checks,status,created_at) VALUES(?,?,?,?,?,'draft-local',CURRENT_TIMESTAMP)").run(HN.key(folder), String(id), JSON.stringify(j), 'local:' + String(b.model || '').slice(0, 40), errs.length ? errs.join(' | ').slice(0, 800) : 'passed');
       HN.done(folder, id, 'local-done', errs.length ? 'local draft has check issues' : null);
