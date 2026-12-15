@@ -76,7 +76,7 @@ module.exports = function (app, deps) {
   });
 
   // editor: token and the line the Mac tab runs
-  app.get('/api/research/headnote-queue/local-token', L.office, (req, res) => {
+  app.get('/api/research/headnote-queue/local-token', L.requireLogin, (req, res) => {
     const T = (r) => (r.user && r.user.tenant_id); // owner's own firm admin (the headnote editor tenant) may fetch it too
     if (!(req.user && (req.user.role === 'superadmin' || (req.user.role === 'admin' && String(T(req)) === String(AI.getS(0, 'headnote_editor_tenant', '1')))))) return res.status(403).json({ error: 'Not allowed.' });
     const base = String(process.env.PUBLIC_URL || 'https://app.vakpatilabs.com').replace(/\/+$/, '');
