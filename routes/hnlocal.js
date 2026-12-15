@@ -45,7 +45,7 @@ module.exports = function (app, deps) {
         if (!d || !d.body || String(d.body).length < 400) { HN.done(q.folder, q.doc_id, 'skipped', 'no text'); continue; }
         const body = String(d.body); const cut = body.length > CUT ? body.slice(0, CUT * 0.75) + '\n\n[...middle of the judgment left out for length...]\n\n' + body.slice(-CUT * 0.25) : body;
         return res.json({ folder: q.folder, id: q.doc_id, system: LOCAL_SYSTEM, shape: HN.SHAPE, paras: [...HD.paraNumbers(body)].length ? Math.max(...HD.paraNumbers(body)) : 0,
-          meta: { court: d.court_name || d.court || '', title: d.title || '', date: d.decision_date || '', case_no: d.case_no || '', bench: d.judge || '' }, body: cut });
+          meta: { court: d.court_name || d.court || '', title: d.title || '', date: d.decision_date || '', case_no: d.case_no || '', bench: d.judge || '' }, body: cut, reference: [(() => { try { return require('../lib/lawreport').parse(d).headnote || ''; } catch (e) { return ''; } })(), HN.refGet(q.folder, q.doc_id)].filter(Boolean).join('\n').slice(0, 6000) });
       }
       res.json({ empty: true });
     } catch (e) { res.status(500).json({ error: String(e.message || e).slice(0, 200) }); }

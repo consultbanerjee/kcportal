@@ -98,9 +98,9 @@ module.exports = (app) => {
   // ---- headnote queue for the scheduled Claude editor session (owner 11.12.2026: no API credits for this work) ----
   const editorOk = (req) => req.user && (req.user.role === 'superadmin' || (req.user.role === 'admin' && String(T(req)) === String(AI.getS(0, 'headnote_editor_tenant', '1'))));
   const EDIT = (req, res, next) => (editorOk(req) ? next() : res.status(403).json({ error: 'Not allowed.' }));
-  app.get('/api/research/headnote-queue/status', L.office, EDIT, (req, res) => res.json({ counts: require('../lib/headnote').counts(), api: require('../lib/headnote').apiOn(), gemini: require('../lib/hndraft').status(), notes: require('../db').db.prepare("SELECT status, substr(note,1,260) n, count(*) c FROM judgment_queue WHERE status IN ('local-weak','failed','localfail') AND note IS NOT NULL GROUP BY status, substr(note,1,140) ORDER BY c DESC LIMIT 25").all() }));
+  app.get('/api/research/headnote-queue/status', L.requireLogin, EDIT, (req, res) => res.json({ counts: require('../lib/headnote').counts(), api: require('../lib/headnote').apiOn(), gemini: require('../lib/hndraft').status(), notes: require('../db').db.prepare("SELECT status, substr(note,1,260) n, count(*) c FROM judgment_queue WHERE status IN ('local-weak','failed','localfail') AND note IS NOT NULL GROUP BY status, substr(note,1,140) ORDER BY c DESC LIMIT 25").all() }));
   // plain page with the next judgment's full text, so the editor session can read it in the browser
-  app.get('/api/research/headnote-queue/next', L.office, EDIT, async (req, res) => {
+  app.get('/api/research/headnote-queue/next', L.requireLogin, EDIT, async (req, res) => {
     const HN = require('../lib/headnote'); const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     for (let n = 0; n < 5; n++) { const q = HN.lease(); if (!q) return res.type('html').send('<p id="vk-empty">QUEUE EMPTY</p>');
       let d = null; try { d = await getDoc('kn' + q.folder, q.doc_id); } catch (e) { d = null; }
@@ -121,13 +121,13 @@ module.exports = (app) => {
     res.json({ ok: true, queued: n });
   });
   // put old 'claude' / 'draft-gemini' items back in the queue so the local-first flow takes them (owner 15.12.2026)
-  app.post('/api/research/headnote-queue/requeue', L.office, EDIT, (req, res) => {
+  app.post('/api/research/headnote-queue/requeue', L.requireLogin, EDIT, (req, res) => {
     const from = String((req.body && req.body.status) || ''); if (!['claude', 'draft-gemini', 'failed', 'localfail', 'local-weak'].includes(from)) return res.status(400).json({ error: 'status not allowed.' });
     const lim = Math.min(2000, Math.max(1, parseInt(req.body.limit, 10) || 200));
     const dbx = require('../db').db; const r = dbx.prepare("UPDATE judgment_queue SET status=CASE WHEN EXISTS(SELECT 1 FROM hn_drafts h WHERE h.folder=judgment_queue.folder AND h.doc_id=judgment_queue.doc_id AND h.status='draft-local') THEN 'local-done' ELSE 'queued' END, tries=0, leased_at=NULL WHERE rowid IN (SELECT rowid FROM judgment_queue WHERE status=? LIMIT ?)").run(from, lim);
     res.json({ ok: true, requeued: r.changes });
   });
-  app.post('/api/research/headnote-queue/:folder/:id', L.office, EDIT, async (req, res) => {
+  app.post('/api/research/headnote-queue/:folder/:id', L.requireLogin, EDIT, async (req, res) => {
     if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
     try { const HN = require('../lib/headnote'); const { folder, id } = req.params; const d = await getDoc('kn' + folder, id).catch(() => null);
       const official = d ? require('../lib/lawreport').parse(d).headnote : '';
@@ -138,7 +138,7 @@ module.exports = (app) => {
   const HD = require('../lib/hndraft'); const hdOpts = { getDoc, parseHeadnote: (d) => (require('../lib/lawreport').parse(d) || {}).headnote || '' };
   HD.configure(hdOpts); app.locals.hnDraftStart = () => HD.startWorker(hdOpts);
   // plain page: the next Gemini draft with the full judgment, for the scheduled Claude checker
-  app.get('/api/research/headnote-queue/review/next', L.office, EDIT, async (req, res) => {
+  app.get('/api/research/headnote-queue/review/next', L.requireLogin, EDIT, async (req, res) => {
     const HN = require('../lib/headnote'); const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     for (let n = 0; n < 5; n++) { const r = HD.leaseDraft(); if (!r) break;
       let d = null; try { d = await getDoc('kn' + r.folder, r.doc_id); } catch (e) { d = null; }
@@ -150,7 +150,7 @@ module.exports = (app) => {
     res.type('html').send('<p id="vk-empty">NO DRAFTS</p>');
   });
   // checker's verdict: {action:'approve'} | {action:'correct'|'rewrite', data:{...}} | {action:'reject', note}
-  app.post('/api/research/headnote-queue/review/:folder/:id', L.office, EDIT, async (req, res) => {
+  app.post('/api/research/headnote-queue/review/:folder/:id', L.requireLogin, EDIT, async (req, res) => {
     if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
     try { const { folder, id } = req.params; const b = req.body || {}; const d = await getDoc('kn' + folder, id).catch(() => null);
       const official = d ? hdOpts.parseHeadnote(d) : '';
