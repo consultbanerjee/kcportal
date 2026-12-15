@@ -40,7 +40,7 @@ function baCentral(S, modeBox, bind, hq) {
     const cmpN = (a, b) => baSearchNorm(a.name).localeCompare(baSearchNorm(b.name));
     if (so === 'az') shown = shown.slice().sort((a, b) => ((baEff(a) === 'R') - (baEff(b) === 'R')) || cmpN(a, b));
     else shown = shown.slice().sort((a, b) => (so === 'new' ? -1 : 1) * ((a.year || 0) - (b.year || 0) || (a.no || 0) - (b.no || 0)));
-    const lnk = (o) => '#/bareact?' + new URLSearchParams(Object.assign({ f, s: so }, f === 'rep' && !only ? { only: '0' } : {}, o));
+    const lnk = (o) => { const p = Object.assign({ f, s: so }, q ? { q } : {}, !q && L1 ? { l: L1 } : {}, f === 'rep' && !only ? { only: '0' } : {}, o); Object.keys(p).forEach((k) => { if (p[k] === '' || p[k] == null) delete p[k]; }); return '#/bareact?' + new URLSearchParams(p); };
     const row = (a) => { const rep = baEff(a) === 'R', rb = a.rb != null ? A[a.rb] : null;
       return '<li class="br"><a href="#/bareact/' + a.id + '"><span class="n bn' + (rep ? ' red' : '') + '">' + esc(a.name) + '<small>' + esc(baNo(a)) + '</small></span>' + (a.nk ? '<span class="bc">' + baNum(a.nk) + ' items</span>' : '') + baBadge2(a) + '</a>'
         + (rep && rb ? '<a class="brr" href="#/bareact/' + rb.id + '">&rarr; ' + esc(rb.name) + (a.wef ? ' (from ' + baDmy(a.wef) + ')' : '') + '</a>' : '') + '</li>'; };
