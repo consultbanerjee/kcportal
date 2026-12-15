@@ -10,12 +10,40 @@ route(/^\/vk$/, async (_, q) => {
   view(head + '<p class="mute">Loading...</p>');
   const fail = (e) => view(head + '<div class="card"><p class="err">' + esc(e.message) + '</p></div>');
   try {
-    if (tab === 'sources') return vkSources(head);
-    if (tab === 'manual') return vkManual(head);
-    if (tab === 'headnotes') return vkHeadnotes(head, q);
-    return vkDone(head);
+    if (tab === 'sources') await vkSources(head);
+    else if (tab === 'manual') await vkManual(head);
+    else if (tab === 'headnotes') await vkHeadnotes(head, q);
+    else await vkDone(head);
+    vkLive();
   } catch (e) { fail(e); }
 });
+
+// live headnote counts on every tab of this page, refreshed every 20 seconds while the page is open (owner 16.12.2026)
+function vkLive() {
+  if (window.__vkT) { clearInterval(window.__vkT); window.__vkT = null; }
+  const h1 = document.querySelector('h1'); if (!h1 || h1.textContent !== 'Vakpati Data') return;
+  let box = document.getElementById('vkLive');
+  if (!box) { box = document.createElement('div'); box.id = 'vkLive'; box.className = 'card'; const row = h1.nextElementSibling && h1.nextElementSibling.nextElementSibling; (row || h1).insertAdjacentElement('afterend', box); }
+  const n = (o, k) => (o && o[k]) || 0;
+  const draw = async () => {
+    if (!/^#\/vk/.test(location.hash)) { clearInterval(window.__vkT); window.__vkT = null; return; }
+    let r; try { r = await GET('/api/platform/vk/headnote-stats'); } catch (e) { box.innerHTML = '<span class="mute">Headnote counts: ' + esc(e.message) + '</span>'; return; }
+    const qd = r.queue || {}, d = r.drafts || {}, g = r.gemini || {}, by = r.notes_by || {};
+    const todayG = (g.today || []).map((x) => esc(x.model) + ' ' + x.ok + ' done / ' + x.calls + ' calls' + (x.limited ? ' / ' + x.limited + ' refused' : '')).join('; ') || 'none yet';
+    const prov = Object.keys(by).map((k) => esc(k) + ' ' + by[k]).join(', ') || 'none';
+    const alive = r.last_local ? esc(String(r.last_local).slice(0, 16)) + ' UTC' : 'never';
+    box.innerHTML = '<div class="row sp"><h3 style="margin:0">Headnote campaign, live</h3><span class="mute">updated ' + new Date(r.at).toLocaleTimeString() + ', refreshes every 20 seconds</span></div>'
+      + '<div style="overflow-x:auto"><table class="tbl"><tbody>'
+      + '<tr><td><b>Headnotes finished</b></td><td><b>' + (r.notes_total || 0) + '</b> in all; <b>' + (r.notes_today || 0) + '</b> today; ' + (r.notes_hour || 0) + ' in the last hour</td></tr>'
+      + '<tr><td>By who</td><td>' + prov + '</td></tr>'
+      + '<tr><td>Queue</td><td>' + n(qd, 'queued') + ' waiting; ' + n(qd, 'ldrafting') + ' local model drafting; ' + n(qd, 'local-done') + ' ready for Gemini; ' + n(qd, 'gfinishing') + ' Gemini finishing; ' + n(qd, 'local-weak') + ' weak; ' + n(qd, 'failed') + ' failed; ' + n(qd, 'done') + ' done; ' + n(qd, 'skipped') + ' skipped</td></tr>'
+      + '<tr><td>Waiting for Claude check</td><td>' + (n(d, 'draft-gemini') + n(d, 'reviewing')) + ' (landmarks and fallbacks); Claude approved ' + n(d, 'approved') + ', corrected ' + n(d, 'corrected') + ', rewritten ' + n(d, 'rewritten') + '</td></tr>'
+      + '<tr><td>Gemini</td><td>' + (g.on ? 'on' : 'off') + (g.key ? '' : ', no key') + '; today: ' + todayG + (g.cap ? ' (cap ' + g.cap + ')' : '') + (g.out && g.out.length ? '; daily quota used up' : '') + '</td></tr>'
+      + '<tr><td>Local model last draft</td><td>' + alive + '</td></tr>'
+      + '</tbody></table></div>';
+  };
+  draw(); window.__vkT = setInterval(draw, 20000);
+}
 
 async function vkSources(head) {
   const r = await GET('/api/platform/vk/sources'), S = r.sources || [];
