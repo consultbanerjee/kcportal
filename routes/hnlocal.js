@@ -30,7 +30,7 @@ module.exports = function (app, deps) {
   const auth = (req, res, quiet) => { cors(req, res); if (!same(req.get('x-hn-token') || '', token())) { res.status(403).json({ error: 'Token not valid.' }); return false; } if (!quiet) AI.setS(0, 'hnlocal_seen', String(Date.now())); return true; };
   for (const p of ['/api/hnlocal/next', '/api/hnlocal/status', '/api/hnlocal/put/:folder/:id']) app.options(p, (req, res) => { cors(req, res); res.status(204).end(); });
 
-  app.get('/api/hnlocal/status', (req, res) => { if (!auth(req, res, true)) return; res.json({ counts: HN.counts() }); });
+  app.get('/api/hnlocal/status', (req, res) => { if (!auth(req, res, true)) return; res.json({ counts: HN.counts(), notes: db.prepare("SELECT status, substr(note,1,300) n, count(*) c FROM judgment_queue WHERE status IN ('local-weak','failed','localfail') AND note IS NOT NULL GROUP BY status, substr(note,1,120) ORDER BY c DESC LIMIT 25").all() }); });
 
   app.get('/api/hnlocal/next', async (req, res) => {
     if (!auth(req, res)) return;
