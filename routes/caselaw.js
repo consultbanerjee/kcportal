@@ -137,6 +137,10 @@ module.exports = (app) => {
   // ---- Gemini drafts, Claude checks (owner 11.12.2026) ----
   const HD = require('../lib/hndraft'); const hdOpts = { getDoc, parseHeadnote: (d) => (require('../lib/lawreport').parse(d) || {}).headnote || '' };
   HD.configure(hdOpts); app.locals.hnDraftStart = () => HD.startWorker(hdOpts);
+  // compact view for the Claude checker (owner 15.12.2026): only the paragraphs the draft cites, plus the opening and the closing order
+  const compactText = (body, data) => { try { const j = JSON.parse(data); const cited = new Set(); for (const c of HD.citedParas([j.headnote, j.result, j.held].filter(Boolean).join(' '))) for (const n of c.nums) cited.add(n);
+      const b = String(body); const parts = b.split(/\n(?=[ \t]*\(?\d{1,4}[.)][ \t]+\S)/); const keep = parts.filter((x) => { const m = /^[ \t]*\(?(\d{1,4})[.)]/.exec(x); return m && cited.has(+m[1]); });
+      return b.slice(0, 1500) + '\n\n[... only the paragraphs cited in the draft follow ...]\n\n' + keep.join('\n\n').slice(0, 14000) + '\n\n[... closing part of the judgment ...]\n\n' + b.slice(-2500); } catch (e) { return String(body).slice(0, 12000); } };
   // plain page: the next Gemini draft with the full judgment, for the scheduled Claude checker
   app.get('/api/research/headnote-queue/review/next', L.requireLogin, EDIT, async (req, res) => {
     const HN = require('../lib/headnote'); const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -146,7 +150,7 @@ module.exports = (app) => {
       const ref = HN.refGet(r.folder, r.doc_id); const paras = HD.paraNumbers(d.body);
       return res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${esc(d.title)}</title><pre id="vk-meta">FOLDER=${esc(r.folder)}\nID=${esc(r.doc_id)}\nCOURT=${esc(d.court_name || d.court)}\nTITLE=${esc(d.title)}\nDATE=${esc(d.decision_date)}\nCASE_NO=${esc(d.case_no)}\nBENCH=${esc(d.judge)}\nDRAFT_MODEL=${esc(r.model)}\nNUMBERED_PARAS=${paras.size ? '1-' + Math.max(...paras) : 'none'}</pre>`
         + `<pre id="vk-draft">${esc(JSON.stringify(JSON.parse(r.data), null, 1))}</pre>`
-        + (ref ? `<pre id="vk-ref">REFERENCE (read only, do not copy)\n${esc(ref)}</pre>` : '') + `<pre id="vk-text">${esc(d.body)}</pre>`); }
+        + (ref ? `<pre id="vk-ref">REFERENCE (read only, do not copy)\n${esc(ref)}</pre>` : '') + `<pre id="vk-text">${esc(req.query.compact ? compactText(d.body, r.data) : d.body)}</pre>`); }
     res.type('html').send('<p id="vk-empty">NO DRAFTS</p>');
   });
   // checker's verdict: {action:'approve'} | {action:'correct'|'rewrite', data:{...}} | {action:'reject', note}
@@ -243,6 +247,16 @@ module.exports = (app) => {
   app.get('/api/platform/caselaw/backend', SA, async (req, res) => { try { res.json(await SC.health()); } catch (e) { fail(res, e); } });
   app.post('/api/platform/caselaw/backend', SA, (req, res) => { try { const m = SC.setMode(String((req.body || {}).mode || '')); D.audit(null, req.user.id, 'caselaw_backend', 'search', 0, m, L.ip(req)); res.json({ ok: true, mode: m }); } catch (e) { fail(res, e); } });
   app.get('/api/platform/caselaw/compare', SA, async (req, res) => { const q = L.str(req.query.q, 300).trim(); if (q.length < 3) return res.json({ results: [] }); try { const j = await SC.search(new URLSearchParams({ q, limit: '20' }), { mode: 'compare' }); res.json({ via: j.via, compare: j.compare || null, new: j.results.map((x) => ({ folder: x.folder, id: x.id, title: x.title, court: x.court, decision_date: x.decision_date })) }); } catch (e) { fail(res, e); } });
+  // Super Admin probe (15.12.2026): what the search engines hold for a court and a year - counts, ordering and the first hits; never returns judgment text
+  app.get('/api/platform/caselaw/probe', SA, async (req, res) => {
+    try {
+      const p = new URLSearchParams(); for (const k of ['q', 'courts', 'year_from', 'year_to', 'sort', 'limit', 'offset']) if (req.query[k] !== undefined) p.set(k, L.str(req.query[k], 120));
+      if (!p.get('q')) p.set('q', 'the'); if (!p.get('limit')) p.set('limit', '5');
+      const mode = ['new', 'old'].includes(req.query.mode) ? req.query.mode : 'new';
+      const j = await SC.search(p, { mode });
+      res.json({ mode, via: j.via, more: !!j.more, ms: j.ms, courts: j.courts, n: (j.results || []).length, first: (j.results || []).slice(0, 8).map((x) => ({ folder: x.folder, id: x.id, court: x.court, date: x.decision_date, title: String(x.title || '').slice(0, 70) })) });
+    } catch (e) { fail(res, e); }
+  });
   app.get('/api/platform/caselaw/stats', SA, async (req, res) => { try { res.json(await sp('/stats' + (req.query.fresh === '1' ? '?fresh=1' : ''))); } catch (e) { fail(res, e); } });
   app.post('/api/platform/caselaw/engine/:action', SA, async (req, res) => {
     const a = req.params.action, b = req.body || {};
