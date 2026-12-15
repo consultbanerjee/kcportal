@@ -409,7 +409,7 @@ route(/^\/settings$/, async () => {
   const [types, av, fees] = await Promise.all([GET('/api/consult-types'), GET('/api/availability'), GET('/api/consult-fees')]);
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const advs = (await team()).filter((u) => ['admin', 'advocate'].includes(u.role));
-  const pa = await GET('/api/portal-access'), up = await GET('/api/upi'), acc = await GET('/api/access'), pg = await GET('/api/pay-gateway');
+  const pa = await GET('/api/portal-access'), up = await GET('/api/upi').catch(() => ({})), acc = await GET('/api/access'), pg = await GET('/api/pay-gateway').catch(() => ({}));
   const glance = await firmGlanceCards();
   view(`<h1>Settings</h1>
     ${glance}
