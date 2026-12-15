@@ -150,6 +150,7 @@ require('./routes/judgsearch')(app); // Judgment tab "Ask": question -> structur
 require('./routes/judgexport')(app);
 require('./routes/clientbooks')(app);
 require('./routes/portalctl')(app);
+require('./routes/board')(app); // Engines Board (75f)
 require('./routes/meet')(app);
 require('./routes/whatsapp')(app);
 require('./routes/upi')(app);
