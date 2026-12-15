@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path');
 const K = { R: 'rules', G: 'regs', N: 'notif', C: 'circ', B: 'bye', A: 'amend', S: 'sched', T: 'table', O: 'order' };
 // id | name | jur | tag | wave ; then lines: "R title" children; "> name|id|wef" replaces; "< name|id|wef" replaced by; "- name" repeals
 const SRC = `
-@constitution-india|Constitution of India|C|in_force|1
+@constitution-1950|Constitution of India|C|in_force|1
 A Constitution Amendment Acts (1st to 107th)
 O Constitution (Application to Jammu and Kashmir) Order, 2019
 O Constitution (Scheduled Castes) Order, 1950
