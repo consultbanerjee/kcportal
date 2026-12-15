@@ -37,7 +37,7 @@ module.exports = (app) => {
       const ci = B.centralIndex();
       if (ci) {
         res.set({ ETag: ci.etag, 'Cache-Control': 'private, max-age=3600', 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' });
-        if (req.headers['if-none-match'] === ci.etag) return res.status(304).end();
+        if (String(req.headers['if-none-match'] || '').replace(/^W\//, '') === ci.etag) return res.status(304).end();
         if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { res.set('Content-Encoding', 'gzip'); return res.send(ci.gz); }
         return res.send(ci.json);
       }
