@@ -1,6 +1,6 @@
 'use strict';
 // One-time import of cases exported from Mercury.lawyer (owner request 16-12-2026).
-//  POST /api/import/mercury   (firm Admin) body { cases: [...compact Mercury cases...], dry: true|false }
+//  POST /api/import/mercury   (firm Admin, or Super Admin with firm_id) body { cases: [...compact Mercury cases...], dry: true|false }
 // Each Mercury case becomes a case (matter) of the firm, plus one hearing row so the Hearing Board shows its next date.
 // Every imported case goes under ONE placeholder client with no portal login, so no real client can see another client's case;
 // the firm re-assigns cases to the right client afterwards. A case already imported (same Mercury ID, or same CNR) is skipped,
@@ -9,15 +9,18 @@ const L = require('../lib');
 const { db, audit } = L;
 const { nextNumber } = require('../db');
 
-const T = (req) => req.user.tenant_id;
 const PLACEHOLDER = 'Mercury import (to be assigned)';
 const iso = (s) => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(s || '').trim()); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 const list = (a, n) => (Array.isArray(a) ? a : []).map((x) => L.str(x, 120)).filter(Boolean).slice(0, n);
 const pad = (n) => String(n).padStart(4, '0');
 
 module.exports = (app) => {
-  app.post('/api/import/mercury', L.need('admin'), (req, res) => {
-    const t = T(req), b = req.body || {}, cases = Array.isArray(b.cases) ? b.cases : null;
+  app.post('/api/import/mercury', L.need('admin', 'superadmin'), (req, res) => {
+    const b = req.body || {};
+    // A firm Admin imports into their own firm. The platform Super Admin sits outside every firm, so names the firm (default 1 = KC LEGAL).
+    const t = req.user.role === 'superadmin' ? (L.int(b.firm_id) || 1) : req.user.tenant_id;
+    if (!db.prepare('SELECT id FROM tenants WHERE id=?').get(t)) return res.status(400).json({ error: 'Unknown firm.' });
+    const cases = Array.isArray(b.cases) ? b.cases : null;
     if (!cases || !cases.length || cases.length > 100) return res.status(400).json({ error: 'Send between 1 and 100 cases at a time.' });
     const dry = b.dry === true;
     const pfx = (db.prepare('SELECT prefix FROM tenants WHERE id=?').get(t) || {}).prefix || 'KC';
