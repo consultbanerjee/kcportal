@@ -30,7 +30,7 @@ ok(ST.complete([{ name: 'Code of Criminal Procedure, 1973', sections: ['482', '4
   HD.configure({ getDoc: async () => doc, parseHeadnote: () => '' });
   const put = (id, j, st) => { db.prepare("INSERT OR REPLACE INTO hn_drafts(folder,doc_id,data,model,checks,status) VALUES('SC',?,?,?,?,'draft-local')").run(String(id), JSON.stringify(j), 'local:test', 'passed'); HN.enqueue('SC', id, 5); db.prepare("UPDATE judgment_queue SET status=? WHERE doc_id=?").run(st || 'local-done', String(id)); };
 
-  AI.setS(0, 'headnote_claude_fallback', '0'); // the old local-alone behaviour is tested first
+  AI.setS(0, 'hn_policy_claude_review', '1'); AI.setS(0, 'headnote_claude_fallback', '0'); // the old local-alone behaviour is tested first
   // 1. Gemini ready: local draft refined and saved, no Claude step
   put(1, good); let r = await HD.tick(); ok(r.drained === 1 && calls === 1, 'Gemini refined the local draft');
   let saved = HN.get('SC', 1); ok(saved && /Held:/.test(saved.headnote), 'headnote saved and shown at once (no Claude approval)');
