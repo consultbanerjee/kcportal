@@ -98,6 +98,8 @@ route(/^\/board$/, async () => {
     <tr><td>Needs a look</td><td>${ad.blocked ? pill(ad.blocked + ' blocked', 'bad') : pill('none', 'ok')}</td></tr>
     <tr><td>Last report from the factory</td><td>${esc(bdAgo(b.feeds.acts.at))}</td></tr>`;
   else acts += `<tr><td colspan="2">${pill('the Acts factory has not reported to this board yet', 'warn')}<div class="mute" style="font-size:11px;margin-top:.2rem">Its daily report can send total, done, running and pending here. Until then only the fetch desk is shown.</div></td></tr>`;
+  let bst = null; try { bst = await GET('/api/bare/state'); } catch (e) { bst = null; }
+  if (bst) acts += `<tr><td>Bare Act page for lawyers</td><td>${bst.live ? pill('open', 'ok') : pill('Coming soon', 'warn')} <select id="bdbm" style="font-size:11px"><option value="auto"${bst.mode === 'auto' ? ' selected' : ''}>auto (opens at first Act)</option><option value="on"${bst.mode === 'on' ? ' selected' : ''}>open now</option><option value="off"${bst.mode === 'off' ? ' selected' : ''}>closed</option></select> <span class="mute">${bst.ready_acts} ready of ${bst.planned_acts} listed</span></td></tr>`;
   acts += `<tr><td>Fetch desk, Acts</td><td>${dsum ? Object.entries(dact).map(([k, n]) => esc(k) + ' ' + n).join(' · ') : '<span class="mute">empty</span>'}</td></tr>
     <tr><td>Statute watcher (new amendments)</td><td>${su ? (su.enabled ? pill('on', 'ok') : pill('off', 'warn')) + ' <span class="mute">last check ' + esc(su.last_check ? bdAgo(su.last_check) : 'never') + '</span>' : '<span class="mute">not reachable</span>'}</td></tr></tbody></table>`;
 
@@ -141,6 +143,7 @@ route(/^\/board$/, async () => {
       <textarea id="bdp" rows="6" style="width:100%;font:inherit">${esc(b.plan || '')}</textarea><div style="margin-top:.3rem"><button class="btn sm" id="bdps">Save plan</button></div></section>`);
   const saved = b.plan || '', dirty = () => $('#bdp') && $('#bdp').value !== saved;
   $('#bdr').onclick = () => { if (dirty() && !confirm('You have unsaved changes in the plan. Refresh anyway?')) return; go(); };
+  if ($('#bdbm')) $('#bdbm').onchange = async () => { try { await PUT('/api/bare/mode', { mode: $('#bdbm').value }); toast('Saved'); go(); } catch (e) { toast(e.message, true); } };
   $('#bdps').onclick = async () => { try { await PUT('/api/platform/board/plan', { text: $('#bdp').value }); toast('Saved'); } catch (e) { toast(e.message, true); } };
   bdTimer = setInterval(() => { if (location.hash !== '#/board' || !$('#bdp')) { clearInterval(bdTimer); return; } if (dirty() || (document.activeElement && document.activeElement.id === 'bdp')) return; go(); }, 60000);
 });

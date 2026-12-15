@@ -33,6 +33,7 @@
     "views-statutes",
     "views-lawmap",
     "views-acts",
+    "views-bare",
     "views-lawsets",
     "views-bills",
     "views-fetchdesk",
