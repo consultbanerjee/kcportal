@@ -6,7 +6,7 @@ route(/^\/client\/(\d+)$/, async ([id], p) => {
   const tabs = [['overview', 'Overview']];
   if (draft) tabs.push(['cases', 'Cases'], ['tasks', 'Tasks']);
   if (files) tabs.push(['files', 'Files']);
-  if (draft) tabs.push(['register', 'In-Out'], ['letters', 'Letters']);
+  if (draft) { if (!(MODS.off || []).includes('register')) tabs.push(['register', 'In-Out']); if (!(MODS.off || []).includes('letters')) tabs.push(['letters', 'Letters']); }
   if (bill) tabs.push(['invoices', 'Invoices'], ['payments', 'Receipts'], ['expenses', 'Expenses'], ['cash', 'Cash entries'], ['accounts', 'Accounts']);
   if (draft) tabs.push(['drafts', 'Drafts'], ['chat', 'Messages'], ['whatsapp', 'WhatsApp'], ['activity', 'Activity']);
   let tab = p.get('tab') || 'overview'; if (!tabs.some((t) => t[0] === tab)) tab = 'overview';

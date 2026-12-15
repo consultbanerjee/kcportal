@@ -274,6 +274,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         [link('#/client/' + c.id, 'Open in Communication › Clients'), link('#/client/' + c.id + '?tab=cases', 'Cases', 1), vis('#/files') ? link('#/files/' + c.id, 'Folder', 1) : '', bill ? link('#/client/' + c.id + '?tab=invoices', 'Invoices', 1) : '', cs.length > 1 ? link('#/clients?q=' + enc(s.x), 'All matching clients', 1) : ''].join(' '));
     };
     I.section = async (s) => {
+      if ((MODS.off || []).includes('library')) return card('The Bare Act library is switched off for your firm.', [], '');
       const kl = { s: 'Section', a: 'Article', r: 'Rule', o: 'Order', reg: 'Regulation' }[s.kind] || 'Section';
       if (!s.act) return card(`${kl} ${esc(s.num)}: which Act?`, [], link('#/acts', 'Open Central Acts'));
       const nm = s.act.replace(/,?\s*(19|20)\d{2}$/, ''), yr = (s.act.match(/(19|20)\d{2}$/) || [])[0];
@@ -361,6 +362,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     };
     // Act chip: Acts by name, each with its Bare Act page and its judgments
     I.actList = async (s) => {
+      if ((MODS.off || []).includes('library')) return card('The Bare Act library is switched off for your firm.', [], '');
       const r = await GET('/api/acts?q=' + enc(s.q)), A = (r.acts || []).slice(0, 8);
       if (!A.length) return card(`No Act named <i>${esc(s.q)}</i> is in the Bare Act library.`, [], link('#/acts?q=' + enc(s.q), 'Search Central Acts'));
       return card(`${A.length} Act${A.length > 1 ? 's' : ''} for <i>${esc(s.q)}</i>.`, A.map((a) => row('#/acts/' + a.id, esc(a.name) + (a.status === 'repealed' ? ' ' + pill('Repealed', 'bad') : ''), esc([a.act_no ? 'Act No. ' + a.act_no : '', a.sections ? a.sections + ' sections' : '', a.judgments ? a.judgments + ' judgments' : ''].filter(Boolean).join(' · ')), `<a href="#/jsearch?${qs({ q: a.name.replace(/,?\s*(19|20)\d{2}$/, ''), chip: 'question' })}">Judgments</a>`)), link('#/acts?q=' + enc(s.q), 'Open in Bare Act'));

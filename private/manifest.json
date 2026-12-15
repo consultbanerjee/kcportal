@@ -49,6 +49,7 @@
     "sa-dash",
     "sa-engine",
     "sa-modules",
-    "sa-vk"
+    "sa-vk",
+    "sa-control"
   ]
 }
