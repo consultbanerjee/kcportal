@@ -23,9 +23,9 @@
       "title": "Research",
       "does": "Judgments, landmarks, headnotes, subjects and Acts, statute library, Law Sets, Bills, Sarthac, engine bridge",
       "root": [],
-      "routes": ["caselaw", "research", "landmarks", "lawmap", "lawsets", "bills", "centralacts", "statupdates", "ssu", "statute-ui", "judgexport", "legalai", "guidelines", "sarthac-admin", "vsources", "sarthac-fetch", "sarthac-relay", "sarthac-ui", "ingest", "ingest-sarthac"],
-      "views": ["views-research", "views-desk", "views-landmarks", "views-legalai", "views-books", "views-statutes", "views-lawmap", "views-acts", "views-lawsets", "views-bills", "views-sarthac", "views-repo"],
-      "lib": ["exportjudgment", "headnote", "hndraft", "lawmap", "lawreport", "lawsetpdf", "searchclient"],
+      "routes": ["caselaw", "research", "landmarks", "lawmap", "bare", "lawsets", "bills", "centralacts", "statupdates", "ssu", "statute-ui", "judgexport", "legalai", "guidelines", "sarthac-admin", "vsources", "sarthac-fetch", "sarthac-relay", "sarthac-ui", "ingest", "ingest-sarthac"],
+      "views": ["views-research", "views-desk", "views-landmarks", "views-legalai", "views-books", "views-statutes", "views-lawmap", "views-acts", "views-bare", "views-lawsets", "views-bills", "views-sarthac", "views-repo"],
+      "lib": ["bare", "exportjudgment", "headnote", "hndraft", "lawmap", "lawreport", "lawsetpdf", "searchclient"],
       "tables": ["judgments"]
     },
     "drafting": {

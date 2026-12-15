@@ -56,6 +56,7 @@ const TABS7 = (function () {
       { h: '#/ai', l: 'Vakpati AI', own: ['/ai'], need: 'legalai' },
       { h: '#/repository/all', l: 'Court links', own: ['/repository'], need: 'repository' }] },
     { id: 'vidhi', en: 'Bare Act', short: 'Bare Act', icon: 'M6 4h9l3 3v13H6zM9 9h6M9 13h6M9 17h4', subs: [
+      { h: '#/bareact', l: 'Bare Acts', own: ['/bareact'], need: 'library' },
       { h: '#/acts', l: 'Central Acts', own: ['/acts', '/actfind'], need: 'library', also: [['#/acts', 'Central Acts'], ['#/actfind', 'Find the Act']] },
       { h: '#/subjects', l: 'Subjects', own: ['/subjects'], need: 'library' },
       { h: '#/lawsets', l: 'Law Sets', own: ['/lawsets'], need: 'library' },
@@ -250,7 +251,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=75g'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=75h'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
