@@ -33,6 +33,7 @@ route(/^\/subjects\/(\d+)$/, async ([id]) => {
 }, { office: true });
 
 route(/^\/lawmap-admin$/, async () => {
+  if (!ME || ME.role !== 'superadmin') { location.hash = '#/'; return; }
   view('<div class="card"><span class="mute">Loading...</span></div>');
   let r, S; try { [r, S] = await Promise.all([GET('/api/lawmap/queue'), GET('/api/lawmap/subjects')]); } catch (e) { view('<div class="card"><p>' + esc(e.message) + '</p></div>'); return; }
   const st = r.stats || {}; const opts = '<option value="">Subject...</option>' + ((S && S.subjects) || []).map((s) => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
