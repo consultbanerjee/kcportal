@@ -529,6 +529,7 @@
  "POST /api/grievance/:cid/resolve",
  "POST /api/guidelines/run",
  "POST /api/hnlocal/put/:folder/:id",
+ "POST /api/import/mercury",
  "POST /api/invite/:token",
  "POST /api/invoices",
  "POST /api/invoices/:id/${path}",
