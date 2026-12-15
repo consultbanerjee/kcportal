@@ -607,7 +607,7 @@ module.exports = (app, limiter) => {
     if (!j) return res.status(404).json({ error: 'Not found.' });
     res.json(j);
   });
-  app.post('/api/judgments', L.need('admin', 'advocate', 'staff'), (req, res) => {
+  app.post('/api/judgments', L.need('superadmin'), (req, res) => {
     const court = L.str(req.body.court, 150), title = L.str(req.body.title, 300);
     if (!L.must(res, court && title, 'Court and case title are required.')) return;
     const url = L.str(req.body.source_url, 500);
@@ -617,7 +617,7 @@ module.exports = (app, limiter) => {
         L.str(req.body.citation, 150), L.str(req.body.subject, 200), L.str(req.body.summary, 8000), url, req.user.id);
     res.json({ id: r.lastInsertRowid });
   });
-  app.delete('/api/judgments/:id', L.need('admin'), (req, res) => {
+  app.delete('/api/judgments/:id', L.need('superadmin'), (req, res) => {
     db.prepare('DELETE FROM judgments WHERE id=? AND tenant_id=?').run(req.params.id, T(req));
     res.json({ ok: true });
   });
