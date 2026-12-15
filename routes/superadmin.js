@@ -150,6 +150,35 @@ module.exports = (app) => {
     res.json({ ok: true, items: ctlView(firmId) });
   });
 
+  // 75d: history, one-click rollback, reset a firm to the platform default
+  const ctlSet = (firmId, key, st) => {
+    if (!firmId) { const cur = C.parseDefaults(AI.getS(0, 'ctl_off', '')); AI.setS(0, 'ctl_off', (st === 'off' ? Array.from(new Set(cur.concat(key))) : cur.filter((x) => x !== key)).join(',')); }
+    else { const cur = C.parseSet(AI.getS(firmId, 'ctl_set', '')); if (st === 'inherit') delete cur[key]; else cur[key] = st; AI.setS(firmId, 'ctl_set', Object.keys(cur).length ? JSON.stringify(cur) : ''); }
+  };
+  app.get('/api/platform/controls/history', SA, (req, res) => {
+    const f = req.query.firm === undefined || req.query.firm === '' ? null : (L.int(req.query.firm) || 0);
+    const rows = db.prepare(`SELECT l.id,l.at,l.firm_id,l.ckey,l.old_state,l.new_state,u.name by_name, t.name firm_name FROM ctl_log l LEFT JOIN users u ON u.id=l.user_id LEFT JOIN tenants t ON t.id=l.firm_id ${f === null ? '' : 'WHERE l.firm_id=?'} ORDER BY l.id DESC LIMIT 60`).all(...(f === null ? [] : [f]));
+    res.json({ rows: rows.map((r) => ({ ...r, label: (C.byKey(r.ckey) || {}).label || r.ckey })) });
+  });
+  app.post('/api/platform/controls/rollback/:id', SA, (req, res) => {
+    const r = db.prepare('SELECT * FROM ctl_log WHERE id=?').get(L.int(req.params.id) || 0);
+    if (!r || !C.byKey(r.ckey)) return res.status(404).json({ error: 'Change not found.' });
+    const firmId = r.firm_id || 0, now = firmId ? C.parseSet(AI.getS(firmId, 'ctl_set', ''))[r.ckey] || 'inherit' : (C.parseDefaults(AI.getS(0, 'ctl_off', '')).includes(r.ckey) ? 'off' : 'on');
+    ctlSet(firmId, r.ckey, r.old_state);
+    db.prepare('INSERT INTO ctl_log(user_id,firm_id,ckey,old_state,new_state) VALUES (?,?,?,?,?)').run(req.user.id, firmId, r.ckey, now, r.old_state);
+    audit(null, req.user.id, 'control_rollback', 'tenant', firmId, r.ckey + ': back to ' + r.old_state, L.ip(req));
+    res.json({ ok: true, items: ctlView(firmId) });
+  });
+  app.post('/api/platform/controls/reset', SA, (req, res) => {
+    const firmId = L.int((req.body || {}).firm) || 0;
+    if (!firmId || !db.prepare("SELECT 1 FROM tenants WHERE id=? AND kind='firm'").get(firmId)) return res.status(400).json({ error: 'Choose a firm.' });
+    const cur = C.parseSet(AI.getS(firmId, 'ctl_set', ''));
+    for (const k of Object.keys(cur)) db.prepare('INSERT INTO ctl_log(user_id,firm_id,ckey,old_state,new_state) VALUES (?,?,?,?,?)').run(req.user.id, firmId, k, cur[k], 'inherit');
+    AI.setS(firmId, 'ctl_set', '');
+    audit(null, req.user.id, 'control_reset', 'tenant', firmId, Object.keys(cur).length + ' switches cleared', L.ip(req));
+    res.json({ ok: true, cleared: Object.keys(cur).length, items: ctlView(firmId) });
+  });
+
   // ---- firms: plan, modules, Claude switch ----
   app.get('/api/platform/overview', SA, (req, res) => {
     const month = monthOf(todayStr()), R = RATE();
