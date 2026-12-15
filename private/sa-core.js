@@ -101,7 +101,7 @@ async function saSettings(head) {
       <p class="mute">The price boxes are placeholders. Set them from Anthropic's current price list for the model you use; the meter then shows a close estimate of what each firm costs you.</p>
       <button class="btn">Save</button></form></div>
     <div class="card" id="uicard"><h2>Office menu and Home search</h2>
-    <p class="mute">"Old sections" is the menu every firm has today. "7 tabs" gives office users the 7-tab menu and the search-first Home. Switching back to "Old sections" is the rollback; each person sees the change after a reload. Super Admin and client-portal menus never change.</p>
+    <p class="mute">"Old sections" is the menu every firm has today. "7 tabs" gives office users the 7-tab menu and the search-first Home. To roll back, choose "Old sections" and also empty the firm list below; each person sees the change after a reload. Super Admin and client-portal menus never change.</p>
     <form id="uif" class="grid2">
       <div><label>Office menu for all firms</label><select name="ui_shell"><option value="sections" ${(O.ui_shell || 'sections') === 'sections' ? 'selected' : ''}>Old sections (default)</option><option value="tabs7" ${O.ui_shell === 'tabs7' ? 'selected' : ''}>7 tabs + search-first Home</option></select></div>
       <div><label>Firms that get the 7 tabs first (firm ids, comma-separated)</label><input name="ui_shell_firms" value="${esc(O.ui_shell_firms || '')}" placeholder="e.g. 1"></div>
