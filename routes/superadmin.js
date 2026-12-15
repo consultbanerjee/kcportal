@@ -4,6 +4,7 @@
 const L = require('../lib');
 const AI = require('../aicore');
 const { db, audit } = L;
+const C = require('../lib/controls');
 
 // Modules a firm can be given. Switching one off hides it from the menu and closes its API.
 const MODULES = [
@@ -29,6 +30,8 @@ const GATES = [
 ];
 const todayStr = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const offList = (tid) => AI.getS(tid, 'sa_off', '').split(',').filter(Boolean);
+// everything switched off for a firm: the plan modules above plus the Control Centre switches (75b)
+const offAll = (tid) => offList(tid).concat(C.offKeys(AI.getS, tid));
 const monthOf = (d) => d.slice(0, 7);
 const RATE = () => ({
   rin: parseFloat(AI.getS(0, 'sa_rate_in', '3')) || 0, rout: parseFloat(AI.getS(0, 'sa_rate_out', '15')) || 0, fx: parseFloat(AI.getS(0, 'sa_usd_inr', '88')) || 0,
@@ -84,6 +87,9 @@ module.exports = (app) => {
       if (offList(req.user.tenant_id).includes(mod)) return res.status(403).json({ error: 'This part is not included in your plan. Please contact the portal provider.' });
       break;
     }
+    // Control Centre (75b): sections and features the Super Admin has switched off for all firms or for this firm
+    const ck = C.keyOfPath(req.path);
+    if (ck && !C.exempt(req.user) && C.offKeys(AI.getS, req.user.tenant_id).includes(ck)) return res.status(403).json({ error: 'This part has been switched off for your firm. Please contact the portal provider.' });
     next();
   });
   // 7-tab release (14.12.2026): Super Admin switches for the office menu, the Home search scopes, the AI hook and the Home mic.
@@ -100,10 +106,48 @@ module.exports = (app) => {
   });
   app.locals.uiFlags = uiFlags;
   app.get('/api/modules', L.requireLogin, (req, res) => {
-    const t = req.user.tenant_id, off = req.user.role === 'superadmin' ? [] : offList(t).concat(require('./research').firmOn(t) ? [] : ['research']);
+    const t = req.user.tenant_id, off = req.user.role === 'superadmin' ? [] : (C.exempt(req.user) ? offList(t) : offAll(t)).concat(require('./research').firmOn(t) ? [] : ['research']);
     const advOff = require('./team').offList(t, req.user.role);
     const powered = AI.getS(t, 'sa_powered', '');
     res.json({ off, advOff, claude: AI.allowed(t), powered, product: AI.getS(0, 'sa_product', ''), ...uiFlags(t) });
+  });
+
+  // ---- Control Centre (75b): switch sections and features for all firms or for one firm ----
+  db.exec('CREATE TABLE IF NOT EXISTS ctl_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT DEFAULT CURRENT_TIMESTAMP, user_id INTEGER, firm_id INTEGER, ckey TEXT, old_state TEXT, new_state TEXT)');
+  const ctlView = (firmId) => C.REG.map((r) => {
+    const st = C.state(AI.getS, firmId || 0, r.key), def = C.parseDefaults(AI.getS(0, 'ctl_off', '')).includes(r.key) ? 'off' : 'on';
+    return { key: r.key, label: r.label, group: r.group, global: def, firm: firmId ? st.firm : 'inherit', effective: firmId ? st.effective : def, reason: firmId ? st.reason : (def === 'off' ? 'platform default: off' : 'on') };
+  });
+  app.get('/api/platform/controls', SA, (req, res) => {
+    const firmId = L.int(req.query.firm) || 0;
+    if (firmId && !db.prepare("SELECT 1 FROM tenants WHERE id=? AND kind='firm'").get(firmId)) return res.status(404).json({ error: 'Firm not found.' });
+    const firms = db.prepare("SELECT id,name,active FROM tenants WHERE kind='firm' ORDER BY id").all().map((f) => ({ ...f, overrides: Object.keys(C.parseSet(AI.getS(f.id, 'ctl_set', ''))).length }));
+    res.json({ firm: firmId, groups: C.GROUPS, items: ctlView(firmId), firms, defaults_off: C.parseDefaults(AI.getS(0, 'ctl_off', '')).length });
+  });
+  app.put('/api/platform/controls', SA, (req, res) => {
+    const b = req.body || {}; if (b.firm !== undefined && b.firm !== null && b.firm !== 0 && !(Number.isInteger(b.firm) && b.firm > 0)) return res.status(400).json({ error: 'Choose a valid firm.' });
+    const firmId = b.firm || 0, key = String(b.key || ''), st = String(b.state || '');
+    if (!C.byKey(key)) return res.status(400).json({ error: 'Unknown switch.' });
+    if (!['on', 'off', 'inherit'].includes(st)) return res.status(400).json({ error: 'Choose on, off or inherit.' });
+    if (firmId && !db.prepare("SELECT 1 FROM tenants WHERE id=? AND kind='firm'").get(firmId)) return res.status(404).json({ error: 'Firm not found.' });
+    let before, after;
+    if (!firmId) {                                   // platform default: only on or off
+      if (st === 'inherit') return res.status(400).json({ error: 'The platform default is on or off.' });
+      const cur = C.parseDefaults(AI.getS(0, 'ctl_off', ''));
+      before = cur.includes(key) ? 'off' : 'on';
+      const next = st === 'off' ? Array.from(new Set(cur.concat(key))) : cur.filter((x) => x !== key);
+      AI.setS(0, 'ctl_off', next.join(',')); after = st;
+    } else {
+      const cur = C.parseSet(AI.getS(firmId, 'ctl_set', ''));
+      before = cur[key] || 'inherit';
+      if (st === 'inherit') delete cur[key]; else cur[key] = st;
+      AI.setS(firmId, 'ctl_set', Object.keys(cur).length ? JSON.stringify(cur) : ''); after = st;
+    }
+    if (before !== after) {
+      db.prepare('INSERT INTO ctl_log(user_id,firm_id,ckey,old_state,new_state) VALUES (?,?,?,?,?)').run(req.user.id, firmId, key, before, after);
+      audit(null, req.user.id, 'control_changed', 'tenant', firmId, key + ': ' + before + ' to ' + after, L.ip(req));
+    }
+    res.json({ ok: true, items: ctlView(firmId) });
   });
 
   // ---- firms: plan, modules, Claude switch ----
