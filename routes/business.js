@@ -35,6 +35,7 @@ const money = (s) => { const v = parseFloat(String(s || '').replace(/[^0-9.\-]/g
 
 module.exports = (app, limiter) => {
   const T = (req) => req.user.tenant_id;
+  const OFFSA = (req, res, next) => (req.user && req.user.role === 'superadmin' ? next() : L.office(req, res, next));
   const prefix = (t) => db.prepare('SELECT prefix FROM tenants WHERE id=?').get(t).prefix;
 
   // =============== CRM: leads ===============
@@ -593,7 +594,7 @@ module.exports = (app, limiter) => {
     { name: 'Indian Kanoon (free search)', url: 'https://indiankanoon.org/' },
   ];
   app.get('/api/judgments/sources', L.office, (req, res) => res.json(SOURCES));
-  app.get('/api/judgments', L.office, (req, res) => {
+  app.get('/api/judgments', OFFSA, (req, res) => {
     const q = L.str(req.query.q, 120).replace(/["'*()^:\-]/g, ' ');
     const tokens = q.split(/\s+/).filter(Boolean).slice(0, 8);
     if (!tokens.length) return res.json(db.prepare('SELECT id,court,case_no,title,judge,decided_on,citation,subject FROM judgments WHERE tenant_id=? ORDER BY id DESC LIMIT 50').all(T(req)));
@@ -602,7 +603,7 @@ module.exports = (app, limiter) => {
       snippet(judgments_fts, 1, '[', ']', ' … ', 18) AS snippet
       FROM judgments_fts f JOIN judgments j ON j.id=f.rowid WHERE judgments_fts MATCH ? AND j.tenant_id=? ORDER BY rank LIMIT 50`).all(match, T(req)));
   });
-  app.get('/api/judgments/:id', L.office, (req, res) => {
+  app.get('/api/judgments/:id', OFFSA, (req, res) => {
     const j = db.prepare('SELECT * FROM judgments WHERE id=? AND tenant_id=?').get(req.params.id, T(req));
     if (!j) return res.status(404).json({ error: 'Not found.' });
     res.json(j);
