@@ -52,6 +52,9 @@
     "sa-modules",
     "sa-vk",
     "sa-control",
-    "sa-board"
+    "sa-board",
+    "sa-fetchdesk",
+    "sa-lawmap",
+    "sa-judgments"
   ]
 }
