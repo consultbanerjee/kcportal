@@ -1,0 +1,1359 @@
+{
+ "version": "2026-12-15",
+ "note": "Leads only. An item has text only after the factory publishes it (see lib/bare.js).",
+ "acts": [
+  {
+   "id": "constitution-india",
+   "name": "Constitution of India",
+   "year": null,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "constitution-india.amend1",
+     "kind": "amend",
+     "title": "Constitution Amendment Acts (1st to 107th)"
+    },
+    {
+     "id": "constitution-india.order1",
+     "kind": "order",
+     "title": "Constitution (Application to Jammu and Kashmir) Order, 2019"
+    },
+    {
+     "id": "constitution-india.order2",
+     "kind": "order",
+     "title": "Constitution (Scheduled Castes) Order, 1950"
+    },
+    {
+     "id": "constitution-india.order3",
+     "kind": "order",
+     "title": "Constitution (Scheduled Tribes) Order, 1950"
+    },
+    {
+     "id": "constitution-india.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications of recent Amendment Acts"
+    }
+   ]
+  },
+  {
+   "id": "limitation-1963",
+   "name": "Limitation Act, 1963",
+   "year": 1963,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [
+    {
+     "name": "Indian Limitation Act, 1908",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "limitation-1963.notif1",
+     "kind": "notif",
+     "title": "Commencement notification"
+    },
+    {
+     "id": "limitation-1963.amend1",
+     "kind": "amend",
+     "title": "West Bengal amendment"
+    },
+    {
+     "id": "limitation-1963.order1",
+     "kind": "order",
+     "title": "Supreme Court limitation extension orders (2020 to 2022)"
+    }
+   ]
+  },
+  {
+   "id": "cpc-1908",
+   "name": "Code of Civil Procedure, 1908",
+   "year": 1908,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Code of Civil Procedure, 1882",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "cpc-1908.sched1",
+     "kind": "sched",
+     "title": "First Schedule: Orders I to LI"
+    },
+    {
+     "id": "cpc-1908.amend1",
+     "kind": "amend",
+     "title": "Calcutta High Court amendments to the First Schedule"
+    },
+    {
+     "id": "cpc-1908.amend2",
+     "kind": "amend",
+     "title": "Commercial Courts Act, 2015 amendments to the Code"
+    },
+    {
+     "id": "cpc-1908.rules1",
+     "kind": "rules",
+     "title": "Calcutta High Court Original Side Rules"
+    },
+    {
+     "id": "cpc-1908.rules2",
+     "kind": "rules",
+     "title": "Calcutta High Court Appellate Side Rules"
+    }
+   ]
+  },
+  {
+   "id": "bnss-2023",
+   "name": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+   "year": 2023,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [
+    {
+     "name": "Code of Criminal Procedure, 1973",
+     "id": "crpc-1973",
+     "wef": "2024-07-01"
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "bnss-2023.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "bnss-2023.rules1",
+     "kind": "rules",
+     "title": "Central rules under the Sanhita"
+    },
+    {
+     "id": "bnss-2023.rules2",
+     "kind": "rules",
+     "title": "West Bengal rules under the Sanhita"
+    },
+    {
+     "id": "bnss-2023.table1",
+     "kind": "table",
+     "title": "Correspondence table: BNSS and CrPC"
+    }
+   ]
+  },
+  {
+   "id": "bns-2023",
+   "name": "Bharatiya Nyaya Sanhita, 2023",
+   "year": 2023,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [
+    {
+     "name": "Indian Penal Code, 1860",
+     "id": "ipc-1860",
+     "wef": "2024-07-01"
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "bns-2023.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "bns-2023.table1",
+     "kind": "table",
+     "title": "Correspondence table: BNS and IPC"
+    }
+   ]
+  },
+  {
+   "id": "bsa-2023",
+   "name": "Bharatiya Sakshya Adhiniyam, 2023",
+   "year": 2023,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [
+    {
+     "name": "Indian Evidence Act, 1872",
+     "id": "iea-1872",
+     "wef": "2024-07-01"
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "bsa-2023.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "bsa-2023.table1",
+     "kind": "table",
+     "title": "Correspondence table: BSA and Evidence Act"
+    }
+   ]
+  },
+  {
+   "id": "contract-1872",
+   "name": "Indian Contract Act, 1872",
+   "year": 1872,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": []
+  },
+  {
+   "id": "ni-1881",
+   "name": "Negotiable Instruments Act, 1881",
+   "year": 1881,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "ni-1881.notif1",
+     "kind": "notif",
+     "title": "Notifications under sections 138, 143A and 148"
+    },
+    {
+     "id": "ni-1881.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts 1988, 2002, 2015 and 2018"
+    }
+   ]
+  },
+  {
+   "id": "tpa-1882",
+   "name": "Transfer of Property Act, 1882",
+   "year": 1882,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "tpa-1882.amend1",
+     "kind": "amend",
+     "title": "West Bengal amendments"
+    }
+   ]
+  },
+  {
+   "id": "sra-1963",
+   "name": "Specific Relief Act, 1963",
+   "year": 1963,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Specific Relief Act, 1877",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "sra-1963.amend1",
+     "kind": "amend",
+     "title": "Specific Relief (Amendment) Act, 2018"
+    },
+    {
+     "id": "sra-1963.notif1",
+     "kind": "notif",
+     "title": "Commencement notification"
+    }
+   ]
+  },
+  {
+   "id": "arbitration-1996",
+   "name": "Arbitration and Conciliation Act, 1996",
+   "year": 1996,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Arbitration Act, 1940",
+     "id": null,
+     "wef": null
+    },
+    {
+     "name": "Arbitration (Protocol and Convention) Act, 1937",
+     "id": null,
+     "wef": null
+    },
+    {
+     "name": "Foreign Awards (Recognition and Enforcement) Act, 1961",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "arbitration-1996.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts 2015, 2019 and 2021"
+    },
+    {
+     "id": "arbitration-1996.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "arbitration-1996.sched1",
+     "kind": "sched",
+     "title": "Schedules"
+    },
+    {
+     "id": "arbitration-1996.amend2",
+     "kind": "amend",
+     "title": "Mediation Act, 2023: consequential amendments"
+    }
+   ]
+  },
+  {
+   "id": "registration-1908",
+   "name": "Registration Act, 1908",
+   "year": 1908,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "registration-1908.amend1",
+     "kind": "amend",
+     "title": "West Bengal amendments"
+    },
+    {
+     "id": "registration-1908.rules1",
+     "kind": "rules",
+     "title": "West Bengal Registration Rules, 1962"
+    }
+   ]
+  },
+  {
+   "id": "stamp-1899",
+   "name": "Indian Stamp Act, 1899 (with West Bengal amendments)",
+   "year": 1899,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "stamp-1899.sched1",
+     "kind": "sched",
+     "title": "Schedule I"
+    },
+    {
+     "id": "stamp-1899.sched2",
+     "kind": "sched",
+     "title": "West Bengal Schedule IA"
+    },
+    {
+     "id": "stamp-1899.amend1",
+     "kind": "amend",
+     "title": "West Bengal amendments"
+    },
+    {
+     "id": "stamp-1899.rules1",
+     "kind": "rules",
+     "title": "West Bengal Stamp rules"
+    },
+    {
+     "id": "stamp-1899.amend2",
+     "kind": "amend",
+     "title": "Finance Act amendments"
+    }
+   ]
+  },
+  {
+   "id": "succession-1925",
+   "name": "Indian Succession Act, 1925",
+   "year": 1925,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": []
+  },
+  {
+   "id": "hsa-1956",
+   "name": "Hindu Succession Act, 1956",
+   "year": 1956,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "hsa-1956.amend1",
+     "kind": "amend",
+     "title": "Hindu Succession (Amendment) Act, 2005"
+    },
+    {
+     "id": "hsa-1956.amend2",
+     "kind": "amend",
+     "title": "State amendments"
+    }
+   ]
+  },
+  {
+   "id": "companies-2013",
+   "name": "Companies Act, 2013",
+   "year": 2013,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Companies Act, 1956",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "companies-2013.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications (section-wise)"
+    },
+    {
+     "id": "companies-2013.rules1",
+     "kind": "rules",
+     "title": "Companies Rules, 2014 and allied rules"
+    },
+    {
+     "id": "companies-2013.rules2",
+     "kind": "rules",
+     "title": "NCLT Rules, 2016"
+    },
+    {
+     "id": "companies-2013.rules3",
+     "kind": "rules",
+     "title": "NCLAT Rules, 2016"
+    },
+    {
+     "id": "companies-2013.order1",
+     "kind": "order",
+     "title": "Removal of Difficulties Orders"
+    },
+    {
+     "id": "companies-2013.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts 2015, 2017, 2019 and 2020"
+    }
+   ]
+  },
+  {
+   "id": "ibc-2016",
+   "name": "Insolvency and Bankruptcy Code, 2016",
+   "year": 2016,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [
+    {
+     "name": "Presidency-Towns Insolvency Act, 1909"
+    },
+    {
+     "name": "Provincial Insolvency Act, 1920"
+    }
+   ],
+   "children": [
+    {
+     "id": "ibc-2016.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications (section-wise)"
+    },
+    {
+     "id": "ibc-2016.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts 2018 to 2021 and later"
+    },
+    {
+     "id": "ibc-2016.regs1",
+     "kind": "regs",
+     "title": "IBBI Regulations"
+    },
+    {
+     "id": "ibc-2016.rules1",
+     "kind": "rules",
+     "title": "Insolvency and Bankruptcy (Application to Adjudicating Authority) Rules, 2016"
+    }
+   ]
+  },
+  {
+   "id": "sarfaesi-2002",
+   "name": "SARFAESI Act, 2002",
+   "year": 2002,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "sarfaesi-2002.rules1",
+     "kind": "rules",
+     "title": "Security Interest (Enforcement) Rules, 2002"
+    },
+    {
+     "id": "sarfaesi-2002.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts"
+    },
+    {
+     "id": "sarfaesi-2002.notif1",
+     "kind": "notif",
+     "title": "Notifications specifying financial institutions and thresholds"
+    }
+   ]
+  },
+  {
+   "id": "rddbfi-1993",
+   "name": "Recovery of Debts and Bankruptcy Act, 1993",
+   "year": 1993,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "rddbfi-1993.rules1",
+     "kind": "rules",
+     "title": "Debts Recovery Tribunal (Procedure) Rules, 1993"
+    },
+    {
+     "id": "rddbfi-1993.rules2",
+     "kind": "rules",
+     "title": "Debts Recovery Appellate Tribunal (Procedure) Rules, 1994"
+    },
+    {
+     "id": "rddbfi-1993.notif1",
+     "kind": "notif",
+     "title": "Pecuniary limit notification"
+    }
+   ]
+  },
+  {
+   "id": "cpa-2019",
+   "name": "Consumer Protection Act, 2019",
+   "year": 2019,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [
+    {
+     "name": "Consumer Protection Act, 1986",
+     "id": null,
+     "wef": "2020-07-20"
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "cpa-2019.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "cpa-2019.rules1",
+     "kind": "rules",
+     "title": "Consumer Protection (Consumer Disputes Redressal Commissions) Rules, 2020"
+    },
+    {
+     "id": "cpa-2019.rules2",
+     "kind": "rules",
+     "title": "Consumer Protection (Jurisdiction of the District, State and National Commission) Rules, 2021"
+    },
+    {
+     "id": "cpa-2019.rules3",
+     "kind": "rules",
+     "title": "Consumer Protection (E-Commerce) Rules, 2020"
+    },
+    {
+     "id": "cpa-2019.rules4",
+     "kind": "rules",
+     "title": "Consumer Protection (Mediation) Rules, 2020"
+    },
+    {
+     "id": "cpa-2019.regs1",
+     "kind": "regs",
+     "title": "Consumer Disputes Redressal Commission Regulations, 2020"
+    },
+    {
+     "id": "cpa-2019.rules5",
+     "kind": "rules",
+     "title": "West Bengal rules"
+    }
+   ]
+  },
+  {
+   "id": "pca-1988",
+   "name": "Prevention of Corruption Act, 1988",
+   "year": 1988,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Prevention of Corruption Act, 1947",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "pca-1988.amend1",
+     "kind": "amend",
+     "title": "Prevention of Corruption (Amendment) Act, 2018"
+    },
+    {
+     "id": "pca-1988.amend2",
+     "kind": "amend",
+     "title": "Lokpal and Lokayuktas Act, 2013: consequential amendments"
+    }
+   ]
+  },
+  {
+   "id": "ndps-1985",
+   "name": "Narcotic Drugs and Psychotropic Substances Act, 1985",
+   "year": 1985,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "ndps-1985.rules1",
+     "kind": "rules",
+     "title": "NDPS Rules, 1985"
+    },
+    {
+     "id": "ndps-1985.notif1",
+     "kind": "notif",
+     "title": "Notification of small and commercial quantities"
+    },
+    {
+     "id": "ndps-1985.notif2",
+     "kind": "notif",
+     "title": "Notifications adding substances"
+    },
+    {
+     "id": "ndps-1985.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts 1989, 2001, 2014 and 2021"
+    }
+   ]
+  },
+  {
+   "id": "pmla-2002",
+   "name": "Prevention of Money-laundering Act, 2002",
+   "year": 2002,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "pmla-2002.sched1",
+     "kind": "sched",
+     "title": "Schedule (Parts A, B and C)"
+    },
+    {
+     "id": "pmla-2002.rules1",
+     "kind": "rules",
+     "title": "Prevention of Money-laundering (Maintenance of Records) Rules, 2005 and other rules"
+    },
+    {
+     "id": "pmla-2002.amend1",
+     "kind": "amend",
+     "title": "Finance Act amendments"
+    },
+    {
+     "id": "pmla-2002.notif1",
+     "kind": "notif",
+     "title": "Notifications of reporting entities"
+    }
+   ]
+  },
+  {
+   "id": "pocso-2012",
+   "name": "Protection of Children from Sexual Offences Act, 2012",
+   "year": 2012,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "pocso-2012.rules1",
+     "kind": "rules",
+     "title": "POCSO Rules, 2020"
+    },
+    {
+     "id": "pocso-2012.amend1",
+     "kind": "amend",
+     "title": "Amendment Act, 2019"
+    }
+   ]
+  },
+  {
+   "id": "dv-2005",
+   "name": "Protection of Women from Domestic Violence Act, 2005",
+   "year": 2005,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "dv-2005.rules1",
+     "kind": "rules",
+     "title": "Protection of Women from Domestic Violence Rules, 2006"
+    },
+    {
+     "id": "dv-2005.notif1",
+     "kind": "notif",
+     "title": "Commencement notification"
+    }
+   ]
+  },
+  {
+   "id": "hma-1955",
+   "name": "Hindu Marriage Act, 1955",
+   "year": 1955,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "hma-1955.rules1",
+     "kind": "rules",
+     "title": "West Bengal Hindu Marriage Registration Rules"
+    },
+    {
+     "id": "hma-1955.rules2",
+     "kind": "rules",
+     "title": "Calcutta High Court rules under the Act"
+    }
+   ]
+  },
+  {
+   "id": "mva-1988",
+   "name": "Motor Vehicles Act, 1988",
+   "year": 1988,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Motor Vehicles Act, 1939",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "mva-1988.amend1",
+     "kind": "amend",
+     "title": "Motor Vehicles (Amendment) Act, 2019 with section-wise notifications"
+    },
+    {
+     "id": "mva-1988.rules1",
+     "kind": "rules",
+     "title": "Central Motor Vehicles Rules, 1989"
+    },
+    {
+     "id": "mva-1988.rules2",
+     "kind": "rules",
+     "title": "West Bengal Motor Vehicles Rules, 1989"
+    },
+    {
+     "id": "mva-1988.notif1",
+     "kind": "notif",
+     "title": "Compensation notifications (Second Schedule)"
+    }
+   ]
+  },
+  {
+   "id": "it-2025",
+   "name": "Income-tax Act, 2025",
+   "year": 2025,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [
+    {
+     "name": "Income-tax Act, 1961",
+     "id": "it-1961",
+     "wef": "2026-04-01"
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "it-2025.amend1",
+     "kind": "amend",
+     "title": "Finance Acts amending the 2025 Act"
+    },
+    {
+     "id": "it-2025.rules1",
+     "kind": "rules",
+     "title": "Income-tax Rules under the 2025 Act"
+    },
+    {
+     "id": "it-2025.notif1",
+     "kind": "notif",
+     "title": "Commencement and transitional notifications"
+    }
+   ]
+  },
+  {
+   "id": "it-1961",
+   "name": "Income-tax Act, 1961",
+   "year": 1961,
+   "jur": "C",
+   "tag": "repealed",
+   "wave": 4,
+   "replaces": [],
+   "replaced_by": [
+    {
+     "name": "Income-tax Act, 2025",
+     "id": "it-2025",
+     "wef": "2026-04-01"
+    }
+   ],
+   "repeals": [],
+   "children": [
+    {
+     "id": "it-1961.rules1",
+     "kind": "rules",
+     "title": "Income-tax Rules, 1962"
+    }
+   ]
+  },
+  {
+   "id": "cgst-2017",
+   "name": "Central Goods and Services Tax Act, 2017",
+   "year": 2017,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "cgst-2017.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications (section-wise)"
+    },
+    {
+     "id": "cgst-2017.amend1",
+     "kind": "amend",
+     "title": "CGST (Amendment) Act, 2018 and Finance Acts from 2019"
+    },
+    {
+     "id": "cgst-2017.rules1",
+     "kind": "rules",
+     "title": "Central Goods and Services Tax Rules, 2017"
+    },
+    {
+     "id": "cgst-2017.amend2",
+     "kind": "amend",
+     "title": "Integrated Goods and Services Tax Act, 2017"
+    },
+    {
+     "id": "cgst-2017.amend3",
+     "kind": "amend",
+     "title": "Goods and Services Tax (Compensation to States) Act, 2017"
+    },
+    {
+     "id": "cgst-2017.amend4",
+     "kind": "amend",
+     "title": "West Bengal Goods and Services Tax Act, 2017"
+    },
+    {
+     "id": "cgst-2017.notif2",
+     "kind": "notif",
+     "title": "Rate and exemption notifications"
+    }
+   ]
+  },
+  {
+   "id": "code-wages-2019",
+   "name": "Code on Wages, 2019",
+   "year": 2019,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [
+    {
+     "name": "Payment of Wages Act, 1936"
+    },
+    {
+     "name": "Minimum Wages Act, 1948"
+    },
+    {
+     "name": "Payment of Bonus Act, 1965"
+    },
+    {
+     "name": "Equal Remuneration Act, 1976"
+    }
+   ],
+   "children": [
+    {
+     "id": "code-wages-2019.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "code-wages-2019.rules1",
+     "kind": "rules",
+     "title": "Code on Wages (Central) Rules"
+    },
+    {
+     "id": "code-wages-2019.rules2",
+     "kind": "rules",
+     "title": "West Bengal rules under the Code"
+    },
+    {
+     "id": "code-wages-2019.notif2",
+     "kind": "notif",
+     "title": "Floor wage and minimum wage notifications"
+    }
+   ]
+  },
+  {
+   "id": "code-ir-2020",
+   "name": "Industrial Relations Code, 2020",
+   "year": 2020,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [
+    {
+     "name": "Trade Unions Act, 1926"
+    },
+    {
+     "name": "Industrial Employment (Standing Orders) Act, 1946"
+    },
+    {
+     "name": "Industrial Disputes Act, 1947"
+    }
+   ],
+   "children": [
+    {
+     "id": "code-ir-2020.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "code-ir-2020.rules1",
+     "kind": "rules",
+     "title": "Industrial Relations (Central) Rules"
+    },
+    {
+     "id": "code-ir-2020.order1",
+     "kind": "order",
+     "title": "Model standing orders"
+    },
+    {
+     "id": "code-ir-2020.rules2",
+     "kind": "rules",
+     "title": "West Bengal rules under the Code"
+    }
+   ]
+  },
+  {
+   "id": "code-ss-2020",
+   "name": "Code on Social Security, 2020",
+   "year": 2020,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [
+    {
+     "name": "Employees' Compensation Act, 1923"
+    },
+    {
+     "name": "Employees' State Insurance Act, 1948"
+    },
+    {
+     "name": "Employees' Provident Funds and Miscellaneous Provisions Act, 1952"
+    },
+    {
+     "name": "Employment Exchanges (Compulsory Notification of Vacancies) Act, 1959"
+    },
+    {
+     "name": "Maternity Benefit Act, 1961"
+    },
+    {
+     "name": "Payment of Gratuity Act, 1972"
+    },
+    {
+     "name": "Cine-Workers Welfare Fund Act, 1981"
+    },
+    {
+     "name": "Building and Other Construction Workers' Welfare Cess Act, 1996"
+    },
+    {
+     "name": "Unorganised Workers' Social Security Act, 2008"
+    }
+   ],
+   "children": [
+    {
+     "id": "code-ss-2020.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "code-ss-2020.sched1",
+     "kind": "sched",
+     "title": "Schedules 1 to 7"
+    },
+    {
+     "id": "code-ss-2020.rules1",
+     "kind": "rules",
+     "title": "Central rules and schemes (EPF, EPS, EDLI, ESI)"
+    },
+    {
+     "id": "code-ss-2020.rules2",
+     "kind": "rules",
+     "title": "West Bengal rules under the Code"
+    }
+   ]
+  },
+  {
+   "id": "code-osh-2020",
+   "name": "Occupational Safety, Health and Working Conditions Code, 2020",
+   "year": 2020,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 1,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [
+    {
+     "name": "Factories Act, 1948"
+    },
+    {
+     "name": "Plantations Labour Act, 1951"
+    },
+    {
+     "name": "Mines Act, 1952"
+    },
+    {
+     "name": "Working Journalists and other Newspaper Employees (Conditions of Service) and Miscellaneous Provisions Act, 1955"
+    },
+    {
+     "name": "Working Journalists (Fixation of Rates of Wages) Act, 1958"
+    },
+    {
+     "name": "Motor Transport Workers Act, 1961"
+    },
+    {
+     "name": "Beedi and Cigar Workers (Conditions of Employment) Act, 1966"
+    },
+    {
+     "name": "Contract Labour (Regulation and Abolition) Act, 1970"
+    },
+    {
+     "name": "Sales Promotion Employees (Conditions of Service) Act, 1976"
+    },
+    {
+     "name": "Inter-State Migrant Workmen (Regulation of Employment and Conditions of Service) Act, 1979"
+    },
+    {
+     "name": "Cine-Workers and Cinema Theatre Workers (Regulation of Employment) Act, 1981"
+    },
+    {
+     "name": "Dock Workers (Safety, Health and Welfare) Act, 1986"
+    },
+    {
+     "name": "Building and Other Construction Workers (Regulation of Employment and Conditions of Service) Act, 1996"
+    }
+   ],
+   "children": [
+    {
+     "id": "code-osh-2020.notif1",
+     "kind": "notif",
+     "title": "Commencement notifications"
+    },
+    {
+     "id": "code-osh-2020.sched1",
+     "kind": "sched",
+     "title": "Schedules"
+    },
+    {
+     "id": "code-osh-2020.rules1",
+     "kind": "rules",
+     "title": "Central rules under the Code"
+    },
+    {
+     "id": "code-osh-2020.rules2",
+     "kind": "rules",
+     "title": "West Bengal rules under the Code"
+    }
+   ]
+  },
+  {
+   "id": "rti-2005",
+   "name": "Right to Information Act, 2005",
+   "year": 2005,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Freedom of Information Act, 2002",
+     "id": null,
+     "wef": null
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "rti-2005.amend1",
+     "kind": "amend",
+     "title": "Right to Information (Amendment) Act, 2019"
+    },
+    {
+     "id": "rti-2005.amend2",
+     "kind": "amend",
+     "title": "Digital Personal Data Protection Act, 2023: amendment to the Act"
+    },
+    {
+     "id": "rti-2005.rules1",
+     "kind": "rules",
+     "title": "Right to Information Rules, 2012"
+    },
+    {
+     "id": "rti-2005.rules2",
+     "kind": "rules",
+     "title": "West Bengal RTI Rules"
+    }
+   ]
+  },
+  {
+   "id": "rfctlarr-2013",
+   "name": "Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act, 2013",
+   "year": 2013,
+   "jur": "C",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [
+    {
+     "name": "Land Acquisition Act, 1894",
+     "id": null,
+     "wef": "2014-01-01"
+    }
+   ],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "rfctlarr-2013.notif1",
+     "kind": "notif",
+     "title": "Commencement notification"
+    },
+    {
+     "id": "rfctlarr-2013.order1",
+     "kind": "order",
+     "title": "Removal of Difficulties Order, 2015"
+    },
+    {
+     "id": "rfctlarr-2013.rules1",
+     "kind": "rules",
+     "title": "Social Impact Assessment and Consent Rules, 2014"
+    },
+    {
+     "id": "rfctlarr-2013.rules2",
+     "kind": "rules",
+     "title": "Compensation, Rehabilitation and Resettlement and Development Plan Rules, 2015"
+    },
+    {
+     "id": "rfctlarr-2013.notif2",
+     "kind": "notif",
+     "title": "West Bengal rules and notifications"
+    }
+   ]
+  },
+  {
+   "id": "wbao-1972",
+   "name": "West Bengal Apartment Ownership Act, 1972",
+   "year": 1972,
+   "jur": "WB",
+   "tag": "in_force",
+   "wave": 2,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": [
+    {
+     "id": "wbao-1972.rules1",
+     "kind": "rules",
+     "title": "Rules under the Act"
+    },
+    {
+     "id": "wbao-1972.bye1",
+     "kind": "bye",
+     "title": "Bye-laws of an association of apartment owners"
+    },
+    {
+     "id": "wbao-1972.amend1",
+     "kind": "amend",
+     "title": "Amendment Acts"
+    },
+    {
+     "id": "wbao-1972.circ1",
+     "kind": "circ",
+     "title": "Circulars and notifications"
+    }
+   ]
+  },
+  {
+   "id": "wb-state-laws",
+   "name": "West Bengal State Acts and Rules (being listed)",
+   "year": null,
+   "jur": "WB",
+   "tag": "in_force",
+   "wave": 3,
+   "replaces": [],
+   "replaced_by": [],
+   "repeals": [],
+   "children": []
+  },
+  {
+   "id": "ipc-1860",
+   "name": "Indian Penal Code, 1860",
+   "year": 1860,
+   "jur": "C",
+   "tag": "repealed",
+   "wave": 4,
+   "replaces": [],
+   "replaced_by": [
+    {
+     "name": "Bharatiya Nyaya Sanhita, 2023",
+     "id": "bns-2023",
+     "wef": "2024-07-01"
+    }
+   ],
+   "repeals": [],
+   "children": []
+  },
+  {
+   "id": "crpc-1973",
+   "name": "Code of Criminal Procedure, 1973",
+   "year": 1973,
+   "jur": "C",
+   "tag": "repealed",
+   "wave": 4,
+   "replaces": [],
+   "replaced_by": [
+    {
+     "name": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+     "id": "bnss-2023",
+     "wef": "2024-07-01"
+    }
+   ],
+   "repeals": [],
+   "children": []
+  },
+  {
+   "id": "iea-1872",
+   "name": "Indian Evidence Act, 1872",
+   "year": 1872,
+   "jur": "C",
+   "tag": "repealed",
+   "wave": 4,
+   "replaces": [],
+   "replaced_by": [
+    {
+     "name": "Bharatiya Sakshya Adhiniyam, 2023",
+     "id": "bsa-2023",
+     "wef": "2024-07-01"
+    }
+   ],
+   "repeals": [],
+   "children": []
+  }
+ ]
+}
