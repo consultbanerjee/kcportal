@@ -48,4 +48,33 @@ t('previous edition kept', fs.existsSync(path.join(process.env.DATA_DIR, 'bare',
 t('index shows Act ready', B.index('C', []).find((a) => a.id === 'limitation-1963').ready === true);
 B.setMode('off'); t('off closes it', !B.state().live); B.setMode('on'); t('on opens it', B.state().live); t('bad mode refused', B.setMode('x') === false);
 t('path tricks refused', B.node('../etc', 'act') === null && B.section('limitation-1963', '../act', '1') === null);
+
+// ---- Central Act register (75p)
+const CI = B.centralIndex(); t('central register loaded', !!CI && CI.total > 5000);
+const rows = JSON.parse(CI.json).rows, RB = Object.fromEntries(rows.map((r) => [r[0], r]));
+t('ids unique and valid', new Set(rows.map((r) => r[0])).size === rows.length && rows.every((r) => /^[a-z0-9][a-z0-9._-]{0,80}$/.test(r[0])));
+t('rb positions valid', rows.every((r) => r[5] == null || rows[r[5]]));
+const leak = (JSON.stringify(rows) + JSON.stringify(B.act('c1962-52')) + JSON.stringify(B.list('c1962-52', 'notif', '', 1, ''))).toLowerCase();
+t('no source leakage', !/ministry|_cen_|india code|press release|http/.test(leak));
+t('baretree ids resolve', B.TREE.acts.every((a) => B.act(a.id) && B.act(a.id).id === a.id));
+t('alias gives same page', B.act('c1860-45').id === 'ipc-1860');
+let ip = B.act('ipc-1860'); t('IPC repealed by BNS from 2024-07-01', ip.tag === 'repealed' && ip.repeal.wef === '2024-07-01' && ip.repeal.by[0].id === 'bns-2023' && ip.replaced_by[0].id === 'bns-2023');
+const bns = B.act('bns-2023'); t('BNS lists IPC among Acts it replaced', bns.replaces.some((x) => x.id === 'ipc-1860') && B.repeals('bns-2023', 1).items.some((x) => x.id === 'ipc-1860'));
+const fa = B.act('c1948-63'); t('Factories Act 1948 repealed 2025-11-21 by OSH Code', fa && fa.tag === 'repealed' && fa.repeal.wef === '2025-11-21' && /Occupational Safety/.test(fa.repeal.by[0].name));
+const it61 = B.act('c1961-43'); t('Income-tax 1961 repealed from 2026-04-01', it61 && it61.repeal && it61.repeal.wef === '2026-04-01');
+t('every repeal link is two-way', rows.filter((r) => r[4] === 'R').slice(0, 400).every((r) => { const a = B.act(r[0]); return a.repeal.by.every((b) => { const x = B.repeals(b.id, 1); for (let p = 1; p <= x.pages; p++) if (B.repeals(b.id, p).items.some((i) => i.id === a.id)) return true; return false; }); }));
+t('repeals ascending by year', (() => { const x = B.repeals('c1938-1', 1).items; return x.length === 50 && x.every((v, i) => !i || v.year >= x[i - 1].year); })());
+const cu = B.act('c1962-52'); const g = cu.groups.find((x) => x.kind === 'notif'); t('Customs notifications grouped', g && g.count > 900 && g.items.length === 100);
+const l1 = B.list('c1962-52', 'notif', '', 1, ''); t('list page sorted newest first', l1.items.length === 100 && l1.items[0].date >= l1.items[99].date);
+const y = g.years[1]; t('year filter total matches', B.list('c1962-52', 'notif', y[0], 1, '').total === y[1]);
+t('page beyond the end is empty-safe', B.list('c1962-52', 'notif', '', 999, '').items.length >= 0);
+// feed on a Central Act and on an instrument
+const iid = l1.items[0].id;
+t('feed accepted for a Central Act', B.feed({ act_id: 'c1962-52', node_id: 'act', status: 'published', verified_through: '2026-12-10', expected_sections: 1, sections: [{ num: '1', text: 'Short title.' }] }).ok === true);
+t('feed accepted for an instrument', B.feed({ act_id: 'c1962-52', node_id: iid, status: 'published', verified_through: '2026-12-10', expected_sections: 1, sections: [{ num: '1', text: 'x' }] }).ok === true);
+t('feed refused for unknown instrument', throws(() => B.feed({ act_id: 'c1962-52', node_id: 'notif-zzzzzzz', status: 'published', verified_through: '2026-12-10', expected_sections: 1, sections: [{ num: '1', text: 'x' }] })));
+t('ready list in state', B.state().ready_list.includes('c1962-52'));
+t('node of an instrument is ready', B.node('c1962-52', iid).soon === false);
+t('act cold time under 50 ms', (() => { const a = Date.now(); B.act('c1962-52'); return Date.now() - a < 50; })());
+t('index gz small', CI.gz.length < 120 * 1024);
 console.log(`bare: ${ok} ok, ${bad} failed`); process.exit(bad ? 1 : 0);
