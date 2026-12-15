@@ -875,6 +875,7 @@
  "SCREEN /matters",
  "SCREEN /meeting/(\\d+)",
  "SCREEN /messages",
+ "SCREEN /control",
  "SCREEN /modules",
  "SCREEN /moves",
  "SCREEN /myfiles",

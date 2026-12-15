@@ -27,7 +27,7 @@ try:
     api(sa, 'POST', '/api/invite/'+sa_tok, {'password':'StrongPass123'}); s, j = api(sa, 'POST', '/api/login', {'email':'consultbanerjee@gmail.com','password':'StrongPass123','as':'superadmin'}); assert s == 200, j
 
     ad = None
-    PILLS = {'#/firms?tab=firms':3, '#/firms?tab=services':3, '#/enquiries':3, '#/firms?tab=billing':2, '#/firms?tab=usage':2, '#/firms?tab=caselaw':5, '#/engine':5, '#/vk':5, '#/sarthac':5, '#/statutes':5, '#/firms?tab=settings':3, '#/firms?tab=server':3, '#/modules':3, '#/journal':3, '#/activity':3, '#/account':3}
+    PILLS = {'#/control':4, '#/firms?tab=firms':4, '#/firms?tab=services':4, '#/enquiries':4, '#/firms?tab=billing':2, '#/firms?tab=usage':2, '#/firms?tab=caselaw':5, '#/engine':5, '#/vk':5, '#/sarthac':5, '#/statutes':5, '#/firms?tab=settings':3, '#/firms?tab=server':3, '#/modules':3, '#/journal':3, '#/activity':3, '#/account':3}
     fails = []
     def chk(c, m):
         if not c: fails.append(m)
