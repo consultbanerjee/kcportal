@@ -51,6 +51,8 @@ const signup = async (c, email, pw) => { const row = db.prepare('SELECT invite_t
   ok((await ad('GET', '/api/modules')).j.off.includes('letters'), '/api/modules lists letters in off');
   AI.setS(1, 'ctl_set', ''); AI.setS(0, 'ctl_off', 'moves');
   ok((await ad('GET', '/api/moves')).s === 403, 'platform default off gates every firm');
+  ok(CT.keyOfPath('/wm/list') === 'mail' && CT.keyOfPath('/chatfaq') === 'chats' && CT.keyOfPath('/voice-notes') === 'voice' && CT.keyOfPath('/appointments/4/join') === 'meet' && CT.keyOfPath('/invoices/9/pdf') === 'invsend' && CT.keyOfPath('/upi') === 'pay', 'new keys map (75e)');
+  ok(CT.keyOfPath('/public/invoice/abc') === null && CT.keyOfPath('/public/upi') === null && CT.keyOfPath('/public/booking/x/paid') === null && CT.keyOfPath('/payments/razorpay-webhook') === null && CT.keyOfPath('/invoices/9') === null, 'public pages, webhooks and the invoice record itself are never gated');
   AI.setS(1, 'ctl_set', JSON.stringify({ moves: 'on' }));
   ok((await ad('GET', '/api/moves')).s !== 403, 'firm override on beats default off');
   AI.setS(1, 'ctl_set', ''); AI.setS(0, 'ctl_off', '');
