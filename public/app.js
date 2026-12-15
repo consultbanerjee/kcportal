@@ -156,7 +156,7 @@ const SAGROUPS = [
   ['home', 'Home', [['#/dashboard', 'Overview'], ['#/board', 'Engines Board']], '#/dashboard'],
   ['firms', 'Firms', [['#/firms?tab=firms', 'Firms'], ['#/firms?tab=services', 'Services'], ['#/control', 'Control Centre'], ['#/enquiries', 'Enquiries']], '#/firms?tab=firms'],
   ['money', 'Money', [['#/firms?tab=billing', 'Billing'], ['#/firms?tab=usage', 'AI usage and cost']], '#/firms?tab=billing'],
-  ['data', 'Data', [['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/vk', 'Vakpati Data'], ['#/sarthac', 'SARTHAC'], ['#/statutes', 'Statute updates']], '#/firms?tab=caselaw'],
+  ['data', 'Data', [['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/vk', 'Vakpati Data'], ['#/sarthac', 'SARTHAC'], ['#/statutes', 'Statute updates'], ['#/fetchdesk', 'Fetch Desk'], ['#/lawmap-admin', 'Subject map queue'], ['#/judgments', 'Add judgments']], '#/firms?tab=caselaw'],
   ['platform', 'Platform', [['#/firms?tab=settings', 'Platform settings'], ['#/firms?tab=server', 'Server and renewals'], ['#/modules', 'Chapters']], '#/firms?tab=settings'],
   ['records', 'Records', [['#/journal', 'Build Journal'], ['#/activity', 'Activity log'], ['#/account', 'Account']], '#/journal'],
 ];
