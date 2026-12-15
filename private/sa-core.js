@@ -3,7 +3,7 @@
 const saTok = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' K' : String(n || 0));
 const SAT = [['firms', 'Firms'], ['services', 'Services (all firms)'], ['usage', 'AI usage and cost'], ['billing', 'Billing'], ['server', 'Server and renewals'], ['caselaw', 'Case law engine'], ['activity', 'Activity log'], ['modules', 'Chapters'], ['settings', 'Platform settings']];
 const saTabHref = (k) => (k === 'activity' ? '#/activity' : k === 'modules' ? '#/modules' : '#/firms?tab=' + k);
-const saTabsHtml = (tab) => `<h1>Settings</h1><div class="tabs">${SAT.map(([k, l]) => `<a href="${saTabHref(k)}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+const saTabsHtml = (tab) => (typeof saClassic === 'function' && !saClassic() ? '' : `<h1>Settings</h1><div class="tabs">${SAT.map(([k, l]) => `<a href="${saTabHref(k)}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>`);
 
 route(/^\/firms$/, async (_, p) => {
   const tab = SAT.some((t) => t[0] === p.get('tab') && t[0] !== 'activity') ? p.get('tab') : 'firms';

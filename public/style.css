@@ -796,3 +796,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 @media (max-width:820px){.jn-chip,.jn-links .btn,.jn .hs-foot a,.jn .hs-foot .btn{min-height:48px;display:inline-flex;align-items:center}.jn-chip{flex:1 1 auto;justify-content:center}}
 .jn .hs-foot>details,.jn .hs-foot>p,.jn .hs-foot>ul{flex-basis:100%;width:100%;margin:.2rem 0}
 .jn .hs-foot>ul.list li a{min-height:0}
+/* 75a: Super Admin compact sub-tab pills */
+.sapills{margin:0 0 .6rem}.sapills a{padding:.3rem .7rem;font-size:13px}
+/* 75a: wide tables scroll inside their card on phones instead of widening the page */
+@media(max-width:700px){.shell.sa .main table.tbl{display:block;max-width:100%;overflow-x:auto}}
