@@ -91,7 +91,7 @@ route(/^\/workspace(?:\/(\d+))?$/, async ([mid]) => {
   }
   const reload = () => { const h = location.hash; location.hash = '#/'; setTimeout(() => { location.hash = h; }, 30); };
   const draw = (k) => {
-    R.innerHTML = '<div class="wsh"><div>' + chip(d) + ' <span class="mono">' + esc((d.file_no || '') + ' · ' + (d.forum || '')) + '</span></div><h2>' + esc(d.title) + '</h2><div class="wsact"><a class="btn sm" href="#/matter/' + sel + '">Open full file</a><button class="btn sm" id="wscp">Copy link</button><button class="btn sm" onclick="window.print()">Print</button></div></div><div class="wstabs">' + tabs.map((t) => '<button data-t="' + t[0] + '"' + (t[0] === k ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div><div id="wsp">' + pane[k]() + '</div>';
+    R.innerHTML = '<div class="wsh"><div>' + chip(d) + ' <span class="mono">' + esc((d.file_no || '') + ' · ' + (d.forum || '')) + '</span></div><h2>' + esc(d.title) + '</h2><div class="wsact"><a class="btn sm" href="#/matter/' + sel + '">Open full file</a><button class="btn sm" id="wscp">Copy link</button><button class="btn sm" data-print>Print</button></div></div><div class="wstabs">' + tabs.map((t) => '<button data-t="' + t[0] + '"' + (t[0] === k ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div><div id="wsp">' + pane[k]() + '</div>';
     R.querySelectorAll('.wstabs [data-t]').forEach((x) => x.onclick = () => draw(x.dataset.t));
     $('#wscp').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(location.href); toast('Link copied'); };
     if ($('#wsics')) $('#wsics').onclick = ics;

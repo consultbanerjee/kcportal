@@ -32,13 +32,13 @@ route(/^\/$/, async (_m, p) => {
   if (!isClient() && typeof TABS7 !== 'undefined' && TABS7.on && TABS7.on() && !(p && p.get('view') === 'classic')) return TABS7.home(p);
   const d = await GET('/api/dashboard');
   if (isClient()) {
+    const ct = (h, n, label, alert) => `<a class="hstat${alert ? ' alert' : ''}" href="${h}"><b>${n || 0}</b><span>${label}</span></a>`;
     view(`${heroHtml(ME.name)}<div id="qod" class="qod"></div>
-      <div class="grid"><a class="stat" href="#/matters"><b>${d.matters}</b><span>Open cases</span></a>
-      <a class="stat" href="#/letters"><b>${d.unread_letters}</b><span>New letters</span></a>
-      <a class="stat" href="#/messages"><b>${d.unread_messages}</b><span>New messages</span></a>
-      <a class="stat ${d.due_paise ? 'alert' : ''}" href="#/invoices"><b>${inr(d.due_paise)}</b><span>Fees due</span></a></div>
-      <div class="card" style="margin-top:1rem"><h2>Next court dates</h2>${d.next_dates.length ? `<ul class="list">${d.next_dates.map((x) => `<li><a href="#/matter/${x.matter_id}">${esc(x.title)}</a><b>${dt(x.date)}</b></li>`).join('')}</ul>` : '<p class="mute">No upcoming dates recorded.</p>'}</div>
-      <div class="card"><div class="row sp"><h2>Consultations</h2><a class="btn sm" href="#/book">Book a call</a></div>${d.appointments.length ? `<ul class="list">${d.appointments.map((a) => `<li><span>${dtm(a.start_at)}</span><span>${sp(a.status)} ${a.meet_link ? `<a href="${esc(a.meet_link)}" target="_blank" rel="noopener">Join</a>` : ''}</span></li>`).join('')}</ul>` : '<p class="mute">None booked.</p>'}</div>`);
+      <div class="hstats">${ct('#/matters', d.matters, 'Open cases')}${ct('#/letters', d.unread_letters, 'New letters')}${ct('#/messages', d.unread_messages, 'New messages')}${ct('#/invoices', inr(d.due_paise), 'Fees due', d.due_paise)}</div>
+      <div class="hcols"><div>
+        <div class="card"><div class="row sp"><h2>Next court dates</h2><a class="btn sm ghost" href="#/matters">My cases</a></div>${d.next_dates.length ? `<ul class="list">${d.next_dates.map((x) => `<li><a href="#/matter/${x.matter_id}">${esc(x.title)}</a><b>${dt(x.date)}</b></li>`).join('')}</ul>` : '<p class="mute">No upcoming dates recorded.</p>'}</div>
+        <div class="card"><div class="row sp"><h2>Consultations</h2><a class="btn sm" href="#/book">Book a call</a></div>${d.appointments.length ? `<ul class="list">${d.appointments.map((a) => `<li><span>${dtm(a.start_at)}</span><span>${sp(a.status)} ${a.meet_link ? `<a href="${esc(a.meet_link)}" target="_blank" rel="noopener">Join</a>` : ''}</span></li>`).join('')}</ul>` : '<p class="mute">None booked.</p>'}</div></div>
+        <div class="card"><h2>Quick actions</h2><div class="qas"><a class="qa" href="#/messages">Message my advocate</a><a class="qa" href="#/myfiles">My files</a><a class="qa" href="#/letters">Letters</a><a class="qa" href="#/invoices">Fees and payments</a><a class="qa" href="#/book">Book a call</a></div></div></div>`);
     heroStart(); quoteStart();
     return;
   }
