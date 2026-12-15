@@ -148,11 +148,41 @@ async function embedPage(htmlUrl, jsUrl) {
 }
 route(/^\/statutes$/, () => embedPage('/statute-updates', '/statute-updates.js'), { only: ['superadmin'] });   // 7-tab shell: a firm user falls through to Statutes by subject
 route(/^\/sarthac$/, () => embedPage('/sarthac-admin', '/sarthac-admin.js'));
-const view = (html) => { const v = $('#view'); if (v) { v.innerHTML = html; window.scrollTo(0, 0); } return v; };
+const view = (html) => { const v = $('#view'); if (v) { v.innerHTML = (typeof saPills === 'function' ? saPills() : '') + html; window.scrollTo(0, 0); } return v; };
 function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.target.closest(sel); if (t && root.contains(t)) fn(e, t); }); }
 
+// Super Admin compact menu (release 75a): six groups, each with sub-tab pills. "Classic menu" in the left panel brings the old list back.
+const SAGROUPS = [
+  ['home', 'Home', [['#/dashboard', 'Overview']], '#/dashboard'],
+  ['firms', 'Firms', [['#/firms?tab=firms', 'Firms'], ['#/firms?tab=services', 'Services'], ['#/enquiries', 'Enquiries']], '#/firms?tab=firms'],
+  ['money', 'Money', [['#/firms?tab=billing', 'Billing'], ['#/firms?tab=usage', 'AI usage and cost']], '#/firms?tab=billing'],
+  ['data', 'Data', [['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/vk', 'Vakpati Data'], ['#/sarthac', 'SARTHAC'], ['#/statutes', 'Statute updates']], '#/firms?tab=caselaw'],
+  ['platform', 'Platform', [['#/firms?tab=settings', 'Platform settings'], ['#/firms?tab=server', 'Server and renewals'], ['#/modules', 'Chapters']], '#/firms?tab=settings'],
+  ['records', 'Records', [['#/journal', 'Build Journal'], ['#/activity', 'Activity log'], ['#/account', 'Account']], '#/journal'],
+];
+function saClassic() { try { return localStorage.getItem('kc-sa-classic') === '1'; } catch (e) { return false; } }
+function saPillOn(href, hash) {
+  const [hp, hq] = hash.split('?'), [pp, pq] = href.split('?');
+  if (hp !== pp) return false;
+  if (!pq) return true;
+  const want = new URLSearchParams(pq).get('tab'), got = new URLSearchParams(hq || '').get('tab') || 'firms';
+  return want === got;
+}
+function saGroupOf(hash) {
+  hash = hash || '#/dashboard';
+  if (/^#\/fcfg\//.test(hash)) return 'firms';
+  for (const g of SAGROUPS) if (g[2].some((x) => saPillOn(x[0], hash))) return g[0];
+  return /^#\/firms/.test(hash) ? 'firms' : 'home';
+}
+function saPills() {
+  if (!ME || ME.role !== 'superadmin' || saClassic()) return '';
+  const hash = location.hash || '#/dashboard', g = SAGROUPS.find((x) => x[0] === saGroupOf(hash));
+  if (!g || g[2].length < 2) return '';
+  return '<div class="tabs sapills">' + g[2].map((x) => `<a href="${x[0]}" class="${saPillOn(x[0], hash) ? 'on' : ''}">${x[1]}</a>`).join('') + '</div>';
+}
 // Each item is [href, label, group]. Items with a group are shown under that group's heading in the left panel.
 function allNavItems() {
+  if (ME.role === 'superadmin' && !saClassic()) return SAGROUPS.map((g) => [g[3], g[1]]);
   if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/vk', 'Vakpati Data'], ['#/enquiries', 'Enquiries'], ['#/journal', 'Build Journal'], ['#/sarthac', 'SARTHAC petitions'], ['#/account', 'Account']];
   if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Chat'], ['#/consent', 'Consent'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
   const r = ME.role, LG = 'Litigation', n = [['#/', 'Home']], pro = ['admin', 'advocate', 'staff'].includes(r), mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k);
@@ -288,14 +318,16 @@ function layout() {
   const items = navItems(), cur = location.hash.split('?')[0] || '#/', t7 = !!window.__TABS7;
   const full = location.hash, onCl = ME.role === 'superadmin' && /^#\/firms\?(.*&)?tab=caselaw/.test(full);
   const active0 = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
-  const active = (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
-  if (t7) TABS7.draw(); else $('#app').innerHTML = `<div class="shell"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
+  const saNew = ME.role === 'superadmin' && !saClassic();
+  const active = saNew ? (h) => (saGroupOf(h) === saGroupOf(full) ? 'on' : '') : (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
+  if (t7) TABS7.draw(); else $('#app').innerHTML = `<div class="shell${ME.role === 'superadmin' ? ' sa' : ''}"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
     ${navHtml(items, active)}
-    <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a></div></nav>
+    <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a>${ME.role === 'superadmin' ? `<br><a href="#" data-sa-toggle style="padding:0;display:inline;font-size:11px">${saClassic() ? 'New menu' : 'Classic menu'}</a>` : ''}</div></nav>
     <div style="flex:1;min-width:0"><div class="top"><b>${esc(FIRM)}</b>${isClient() || ME.role === 'superadmin' ? '' : '<button class="btn sm ghost" id="qf" type="button" title="Search everything (Ctrl+K)">Search</button>'}<span><a href="#/account">${esc(ME.name.split(' ')[0])}</a> · <a href="#/logout">Sign out</a></span></div>
     <main class="main" id="view"></main>${MODS.powered ? `<div class="mute noprint" style="text-align:center;padding:.6rem;font-size:10px">${esc(MODS.powered)}</div>` : ''}</div>
     <nav class="bottom">${items.slice(0, isClient() ? 6 : 20).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav></div>`;
+  $$('[data-sa-toggle]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); try { localStorage.setItem('kc-sa-classic', saClassic() ? '0' : '1'); } catch (x) {} location.hash = '#/dashboard'; go(); }; });
   $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; if (o) $$('.side .tg').forEach((u) => { if (u !== t && !u.nextElementSibling.hidden) { u.nextElementSibling.hidden = true; u.setAttribute('aria-expanded', false); $('.car', u).textContent = '▸'; try { localStorage.setItem('kc-nav-' + u.dataset.g, '0'); } catch (e) {} } }); b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}
     if (!seen) { show('Notice: your access will end', `<p>None of your cases with ${esc(FIRM)} is open at present.</p><p><b>Your access to this portal will end on ${esc(ME.access_notice.date)}.</b> Please download any papers you need before that date.</p><p class="mute">If you have a new matter, please contact the office.</p>`); try { sessionStorage.setItem('kc-acc-notice', ME.access_notice.until); } catch (e) {} } }
@@ -318,7 +350,7 @@ async function go() {
     if (r.yieldIfMe && ME && tabsOn0() && r.yieldIfMe(m)) continue;                  // 7-tab shell: public page steps aside for a signed-in user
     if (!r.public) {
       if (!ME) { location.hash = '#/login'; return; }
-      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|modules|control|history|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
       if (r.roles && !r.roles.includes(ME.role)) { layout(); view('<div class="card">You do not have access to this page.</div>'); return; }
       if (r.office && isClient()) { location.hash = '#/'; return; }
       if (r.client && !isClient()) { location.hash = '#/'; return; }
@@ -329,7 +361,7 @@ async function go() {
     return;
   }
   if (!ME) { location.hash = '#/login'; return; }
-  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|modules|control|history|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
   layout(); view('<div class="card">Page not found.</div>');
 }
 window.addEventListener('hashchange', go);
