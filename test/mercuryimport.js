@@ -14,10 +14,11 @@ const signup = async (c, email, pw) => { const row = db.prepare("SELECT invite_t
   await signup(ad, 'kclegal.in@gmail.com', 'StrongPass123');
   await ad('POST', '/api/users', { name: 'Adv One', email: 'a1@example.com', role: 'advocate' }); await signup(a1, 'a1@example.com', 'StrongPass123');
   const mk = (i, over) => Object.assign({ mid: 'm' + i, cnr: 'WBCHCA0100' + String(1000 + i) + '2023', caseNo: 'WPA ' + i + '/2023', title: 'A' + i + ' Vs B' + i, court: 'Calcutta High Court - Appellate Side', status: 'Pending', group: 'LISTED', listing: '18-12-2026', prev: '17-12-2026', added: '19-02-2026', pet: ['A' + i], res: ['B' + i], padv: ['Adv'], tags: ['T'] }, over || {});
-  const cases = [mk(1), mk(2, { group: 'DISPOSED', listing: '' }), mk(3, { cnr: '', group: 'NOT LISTED', listing: '', prev: '' })];
+  let r0; const cases = [mk(1), mk(2, { group: 'DISPOSED', listing: '' }), mk(3, { cnr: '', group: 'NOT LISTED', listing: '', prev: '' })];
   ok((await a1('POST', '/api/import/mercury', { cases })).s === 403, 'advocate cannot import');
   ok((await ad('POST', '/api/import/mercury', { cases: [] })).s === 400, 'empty refused');
-  let r = await ad('POST', '/api/import/mercury', { cases, dry: true }); ok(r.s === 200 && r.j.created === 3 && r.j.closed === 1 && r.j.withNextDate === 1, 'dry run counts');
+  r0 = await ad('POST', '/api/import/mercury', { cases: [mk(77)], firm_id: 999, dry: true }); ok(r0.s === 200 && r0.j.created === 1, 'firm admin cannot pick another firm (own firm used)');
+  let r; r = await ad('POST', '/api/import/mercury', { cases, dry: true }); ok(r.s === 200 && r.j.created === 3 && r.j.closed === 1 && r.j.withNextDate === 1, 'dry run counts');
   ok(db.prepare('SELECT COUNT(*) n FROM matters').get().n === 0, 'dry run writes nothing');
   r = await ad('POST', '/api/import/mercury', { cases }); ok(r.s === 200 && r.j.created === 3 && r.j.skipped === 0, 'import creates 3');
   const ms = db.prepare('SELECT * FROM matters ORDER BY id').all(); ok(ms.length === 3, 'three cases');
