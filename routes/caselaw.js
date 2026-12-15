@@ -122,9 +122,9 @@ module.exports = (app) => {
   });
   // put old 'claude' / 'draft-gemini' items back in the queue so the local-first flow takes them (owner 15.12.2026)
   app.post('/api/research/headnote-queue/requeue', L.office, EDIT, (req, res) => {
-    const from = String((req.body && req.body.status) || ''); if (!['claude', 'draft-gemini', 'failed', 'localfail'].includes(from)) return res.status(400).json({ error: 'status not allowed.' });
+    const from = String((req.body && req.body.status) || ''); if (!['claude', 'draft-gemini', 'failed', 'localfail', 'local-weak'].includes(from)) return res.status(400).json({ error: 'status not allowed.' });
     const lim = Math.min(2000, Math.max(1, parseInt(req.body.limit, 10) || 200));
-    const r = require('../db').db.prepare("UPDATE judgment_queue SET status='queued', tries=0, leased_at=NULL WHERE rowid IN (SELECT rowid FROM judgment_queue WHERE status=? LIMIT ?)").run(from, lim);
+    const dbx = require('../db').db; const r = dbx.prepare("UPDATE judgment_queue SET status=CASE WHEN EXISTS(SELECT 1 FROM hn_drafts h WHERE h.folder=judgment_queue.folder AND h.doc_id=judgment_queue.doc_id AND h.status='draft-local') THEN 'local-done' ELSE 'queued' END, tries=0, leased_at=NULL WHERE rowid IN (SELECT rowid FROM judgment_queue WHERE status=? LIMIT ?)").run(from, lim);
     res.json({ ok: true, requeued: r.changes });
   });
   app.post('/api/research/headnote-queue/:folder/:id', L.office, EDIT, async (req, res) => {
