@@ -257,6 +257,15 @@ module.exports = (app) => {
       res.json({ mode, via: j.via, more: !!j.more, ms: j.ms, courts: j.courts, n: (j.results || []).length, first: (j.results || []).slice(0, 8).map((x) => ({ folder: x.folder, id: x.id, court: x.court, date: x.decision_date, title: String(x.title || '').slice(0, 70) })) });
     } catch (e) { fail(res, e); }
   });
+  // Super Admin check (17.12.2026): can a search hit be opened? Searches, opens the first hits and reports found / not found with the text length - never the text itself
+  app.get('/api/platform/caselaw/opencheck', SA, async (req, res) => {
+    try {
+      const q = L.str(req.query.q, 200).trim() || 'the', mode = ['new', 'old'].includes(req.query.mode) ? req.query.mode : 'new';
+      const j = await SC.search(new URLSearchParams({ q, limit: '5' }), { mode }); const out = [];
+      for (const x of (j.results || []).slice(0, 5)) { const t0 = Date.now(); let r; try { const d = await getDoc(x.folder, x.id); r = d ? 'opened, ' + String(d.body || '').length + ' characters' : 'NOT FOUND'; } catch (e) { r = 'error: ' + e.message; } out.push({ folder: x.folder, id: x.id, title: String(x.title || '').slice(0, 50), result: r, ms: Date.now() - t0 }); }
+      res.json({ mode, via: j.via, n: out.length, opened: out.filter((o) => /^opened/.test(o.result)).length, items: out });
+    } catch (e) { fail(res, e); }
+  });
   app.get('/api/platform/caselaw/stats', SA, async (req, res) => { try { res.json(await sp('/stats' + (req.query.fresh === '1' ? '?fresh=1' : ''))); } catch (e) { fail(res, e); } });
   app.post('/api/platform/caselaw/engine/:action', SA, async (req, res) => {
     const a = req.params.action, b = req.body || {};
