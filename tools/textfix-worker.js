@@ -19,7 +19,7 @@
         for (let k = 0; k < 2 && !out; k++) {
           try {
             const g = await fetch('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt: 'need_num: ' + job.need_num + '\n\nPIECE:\n' + job.text, stream: false, format: 'json', options: { temperature: 0, num_ctx: 8000 } }) });
-            const o = JSON.parse((await g.json()).response); if (o && typeof o === 'object') out = o;
+            const o = JSON.parse(String((await g.json()).response).replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '')); if (o && typeof o === 'object') out = o;
           } catch (e) { out = null; }
         }
         const body = out ? { i: job.i, fixes: Array.isArray(out.fixes) ? out.fixes : [], starts: job.need_num && Array.isArray(out.starts) ? out.starts : [] } : { i: job.i, skip: 'no usable JSON' };
