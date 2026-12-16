@@ -475,7 +475,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       on($('#hout'), 'click', '[data-ai]', (e, b) => { if (SearchAI.usable()) SearchAI.adapter({ q: b.dataset.q, intent: b.dataset.ai, cards: $('#hout').innerText.slice(0, 4000) }); });
       if (typeof findWire === 'function') findWire($('#hout'));
       const q = p.get('q'); if (q) run(q); else if (window.matchMedia && window.matchMedia('(min-width:821px)').matches) inp.focus();
-      today($('#htoday'));
     }
 
     // "Today": expanded by default under the box (Home) and on Case Diary › Diary; at most 5 items (hearings today, tasks due); the open/closed choice is kept per person
