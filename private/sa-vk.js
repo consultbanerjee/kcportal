@@ -71,6 +71,7 @@ box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Text cleaning (OCR fixes and 
   };
   draw(); window.__vkT = setInterval(draw, 15000);
   vkMaster(box);
+  if (typeof vkDesk === 'function') vkDesk(box);
 }
 
 // Master status report panel (owner 16.12.2026): the last 30-minute reports written by the master chat, newest first, read only.
