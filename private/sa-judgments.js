@@ -4,7 +4,7 @@ route(/^\/judgments$/, async () => {
   const draw = async () => {
     let rows = [];
     try { const o = { q: $('#q').value.trim() }; ['pet', 'resp', 'judge', 'court', 'from', 'to'].forEach((k) => { const e = document.getElementById('ja_' + k); if (e && e.value.trim()) o[k] = e.value.trim(); }); rows = await GET('/api/judgments?' + qs(o)); } catch (e) { $('#res').innerHTML = '<p>' + esc(e.message) + '</p>'; return; }
-    $('#res').innerHTML = rows.length ? '<ul class="list">' + rows.map((j) => '<li><span><b>' + esc(j.title) + '</b><div class="mute">' + esc(j.court) + ' · ' + esc(j.case_no || '') + (j.decided_on ? ' · ' + dt(j.decided_on) : '') + '</div></span>' + (j.subject ? pill(j.subject) : '') + '</li>').join('') + '</ul>' : '<p class="mute">Nothing found.</p>';
+    $('#res').innerHTML = rows.length ? '<ul class="list">' + rows.map((j) => '<li><span style="flex:1;min-width:0"><b>' + esc(j.title) + '</b><div class="mute">' + esc(j.court) + ' · ' + esc(j.case_no || '') + (j.decided_on ? ' · ' + dt(j.decided_on) : '') + '</div>' + (j.subject ? '<div style="margin-top:.25rem"><span class="pill" style="white-space:normal;border-radius:10px">' + esc(j.subject) + '</span></div>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mute">Nothing found.</p>';
   };
   let tm; const go = () => { clearTimeout(tm); tm = setTimeout(draw, 300); }; $('#q').oninput = go; document.querySelectorAll('#jadv input').forEach((i) => { i.oninput = go; i.onchange = go; }); $('#ja_clear').onclick = () => { document.querySelectorAll('#jadv input').forEach((i) => { i.value = ''; }); go(); };
   draw();
