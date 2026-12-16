@@ -1,0 +1,32 @@
+// Judgment library Advanced search (release 76a): petitioner, respondent, judge, court, date from-to. No network.
+process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'kct-'));
+process.env.KC_NO_TIMERS = '1';
+const assert = require('assert'); let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+const db = require('../db').db || require('../db');
+const routes = {}; const app = new Proxy({}, { get: (_, m) => (p, ...h) => { routes[m.toUpperCase() + ' ' + p] = h; } });
+require('../routes/business')(app, (q, s, nx) => nx());
+const H = routes['GET /api/judgments']; ok(!!H, 'route registered');
+const run = (role, tenant, query) => new Promise((res) => { H[H.length - 1]({ user: { role, tenant_id: tenant }, query }, { json: res, status() { return this; } }); });
+const ins = db.prepare('INSERT INTO judgments (tenant_id,court,case_no,title,judge,decided_on,citation,subject,summary) VALUES (1,?,?,?,?,?,?,?,?)');
+ins.run('Supreme Court of India', 'WP 1/2015', 'Bhartiya Mazdoor Sangh v. State of U.P.', 'Justice A', '2015-03-04', '', 'labour', 'wages held');
+ins.run('Calcutta High Court', 'WP 2/2018', 'Ram Kumar v. Bhartiya Mazdoor Sangh', 'Justice B', '2018-07-09', '', 'labour', 'union held');
+ins.run('Supreme Court of India', 'CA 3/2020', 'ABC Ltd. vs. XYZ', 'Justice A and Justice C', '2020-05-05', '', 'arbitration', 'arbitration clause survives');
+ins.run('Supreme Court of India', 'CA 4/2021', 'No Date Case v. State', '', null, '', 'x', 'y');
+(async () => {
+  const t = async (r, q) => (await run(r, 1, q)).map((x) => x.case_no).sort().join(',');
+  ok((await run('admin', 1, {})).length === 4, 'no filter lists all');
+  ok(await t('admin', { pet: 'bhartiya' }) === 'WP 1/2015', 'petitioner side only');
+  ok(await t('admin', { resp: 'bhartiya' }) === 'WP 2/2018', 'respondent side only');
+  ok(await t('admin', { pet: 'abc' }) === 'CA 3/2020', 'vs. is split too');
+  ok(await t('admin', { judge: 'justice a' }) === 'CA 3/2020,WP 1/2015', 'judge');
+  ok(await t('admin', { court: 'calcutta' }) === 'WP 2/2018', 'court');
+  ok(await t('admin', { from: '2018-01-01', to: '2020-12-31' }) === 'CA 3/2020,WP 2/2018', 'date range');
+  ok(await t('admin', { from: '2019-01-01' }) === 'CA 3/2020,CA 4/2021'.replace(',CA 4/2021', ''), 'from only drops undated and older');
+  ok(await t('admin', { to: '2016-01-01' }) === 'WP 1/2015', 'to only');
+  ok(await t('admin', { q: 'arbitration', court: 'supreme' }) === 'CA 3/2020', 'search words plus filter');
+  ok(await t('admin', { pet: 'bhartiya', from: '2018-01-01' }) === '', 'filters combine (and)');
+  ok((await t('admin', { from: 'garbage; drop table' })).split(',').length === 4, 'bad date is ignored, not injected');
+  ok((await run('superadmin', 99, { pet: 'bhartiya' })).length === 1, 'super admin reads the KC LEGAL library with filters');
+  ok((await run('admin', 2, { pet: 'bhartiya' })).length === 0, 'other firm sees nothing of tenant 1');
+  console.log('judgadv: ' + n + ' checks passed'); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
