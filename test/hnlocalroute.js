@@ -9,6 +9,7 @@ const srv = app.listen(0, async () => {
   const base = 'http://127.0.0.1:' + srv.address().port; const tok = AI.getS(0, 'hnlocal_token', '') || (() => { const t = 'tok' + Date.now(); AI.setS(0, 'hnlocal_token', t); return t; })();
   const O = 'http://127.0.0.1:11434'; const H = { 'X-HN-Token': tok, Origin: O };
   try {
+    AI.setS(0, 'hn_win_from', '0'); AI.setS(0, 'hn_win_to', '24'); AI.setS(0, 'hn_mac_yield', '1');
     let r = await fetch(base + '/api/hnlocal/next', { headers: { Origin: O } }); ok(r.status === 403, 'no token refused');
     r = await fetch(base + '/api/hnlocal/next?t=' + tok, { headers: { Origin: O } }); ok(r.status === 403, 'token in the URL is not accepted');
     r = await fetch(base + '/api/hnlocal/next', { headers: H }); let j = await r.json(); ok(j.empty === true, 'empty queue');
@@ -21,6 +22,10 @@ const srv = app.listen(0, async () => {
     r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.empty, 'not handed out twice');
     HN.enqueue('SC', 12, 20); r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.id === '12' && j.yield === 0, 'opened or downloaded item runs at full speed');
     AI.setS(0, 'hn_mac_yield', '2'); HN.enqueue('SC', 13, 10); r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.id === '13' && j.yield === 2, 'yield setting is honoured');
+    { const h = new Date(Date.now() + 19800000).getUTCHours(), a0 = (h + 3) % 22; AI.setS(0, 'hn_win_from', String(a0)); AI.setS(0, 'hn_win_to', String(a0 + 1));
+      HN.enqueue('SC', 15, 10); r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.empty === true && j.window === false, 'outside the headnote window a campaign item is not handed out');
+      HN.enqueue('SC', 16, 20); r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.id === '16' && j.yield === 0, 'opened or downloaded item is served outside the window');
+      AI.setS(0, 'hn_win_from', '0'); AI.setS(0, 'hn_win_to', '24'); db.prepare("UPDATE judgment_queue SET status='skipped' WHERE doc_id IN ('15','16')").run(); }
     HN.enqueue('SC', 14, 20); r = await fetch(base + '/api/hnlocal/urgent', { headers: H }); j = await r.json(); ok(j.urgent === 1, 'urgent count');
     db.prepare("UPDATE judgment_queue SET status='skipped' WHERE doc_id='14'").run();
     AI.setS(0, 'hn_mac_yield', '1'); db.prepare("UPDATE judgment_queue SET status='skipped' WHERE doc_id IN ('12','13')").run();
