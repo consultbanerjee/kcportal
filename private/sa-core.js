@@ -1,4 +1,28 @@
 'use strict';
+/* ===== Engine status ball (owner 16.12.2026, release 76e): green and spinning = running, red and still = idle or no status. Green and red only. ===== */
+// engDot(key, state, label, tip): state true = running, false = idle, null/undefined = no status field (red, tooltip "no status").
+function engDot(key, state, label, tip) {
+  const on = state === true, none = state === null || state === undefined;
+  const t = none ? 'no status' : (tip ? tip + ': ' : '') + (on ? 'running' : 'idle');
+  return '<span class="engst ' + (on ? 'on' : 'off') + '" data-eng="' + esc(key) + '" role="img" aria-label="' + esc((label ? label + ': ' : '') + (none ? 'no status' : on ? 'running' : 'idle')) + '" title="' + esc(t) + '"><i></i>' + (label ? '<span>' + esc(label) + '</span>' : '') + '</span>';
+}
+// change every ball with this key in place (no page redraw)
+function engSet(key, state, tip, label) {
+  const on = state === true, none = state === null || state === undefined;
+  document.querySelectorAll('[data-eng]').forEach((el) => {
+    if (el.dataset.eng !== key) return;
+    el.className = 'engst ' + (on ? 'on' : 'off');
+    el.title = none ? 'no status' : (tip ? tip + ': ' : '') + (on ? 'running' : 'idle');
+    const sp = el.querySelector('span'); if (sp && label !== undefined) sp.textContent = label;
+    el.setAttribute('aria-label', (sp ? sp.textContent + ': ' : '') + (none ? 'no status' : on ? 'running' : 'idle'));
+  });
+}
+// poll every 15 seconds while the page is open; stops by itself when the address leaves pageRe
+function engPoll(key, pageRe, fn, ms) {
+  const P = window.__engP || (window.__engP = {});
+  if (P[key]) clearInterval(P[key]);
+  P[key] = setInterval(() => { if (!pageRe.test(location.hash) || !document.querySelector('[data-eng^="' + key + ':"]')) { clearInterval(P[key]); delete P[key]; return; } if (document.hidden) return; Promise.resolve().then(fn).catch(() => {}); }, ms || 15000);
+}
 /* ===== Super Admin: firms, plans and modules, Claude switch, token meter, subscription billing, platform settings ===== */
 const saTok = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' K' : String(n || 0));
 const SAT = [['firms', 'Firms'], ['services', 'Services (all firms)'], ['usage', 'AI usage and cost'], ['billing', 'Billing'], ['server', 'Server and renewals'], ['caselaw', 'Case law engine'], ['activity', 'Activity log'], ['modules', 'Chapters'], ['settings', 'Platform settings']];
@@ -203,16 +227,16 @@ async function saCaselaw(head) {
   const TIERS = [['off', 'Off'], ['meta', 'Search data only'], ['full', 'Search + PDFs + full text']];
   const draw = (S) => {
     const r = S.run, d = S.drive, st = S.settings;
-    $('#cle').innerHTML = `<div class="card"><div class="row sp"><h2>Status</h2><span>${r.running ? pill('working on ' + r.current + (r.progress ? ' · ' + r.progress + ' files this run' : ''), 'ok') : r.paused ? pill('paused', 'warn') : pill('idle')} ${d.connected ? pill('Drive · ' + (d.email || 'connected'), 'ok') : pill('Cloud drive not connected', 'bad')}</span></div>
+    $('#cle').innerHTML = `<div class="card"><div class="row sp"><h2>Status</h2><span>${engDot('cl:run', !!r.running, 'Case law engine')} ${r.running ? pill('working on ' + r.current + (r.progress ? ' · ' + r.progress + ' files this run' : ''), 'ok') : r.paused ? pill('paused', 'warn') : pill('idle')} ${d.connected ? pill('Drive · ' + (d.email || 'connected'), 'ok') : pill('Cloud drive not connected', 'bad')}</span></div>
       <p class="mute">Queue: ${r.queued.length ? esc(r.queued.join(', ')) : 'empty'} · Server disk free: ${r.free_gb} GB · Last daily run: ${esc(r.last_run || 'never')}</p>
       <div class="row"><button class="btn sm" data-a="run">Run all now</button><button class="btn sm ghost" data-a="pause" data-v="${r.paused ? 0 : 1}">${r.paused ? 'Resume' : 'Pause'}</button><button class="btn sm ghost" data-a="stop">Stop current</button></div></div>
-      <div class="card"><h2>Automatic daily update</h2>
+      <div class="card"><div class="row sp"><h2>Automatic daily update</h2>${engDot('cl:daily', !!r.running, 'Daily court update', 'one running flag for scheduled and manual runs')}</div>
       <div class="row"><label class="chk"><input type="checkbox" id="cau" ${st.auto ? 'checked' : ''}> Update every day at</label>
       <select id="chr">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === st.hour ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select> <span class="mute">Indian time</span>
       <label>Files at once</label><input id="ccn" type="number" min="1" max="12" value="${st.concurrency}" style="width:70px"><label>Stop PDFs if disk free below (GB)</label><input id="cgb" type="number" min="1" value="${st.min_free_gb}" style="width:70px"><button class="btn sm" id="cs">Save</button></div>
       <p class="mute">The schedule runs on the server by itself, day and night. Nothing here needs a person or an outside tool to stay switched on. cloud drive is linked on the search service's own page.</p></div>
       <div class="card"><h2>Courts and tribunals</h2><div class="tw"><table><tr><th>Court</th><th>What to collect</th><th>Records</th><th>PDFs in Drive</th><th>Last update</th><th></th></tr>
-      ${S.courts.map((c) => c.source === 'planned' ? `<tr><td>${esc(c.name)}</td><td colspan="5" class="mute">reader not built yet</td></tr>` : `<tr><td>${esc(c.name)} <span class="mute">${esc(c.folder)}</span></td><td><select data-court="${esc(c.code)}">${TIERS.map(([v, l]) => `<option value="${v}" ${c.tier === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td>${(c.docs || 0).toLocaleString('en-IN')}</td><td>${(c.pdfs || 0).toLocaleString('en-IN')}</td><td class="mute">${esc(c.last_sync || '—')} ${c.last_status && c.last_status !== 'ok' ? pill(c.last_status, 'warn') : ''}</td><td>${c.tier !== 'off' ? `<button class="btn sm ghost" data-a="run" data-code="${esc(c.code)}">Run</button>` : ''}</td></tr>`).join('')}</table></div></div>
+      ${S.courts.map((c) => c.source === 'planned' ? `<tr><td>${esc(c.name)}</td><td colspan="5" class="mute">reader not built yet</td></tr>` : `<tr><td>${c.tier !== 'off' ? engDot('cl:' + c.code, !!r.running && !!r.current && [c.code, c.name, c.folder].some((v) => v && String(v).toLowerCase() === String(r.current).toLowerCase()), '', c.name) + ' ' : ''}${esc(c.name)} <span class="mute">${esc(c.folder)}</span></td><td><select data-court="${esc(c.code)}">${TIERS.map(([v, l]) => `<option value="${v}" ${c.tier === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td>${(c.docs || 0).toLocaleString('en-IN')}</td><td>${(c.pdfs || 0).toLocaleString('en-IN')}</td><td class="mute">${esc(c.last_sync || '—')} ${c.last_status && c.last_status !== 'ok' ? pill(c.last_status, 'warn') : ''}</td><td>${c.tier !== 'off' ? `<button class="btn sm ghost" data-a="run" data-code="${esc(c.code)}">Run</button>` : ''}</td></tr>`).join('')}</table></div></div>
       <div class="card"><h2>Recent activity</h2><pre style="max-height:240px;overflow:auto;font-size:12px;white-space:pre-wrap">${esc(r.log.slice(-25).join('\n'))}</pre></div>`;
     $('#cle').querySelectorAll('[data-a]').forEach((b) => b.onclick = async () => { try { await POST('/api/platform/caselaw/engine/' + b.dataset.a, { code: b.dataset.code, paused: b.dataset.v === '1' }); toast('Done'); refresh(); } catch (e) { toast(e.message, true); } });
     $('#cle').querySelectorAll('[data-court]').forEach((sel) => sel.onchange = async () => { try { await POST('/api/platform/caselaw/engine/court', { code: sel.dataset.court, tier: sel.value }); toast('Saved'); refresh(); } catch (e) { toast(e.message, true); } });
