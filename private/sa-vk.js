@@ -69,6 +69,31 @@ box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Text cleaning (OCR fixes and 
 } catch (e) { box.innerHTML += '<p class="mute">Text cleaning counts: ' + esc(e.message) + '</p>'; }
   };
   draw(); window.__vkT = setInterval(draw, 20000);
+  vkMaster(box);
+}
+
+// Master status report panel (owner 16.12.2026): the last 30-minute reports written by the master chat, newest first, read only.
+function vkMaster(after) {
+  if (window.__vkM) { clearInterval(window.__vkM); window.__vkM = null; }
+  let m = document.getElementById('vkMaster');
+  if (!m) { m = document.createElement('div'); m.id = 'vkMaster'; m.className = 'card'; after.insertAdjacentElement('afterend', m); }
+  const open = window.__vkMopen || (window.__vkMopen = {});
+  const LBL = [['worker_jobs', 'Worker jobs, last 30 minutes'], ['cleaning', 'Cleaning'], ['downloads', 'Downloads'], ['bare_acts', 'Bare Acts'], ['rule_books', 'Rule books'], ['owner_queue', 'Owner queue']];
+  const show = (v) => (typeof v === 'string' ? esc(v) : '<code style="white-space:pre-wrap;word-break:break-word">' + esc(JSON.stringify(v, null, 1)) + '</code>');
+  const ist = (t) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  const draw = async () => {
+    if (!/^#\/vk/.test(location.hash) || !document.body.contains(m)) { clearInterval(window.__vkM); window.__vkM = null; return; }
+    let r; try { r = await GET('/api/masterstatus'); } catch (e) { m.innerHTML = '<h3 style="margin:0">Master status report</h3><p class="mute">' + esc(e.message) + '</p>'; return; }
+    const R = r.reports || [];
+    const age = R.length ? Math.round((Date.now() - new Date(R[0].time).getTime()) / 60000) : null;
+    m.innerHTML = '<div class="row sp"><h3 style="margin:0">Master status report</h3><span class="mute">' + (R.length ? 'latest ' + ist(R[0].time) + ' IST, ' + age + ' minutes ago' + (age > 45 ? ' <b style="color:#b00020">(late: one is due every 30 minutes)</b>' : '') : 'no report yet') + '; last ' + (r.keep || 48) + ' kept, refreshes every minute</span></div>'
+      + (R.length ? R.map((x, i) => '<details data-mt="' + esc(x.time) + '"' + (open[x.time] === undefined ? (i === 0 ? ' open' : '') : (open[x.time] ? ' open' : '')) + ' style="margin:.4rem 0;border-top:1px solid #ddd;padding-top:.4rem"><summary><b>' + ist(x.time) + ' IST</b> <span class="mute">' + esc(String(x.text).split('\n')[0].slice(0, 110)) + '</span></summary>'
+        + '<div style="white-space:pre-wrap;margin:.4rem 0">' + esc(x.text) + '</div>'
+        + '<table class="tbl"><tbody>' + LBL.filter((l) => x[l[0]] !== undefined).map((l) => '<tr><td style="white-space:nowrap"><b>' + l[1] + '</b></td><td>' + show(x[l[0]]) + '</td></tr>').join('') + '</tbody></table></details>').join('')
+        : '<p class="mute">The master chat has not posted a report yet.</p>');
+    m.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => { open[d.dataset.mt] = d.open; }));
+  };
+  draw(); window.__vkM = setInterval(draw, 60000);
 }
 
 async function vkSources(head) {
