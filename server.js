@@ -187,6 +187,7 @@ require('./routes/scintake')(app);
 require('./routes/fetchdesk')(app);
 require('./routes/hnlocal')(app, { getDoc: (...a) => app.locals.getDoc(...a) });
 require('./routes/textfix')(app);
+require('./routes/masterstatus')(app);
 require('./routes/serverinfo')(app);
 require('./routes/guidelines')(app);
 require('./routes/finalaccts')(app);
