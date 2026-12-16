@@ -10,13 +10,15 @@ const fs = require('fs');
 const path = require('path');
 const AI = require('../aicore');
 const TF = require('../lib/textfix');
-const { db } = require('../lib');
+const L = require('../lib');
+const { db } = L;
 
 db.exec(`CREATE TABLE IF NOT EXISTS textfix_queue(court TEXT NOT NULL, doc_id TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'queued',
   leased_at TEXT, added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, tries INTEGER NOT NULL DEFAULT 0, note TEXT, total INTEGER, nextchunk INTEGER NOT NULL DEFAULT 0, need_num INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(court, doc_id));
   CREATE INDEX IF NOT EXISTS textfix_q ON textfix_queue(status, priority DESC, added_at);
   CREATE TABLE IF NOT EXISTS textfix_parts(court TEXT NOT NULL, doc_id TEXT NOT NULL, i INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(court, doc_id, i));`);
+try { db.exec('ALTER TABLE textfix_queue ADD COLUMN done_at TEXT'); } catch (e) { /* column already there */ }
 
 const COURTS = { SC: '1', CALHC: '2' }; // engine court ids
 const okCourt = (c) => Object.prototype.hasOwnProperty.call(COURTS, String(c));
@@ -45,7 +47,22 @@ module.exports = function (app, deps) {
   const auth = (req, res) => { cors(req, res); if (!same(req.get('x-hn-token') || '', token())) { res.status(403).json({ error: 'Token not valid.' }); return false; } return true; };
   for (const p of ['/api/textfix/next', '/api/textfix/status', '/api/textfix/part/:court/:id']) app.options(p, (req, res) => { cors(req, res); res.status(204).end(); });
 
-  app.get('/api/textfix/status', (req, res) => { if (!auth(req, res)) return; res.json({ counts: db.prepare('SELECT court, status, count(*) n FROM textfix_queue GROUP BY court, status').all() }); });
+  // progress for Super Admin > Vakpati Data: pending, done, per hour, and whether the worker is alive
+  const adminData = () => {
+    const one = (sql) => { try { return db.prepare(sql).get().n || 0; } catch (e) { return 0; } };
+    const queue = {}, by_court = {};
+    for (const r of db.prepare('SELECT court, status, count(*) n FROM textfix_queue GROUP BY court, status').all()) { queue[r.status] = (queue[r.status] || 0) + r.n; (by_court[r.court] = by_court[r.court] || {})[r.status] = r.n; }
+    const hourly = db.prepare("SELECT strftime('%Y-%m-%d %H', done_at) h, count(*) n, sum(court='SC') sc, sum(court='CALHC') hc FROM textfix_queue WHERE status='done' AND done_at >= datetime('now','-26 hours') GROUP BY h ORDER BY h DESC").all();
+    const last = db.prepare("SELECT max(done_at) t FROM textfix_queue WHERE status='done'").get().t || '';
+    const cur = db.prepare("SELECT court, doc_id, nextchunk, total, leased_at FROM textfix_queue WHERE status='leased' ORDER BY leased_at DESC LIMIT 1").get() || null;
+    const alive = one("SELECT count(*) n FROM textfix_queue WHERE status='leased' AND leased_at >= datetime('now','-10 minutes')") > 0;
+    const range = db.prepare("SELECT min(priority) a, max(priority) b FROM textfix_queue WHERE status='queued'").get();
+    return ({ hourly, at: new Date().toISOString(), queue, by_court, done_today: one("SELECT count(*) n FROM textfix_queue WHERE status='done' AND done_at >= datetime('now','start of day')"), done_hour: one("SELECT count(*) n FROM textfix_queue WHERE status='done' AND done_at >= datetime('now','-1 hour')"), last_done: last, current: cur, working: alive, next_priority: range && range.b });
+  };
+  app.get('/api/textfix/status', (req, res) => {
+    if (req.get('x-hn-token')) { if (!auth(req, res)) return; return res.json({ counts: db.prepare('SELECT court, status, count(*) n FROM textfix_queue GROUP BY court, status').all() }); }
+    return L.need('superadmin')(req, res, () => res.json(adminData()));
+  });
 
   app.get('/api/textfix/next', async (req, res) => {
     if (!auth(req, res)) return;
@@ -93,7 +110,7 @@ module.exports = function (app, deps) {
       const tmp = path.join(outDir(court), id + '.json.tmp');
       fs.writeFileSync(tmp, JSON.stringify({ court, id: String(id), numbered: out.numbered, paras: out.paras, fixes: out.applied, rejected_fixes: out.rejected, text_clean: out.text, made: new Date().toISOString() }));
       fs.renameSync(tmp, path.join(outDir(court), id + '.json'));
-      db.prepare("UPDATE textfix_queue SET status='done', note=? WHERE court=? AND doc_id=?").run((out.numbered ? 'numbered ' + out.paras + '; ' : '') + out.applied.length + ' fixes', court, String(id));
+      db.prepare("UPDATE textfix_queue SET status='done', done_at=datetime('now'), note=? WHERE court=? AND doc_id=?").run((out.numbered ? 'numbered ' + out.paras + '; ' : '') + out.applied.length + ' fixes', court, String(id));
       db.prepare('DELETE FROM textfix_parts WHERE court=? AND doc_id=?').run(court, String(id));
       res.json({ ok: true, done: true, numbered: out.numbered, paras: out.paras, fixes: out.applied.length });
     } catch (e) { res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
