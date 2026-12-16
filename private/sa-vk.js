@@ -53,6 +53,20 @@ function vkLive() {
         return '<tr><td>' + t.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + '</td><td><b>' + ((x.total || 0) - (p.total || 0)) + '</b></td><td>' + dl(/^local$/) + '</td><td>' + dl(/gemini/) + '</td><td>' + dl(/claude/) + '</td><td>' + (x.total || 0) + '</td><td>' + (x.working == null ? '' : x.working) + '</td><td>' + ((x.queue || {}).queued || 0) + '</td></tr>'; }).join('')
         : '<tr><td colspan="8" class="mute">The first hourly line appears after the second hour mark.</td></tr>')
       + '</tbody></table></div>';
+// text cleaning (OCR fixes and paragraph numbers): pending, done and hourly figures (owner 16.12.2026)
+try {
+const t = await GET('/api/textfix/status'), tq = t.queue || {}, tc = t.by_court || {}, TH = t.hourly || [], cur = t.current;
+const pend = n(tq, 'queued') + n(tq, 'leased');
+box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Text cleaning (OCR fixes and paragraph numbers): ' + (t.working ? '<b style="color:#1b7f3b">working</b>' : '<b style="color:#b00020">not working</b>') + '</h3>'
++ '<div style="overflow-x:auto"><table class="tbl"><tbody>'
++ '<tr><td><b>Judgements cleaned</b></td><td><b>' + n(tq, 'done') + '</b> in all; <b>' + (t.done_today || 0) + '</b> today; ' + (t.done_hour || 0) + ' in the last hour; last one ' + (t.last_done ? esc(String(t.last_done).slice(0, 16)) + ' UTC' : 'none yet') + '</td></tr>'
++ '<tr><td><b>Pending</b></td><td><b>' + pend + '</b> (Supreme Court ' + (n(tc.SC, 'queued') + n(tc.SC, 'leased')) + ', Calcutta High Court ' + (n(tc.CALHC, 'queued') + n(tc.CALHC, 'leased')) + '); skipped ' + n(tq, 'skip') + '; failed ' + n(tq, 'failed') + '</td></tr>'
++ '<tr><td>Working on now</td><td>' + (cur ? esc(cur.court) + ' ' + esc(cur.doc_id) + ', piece ' + (cur.nextchunk + 1) + ' of ' + (cur.total || '?') : 'nothing at this moment') + '</td></tr>'
++ '<tr><td>Order</td><td>Newest decision date first, then earlier years in reverse. Cleaned text goes to the Drive folder Clean_Numbered.</td></tr>'
++ '</tbody></table></div><h3 style="margin:.9rem 0 .3rem">Text cleaning, hourly report</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Hour (IST)</th><th>Cleaned</th><th>Supreme Court</th><th>Calcutta High Court</th></tr></thead><tbody>'
++ (TH.length ? TH.map((x) => '<tr><td>' + new Date(x.h.replace(' ', 'T') + ':00:00Z').toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + '</td><td><b>' + x.n + '</b></td><td>' + (x.sc || 0) + '</td><td>' + (x.hc || 0) + '</td></tr>').join('') : '<tr><td colspan="4" class="mute">No judgement finished yet.</td></tr>')
++ '</tbody></table></div>';
+} catch (e) { box.innerHTML += '<p class="mute">Text cleaning counts: ' + esc(e.message) + '</p>'; }
   };
   draw(); window.__vkT = setInterval(draw, 20000);
 }
