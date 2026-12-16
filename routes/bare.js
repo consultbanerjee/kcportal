@@ -33,6 +33,13 @@ module.exports = (app) => {
   });
   // A to Z index; jur=C (Central) or WB (State, with ?state=WB). Names from the statutes engine are added when it answers.
   app.get('/api/bare/index', gate, W(async (req, res) => {
+    if (req.query.jur === 'T') { // Courts and Tribunals: one small cached file, filtered in the browser
+      const ti = B.tribunalIndex(); if (!ti) return res.status(503).json({ error: 'Courts and Tribunals list is not available.' });
+      res.set({ ETag: ti.etag, 'Cache-Control': 'private, max-age=3600', 'Content-Type': 'application/json; charset=utf-8', Vary: 'Accept-Encoding' });
+      if (String(req.headers['if-none-match'] || '').replace(/^W\//, '') === ti.etag) return res.status(304).end();
+      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { res.set('Content-Encoding', 'gzip'); return res.send(ti.gz); }
+      return res.send(ti.json);
+    }
     if (req.query.jur !== 'S') { // Central: the whole register in one small cached file; filtering and sorting happen in the browser
       const ci = B.centralIndex();
       if (ci) {
