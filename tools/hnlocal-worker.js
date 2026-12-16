@@ -36,7 +36,8 @@
         }
         const body = out && out.headnote ? { data: out, model: MODEL } : { skip: 'local model gave no usable JSON' };
         const p = await fetch(window.HN_BASE + '/api/hnlocal/put/' + encodeURIComponent(job.folder) + '/' + encodeURIComponent(job.id), { method: 'POST', headers: { ...H(), 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
-        const pj = await p.json().catch(() => ({})); window.HN_DONE++; log(`${job.folder}/${job.id} ${Math.round((Date.now() - t0) / 1000)}s ${p.status} ${(pj.checks || []).length ? 'checks:' + pj.checks.length : 'ok'}`);
+        const pj = await p.json().catch(() => ({})); window.HN_DONE++; const gap = Math.min(180000, Math.round((Date.now() - t0) * (job.yield == null ? 1 : Number(job.yield) || 0))); window.HN_YIELD = gap; log(`${job.folder}/${job.id} ${Math.round((Date.now() - t0) / 1000)}s ${p.status} ${(pj.checks || []).length ? 'checks:' + pj.checks.length : 'ok'}${gap ? ' wait ' + Math.round(gap / 1000) + 's' : ''}`);
+        for (let w = 0; w < gap && !window.HN_STOP; w += 15000) { await sleep(Math.min(15000, gap - w)); try { const u = await (await fetch(window.HN_BASE + '/api/hnlocal/urgent', { headers: H() })).json(); if (u.urgent > 0) break; } catch (e) { /* keep waiting */ } } // leave the model to the other worker; an opened or landmark item ends the wait
       } catch (e) { log('error ' + String(e.message || e).slice(0, 80)); await sleep(30000); }
     }
     window.HN_RUNNING = false; log('stopped');
