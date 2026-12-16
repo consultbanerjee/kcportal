@@ -807,3 +807,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 .na-l{border-radius:0 28px 28px 0}
 .na-r{right:0;border-radius:28px 0 0 28px}
 @media print{.navarrow{display:none!important}}
+
+/* engine status ball (release 76e): green ring spinning = running; solid red = idle or no status; CSS only */
+.engst{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap;vertical-align:middle}
+.engst>i{display:inline-block;flex:none;box-sizing:border-box;width:12px;height:12px;border-radius:50%;background:var(--bad,#b3261e);position:relative}
+.engst.on>i{background:transparent;border:2px solid rgba(31,122,77,.28);border-top-color:var(--ok,#1f7a4d);animation:engspin .9s linear infinite}
+.engst.on>i::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--ok,#1f7a4d)}
+@keyframes engspin{to{transform:rotate(360deg)}}
+@keyframes engpulse{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.engst.on>i{animation:engpulse 1.8s ease-in-out infinite}}
