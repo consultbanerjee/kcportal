@@ -41,6 +41,18 @@ function vkLive() {
       + '<tr><td>Gemini</td><td>' + (g.on ? 'on' : 'off') + (g.key ? '' : ', no key') + '; today: ' + todayG + (g.cap ? ' (cap ' + g.cap + ')' : '') + (g.out && g.out.length ? '; daily quota used up' : '') + '</td></tr>'
       + '<tr><td>Local model last draft</td><td>' + alive + '</td></tr>'
       + '</tbody></table></div>';
+    // engines working and their output, then the hourly report (owner 16.12.2026)
+    const rp = r.report || {}, E = rp.engines || [];
+    box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Engines: ' + (rp.working || 0) + ' of ' + E.length + ' working</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Engine</th><th>Job</th><th>Working</th><th>Output (all)</th><th>Last hour</th><th>Note</th></tr></thead><tbody>'
+      + E.map((e) => '<tr><td>' + esc(e.name) + '</td><td class="mute">' + esc(e.role) + '</td><td>' + (e.working ? '<b style="color:#1b7f3b">Yes</b>' : '<b style="color:#b00020">No</b>') + '</td><td>' + (e.total || 0) + '</td><td>' + (e.hour == null ? (e.calls_today || 0) + ' calls today' : e.hour) + '</td><td class="mute">' + esc(e.note || '') + '</td></tr>').join('')
+      + '</tbody></table></div><p class="mute">Lists: Gemini ' + JSON.stringify((rp.lanes || {}).gemini || {}).replace(/[{}"]/g, '') + '; Claude (landmarks) ' + JSON.stringify((rp.lanes || {}).claude || {}).replace(/[{}"]/g, '') + '</p>';
+    const H = r.hourly || [], sum = (o, re) => Object.keys(o || {}).filter((k) => re.test(k)).reduce((a, k) => a + o[k], 0);
+    box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Hourly report</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Hour (IST)</th><th>Headnotes finished</th><th>Local</th><th>Gemini</th><th>Claude</th><th>Total so far</th><th>Engines working</th><th>Queue waiting</th></tr></thead><tbody>'
+      + (H.length > 1 ? H.slice(0, H.length - 1).map((x, i) => { const p = H[i + 1], bp = x.by_provider || {}, pp = p.by_provider || {};
+        const dl = (re) => sum(bp, re) - sum(pp, re); const t = new Date(x.hour + ':00:00Z');
+        return '<tr><td>' + t.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + '</td><td><b>' + ((x.total || 0) - (p.total || 0)) + '</b></td><td>' + dl(/^local$/) + '</td><td>' + dl(/gemini/) + '</td><td>' + dl(/claude/) + '</td><td>' + (x.total || 0) + '</td><td>' + (x.working == null ? '' : x.working) + '</td><td>' + ((x.queue || {}).queued || 0) + '</td></tr>'; }).join('')
+        : '<tr><td colspan="8" class="mute">The first hourly line appears after the second hour mark.</td></tr>')
+      + '</tbody></table></div>';
   };
   draw(); window.__vkT = setInterval(draw, 20000);
 }
