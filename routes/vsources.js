@@ -148,7 +148,8 @@ module.exports = (app, deps) => {
       notes_hour: one("SELECT count(*) n FROM judgment_notes WHERE created_at >= datetime('now','-1 hour')"),
       drafts: grp('SELECT status k, count(*) n FROM hn_drafts GROUP BY status'),
       last_local: (() => { try { return db.prepare("SELECT max(created_at) t FROM hn_drafts WHERE status='draft-local'").get().t || ''; } catch (e) { return ''; } })(),
-      gemini: g, at: new Date().toISOString() });
+      gemini: g, report: (() => { try { return require('../lib/hndraft').engineReport(); } catch (e) { return null; } })(),
+      hourly: (() => { try { return require('../lib/hndraft').hourly(26); } catch (e) { return []; } })(), at: new Date().toISOString() });
   });
   app.get('/api/platform/vk/summary', SA, (req, res) => {
     const c = {}; for (const r of db.prepare('SELECT link_state s, count(*) n FROM vk_sources WHERE active=1 GROUP BY link_state').all()) c[r.s || 'new'] = r.n;
