@@ -167,6 +167,7 @@
  "GET /api/hearings/board",
  "GET /api/hnlocal/next",
  "GET /api/hnlocal/status",
+ "GET /api/hnlocal/urgent",
  "GET /api/home-extra",
  "GET /api/invite/:token",
  "GET /api/invoices",

@@ -242,7 +242,7 @@ async function setup(c, invite, pw) { const tok = invite.split('/').pop(); retur
   r = await staff('GET', '/api/reports/final'); ok(r.s === 403, 'staff blocked from accounts');
 
   // judgments
-  r = await adv('POST', '/api/judgments', { court: 'Supreme Court', title: 'ABC v. XYZ', case_no: 'CA 1/2020', summary: 'Held that arbitration clause survives novation', subject: 'Arbitration', decided_on: '2020-05-05' }); ok(r.s === 200, 'judgment add');
+  r = await sa('POST', '/api/judgments', { court: 'Supreme Court', title: 'ABC v. XYZ', case_no: 'CA 1/2020', summary: 'Held that arbitration clause survives novation', subject: 'Arbitration', decided_on: '2020-05-05' }); ok(r.s === 200, 'judgment add');
   r = await adv('GET', '/api/judgments?q=arbitrat'); ok(r.j.length === 1 && /arbitrat/i.test(r.j[0].snippet), 'FTS prefix search');
   r = await adv('GET', '/api/judgments?q=%22%29%20OR%20' ); ok(r.s === 200, 'FTS injection safe');
   r = await cl('GET', '/api/judgments'); ok(r.s === 403, 'client blocked from judgments');

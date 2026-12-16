@@ -23,7 +23,7 @@ const Q = require('../routes/quote');
   ok((await a1('GET', '/api/quote')).s === 200 && (await sa('GET', '/api/quote')).s === 200 && (await client()('GET', '/api/quote')).s === 401, 'quote for everyone who is signed in');
   // research
   const cid = (await ad('POST', '/api/clients', { name: 'Res Client' })).j.id;
-  await ad('POST', '/api/judgments', { court: 'Supreme Court of India', title: 'State of X v. Y', case_no: 'CA 12/2020', citation: '(2020) 5 SCC 1', judge: 'Justice Z', subject: 'Section 138 NI Act cheque dishonour', summary: 'test', decided_on: '2020-01-02' });
+  await sa('POST', '/api/judgments', { court: 'Supreme Court of India', title: 'State of X v. Y', case_no: 'CA 12/2020', citation: '(2020) 5 SCC 1', judge: 'Justice Z', subject: 'Section 138 NI Act cheque dishonour', summary: 'test', decided_on: '2020-01-02' });
   let r = await ad('GET', '/api/research/search?mode=keyword&q=cheque'); ok(r.s === 200 && r.j.judgments.length === 1 && r.j.sources.length >= 4, 'keyword search');
   ok((await ad('GET', '/api/research/search?mode=citation&q=5 SCC')).j.judgments.length === 1, 'citation search');
   ok((await ad('GET', '/api/research/search?mode=judge&q=Justice Z')).j.judgments.length === 1, 'judge search');
