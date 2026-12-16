@@ -23,13 +23,19 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 // the local model is small: shorter shape, same rules (HN.SYSTEM) plus the plain list of Acts and sections
 const LOCAL_SYSTEM = HN.SYSTEM + '\n- Also list in "statutes" every Act, Code, Rules or Article of the Constitution the judgment applies, with the section numbers as written; do not list one that the judgment only mentions in passing.';
 
+// The Mac's one local model is shared with the judgment-cleaning worker of another chat (owner 16.12.2026: "you decide").
+// User-triggered and landmark items (priority >= 15) run at full speed; campaign items make the worker wait yield x (time the job took) before the next one,
+// so the headnote worker uses at most about half the model and the cleaning worker keeps the rest. Setting hn_mac_yield (0 to 4) changes it with no change on the Mac.
+const yieldFor = (priority) => { if (Number(priority) >= 15) return 0; const v = Number(AI.getS(0, 'hn_mac_yield', '1')); return Number.isFinite(v) ? Math.min(4, Math.max(0, v)) : 1; };
+
 module.exports = function (app, deps) {
   const getDoc = deps && deps.getDoc;
   const ORIGINS = ['http://127.0.0.1:11434', 'http://localhost:11434'];
   const cors = (req, res) => { if (ORIGINS.includes(req.headers.origin)) res.set({ 'Access-Control-Allow-Origin': req.headers.origin, 'Vary': 'Origin' }); res.set({ 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-HN-Token', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Max-Age': '600' }); };
   const auth = (req, res, quiet) => { cors(req, res); if (!same(req.get('x-hn-token') || '', token())) { res.status(403).json({ error: 'Token not valid.' }); return false; } if (!quiet) AI.setS(0, 'hnlocal_seen', String(Date.now())); return true; };
-  for (const p of ['/api/hnlocal/next', '/api/hnlocal/status', '/api/hnlocal/put/:folder/:id']) app.options(p, (req, res) => { cors(req, res); res.status(204).end(); });
+  for (const p of ['/api/hnlocal/next', '/api/hnlocal/status', '/api/hnlocal/urgent', '/api/hnlocal/put/:folder/:id']) app.options(p, (req, res) => { cors(req, res); res.status(204).end(); });
 
+  app.get('/api/hnlocal/urgent', (req, res) => { if (!auth(req, res, true)) return; res.json({ urgent: db.prepare("SELECT count(*) c FROM judgment_queue WHERE status='queued' AND priority>=15").get().c }); });
   app.get('/api/hnlocal/status', (req, res) => { if (!auth(req, res, true)) return; res.json({ campaign: HD.campaignState(), counts: HN.counts(), notes: db.prepare("SELECT status, substr(note,1,300) n, count(*) c FROM judgment_queue WHERE status IN ('local-weak','failed','localfail') AND note IS NOT NULL GROUP BY status, substr(note,1,120) ORDER BY c DESC LIMIT 25").all() }); });
 
   app.get('/api/hnlocal/next', async (req, res) => {
@@ -38,13 +44,13 @@ module.exports = function (app, deps) {
       // an item the Mac took more than 30 minutes ago and never returned goes back to the queue
       db.prepare("UPDATE judgment_queue SET status='queued' WHERE status='ldrafting' AND leased_at < datetime('now','-30 minutes')").run();
       for (let n = 0; n < 8; n++) {
-        const q = db.prepare("SELECT folder, doc_id FROM judgment_queue WHERE status='queued' ORDER BY priority DESC, added_at LIMIT 1").get();
+        const q = db.prepare("SELECT folder, doc_id, priority FROM judgment_queue WHERE status='queued' ORDER BY priority DESC, added_at LIMIT 1").get();
         if (!q) return res.json({ empty: true });
         db.prepare("UPDATE judgment_queue SET status='ldrafting', leased_at=datetime('now') WHERE folder=? AND doc_id=?").run(q.folder, q.doc_id);
         let d = null; try { d = await getDoc('kn' + q.folder, q.doc_id); } catch (e) { db.prepare("UPDATE judgment_queue SET status='queued' WHERE folder=? AND doc_id=?").run(q.folder, q.doc_id); return res.status(503).json({ error: 'Judgment store not reachable; try again.' }); }
         if (!d || !d.body || String(d.body).length < 400) { HN.done(q.folder, q.doc_id, 'skipped', 'no text'); continue; }
         const body = String(d.body); const cut = body.length > CUT ? body.slice(0, CUT * 0.75) + '\n\n[...middle of the judgment left out for length...]\n\n' + body.slice(-CUT * 0.25) : body;
-        return res.json({ folder: q.folder, id: q.doc_id, system: LOCAL_SYSTEM, shape: HN.SHAPE, paras: [...HD.paraNumbers(body)].length ? Math.max(...HD.paraNumbers(body)) : 0,
+        return res.json({ yield: yieldFor(q.priority), folder: q.folder, id: q.doc_id, system: LOCAL_SYSTEM, shape: HN.SHAPE, paras: [...HD.paraNumbers(body)].length ? Math.max(...HD.paraNumbers(body)) : 0,
           meta: { court: d.court_name || d.court || '', title: d.title || '', date: d.decision_date || '', case_no: d.case_no || '', bench: d.judge || '' }, body: cut, reference: [(() => { try { return require('../lib/lawreport').parse(d).headnote || ''; } catch (e) { return ''; } })(), HN.refGet(q.folder, q.doc_id)].filter(Boolean).join('\n').slice(0, 6000) });
       }
       res.json({ empty: true });
