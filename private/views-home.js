@@ -469,7 +469,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       f.onsubmit = (e) => { e.preventDefault(); submit(); };
       const follow = scopeWire(inp);
       inp.addEventListener('input', () => { const c = follow(), h = $('#hhint'); if (h) h.textContent = inp.value.trim().length > 1 && HINT[c.intent] ? 'Looks like: ' + HINT[c.intent] : ''; });
-      micWire(inp, submit); recentDraw(inp);
+      micWire(inp, submit);
       on($('#hout'), 'click', '[data-retry]', () => run(inp.value.trim() || p.get('q') || ''));
       on($('#hout'), 'click', '[data-alt]', (e, b) => { try { runAlt(JSON.parse(b.dataset.alt)); } catch (x) { /* bad button */ } });
       on($('#hout'), 'click', '[data-ai]', (e, b) => { if (SearchAI.usable()) SearchAI.adapter({ q: b.dataset.q, intent: b.dataset.ai, cards: $('#hout').innerText.slice(0, 4000) }); });
