@@ -3,6 +3,7 @@
 const ENG_LBL = { landmark: 'Landmark judgments', sc: 'Supreme Court', calhc: 'High Court (first priority court)', other: 'Others' };
 const ENG_ST = { pending: 'Waiting', exported: 'Sent to Claude', done: 'Read', error: 'Failed' };
 route(/^\/engine$/, async (_, q) => {
+  location.replace('#/vk'); return; /* old engine retired 10.12.2026; Claude reading is now the headnote worker on Vakpati Data */
   const tab = q.get('tab') || 'plan';
   const tabs = [['plan', 'Schedule'], ['queue', 'Queue'], ['results', 'Results']];
   const head = `<h1>Claude reading schedule</h1><p class="mute">Claude reads judgments in the case-law engine and writes verified notes (headnote, issues, held). Landmarks are read first, then the Supreme Court, then the High Courts.</p>
