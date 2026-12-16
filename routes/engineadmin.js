@@ -6,7 +6,7 @@
 const PRIORITY = ['landmark', 'sc', 'calhc'];
 const BUCKETS = ['landmark', 'sc', 'calhc', 'other'];
 const STATES = ['pending', 'exported', 'done', 'error'];
-const ENGINE_URL = () => String(process.env.ENGINE_URL || 'http://127.0.0.1:3200').replace(/\/+$/, '');
+const ENGINE_URL = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://127.0.0.1:3200').replace(/\/+$/, '');
 
 // Settings are checked here as well as in the engine, so a wrong value never leaves the portal.
 function cleanSettings(b) {
@@ -30,7 +30,7 @@ module.exports = (app, deps) => {
 
   async function eng(method, path, body) {
     const h = { 'content-type': 'application/json' };
-    if (process.env.ENGINE_TOKEN) h['x-engine-token'] = process.env.ENGINE_TOKEN;
+    if (process.env.ENGINE_TOKEN || process.env.KC_ENGINE_TOKEN) h['x-engine-token'] = process.env.ENGINE_TOKEN || process.env.KC_ENGINE_TOKEN;
     let r;
     try { r = await fetchFn(ENGINE_URL() + '/v1/admin/claude' + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) }); }
     catch (e) { const x = new Error('The search engine is not answering. Please try again in a minute.'); x.status = 502; throw x; }
