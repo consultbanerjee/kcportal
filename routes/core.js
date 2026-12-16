@@ -14,6 +14,22 @@ const refName = (v) => L.str(v, 100).replace(/[\/\\]/g, '-').replace(/\s+/g, ' '
 
 module.exports = (app) => {
   const T = (req) => req.user.tenant_id;
+  // ---------- New case: court index (our own stored lists; nothing is loaded from eCourts while a user picks a court) ----------
+  try { db.exec('ALTER TABLE matters ADD COLUMN court_json TEXT'); } catch (e) { /* already there */ }
+  const UNASSIGNED = 'Unassigned (tag a client)';
+  const unassignedClient = (tenant) => {
+    const c = db.prepare('SELECT id FROM clients WHERE tenant_id=? AND name=?').get(tenant, UNASSIGNED);
+    if (c) return c.id;
+    return db.prepare('INSERT INTO clients(tenant_id,name,notes) VALUES (?,?,?)').run(tenant, UNASSIGNED, 'System holder for cases created without a client. Open the case and tag it to a client.').lastInsertRowid;
+  };
+  let CIX_CACHE = null;
+  app.get('/api/courtindex', L.requireLogin, (req, res) => {
+    try {
+      if (!CIX_CACHE) { const f = path.join(__dirname, '..', 'data', 'courtindex.json'); CIX_CACHE = { body: fs.readFileSync(f), etag: '"ci-' + fs.statSync(f).mtimeMs + '"' }; }
+      if (req.headers['if-none-match'] === CIX_CACHE.etag) return res.status(304).end();
+      res.set({ 'Content-Type': 'application/json; charset=utf-8', ETag: CIX_CACHE.etag, 'Cache-Control': 'private, max-age=86400' }).send(CIX_CACHE.body);
+    } catch (e) { res.status(500).json({ error: 'Court index is not available.' }); }
+  });
   app.get('/api/references', L.office, (req, res) => res.json(db.prepare("SELECT reference AS name, COUNT(*) AS clients FROM clients WHERE tenant_id=? AND reference IS NOT NULL AND reference<>'' GROUP BY lower(reference) ORDER BY reference").all(T(req))));
 
   // ---------- Clients ----------
@@ -48,6 +64,7 @@ module.exports = (app) => {
   app.put('/api/clients/:id', L.need('admin', 'advocate', 'staff'), (req, res) => {
     const c = db.prepare('SELECT * FROM clients WHERE id=? AND tenant_id=?').get(req.params.id, T(req));
     if (!c) return res.status(404).json({ error: 'Not found.' });
+    if (c.name === UNASSIGNED) return res.status(400).json({ error: 'This is the holder for cases without a client. Tag the case to a real client instead.' });
     db.prepare('UPDATE clients SET name=?,email=?,phone=?,address=?,notes=?,reference=? WHERE id=?').run(
       L.str(req.body.name || c.name, 150), L.str(req.body.email ?? c.email, 200).toLowerCase(), L.str(req.body.phone ?? c.phone, 30),
       L.str(req.body.address ?? c.address, 400), L.str(req.body.notes ?? c.notes, 1000), req.body.reference === undefined ? c.reference : refName(req.body.reference), c.id);
@@ -58,6 +75,7 @@ module.exports = (app) => {
   app.post('/api/clients/:id/login', L.need('admin', 'advocate', 'staff'), (req, res) => {
     const c = db.prepare('SELECT * FROM clients WHERE id=? AND tenant_id=?').get(req.params.id, T(req));
     if (!c) return res.status(404).json({ error: 'Not found.' });
+    if (c.name === UNASSIGNED) return res.status(400).json({ error: 'This is the holder for cases without a client. Tag the case to a real client instead.' });
     const email = L.str(req.body.email || c.email, 200).toLowerCase();
     if (!L.must(res, /^\S+@\S+\.\S+$/.test(email), 'A valid email is needed for the client login.')) return;
     let u = db.prepare('SELECT * FROM users WHERE client_id=?').get(c.id);
@@ -91,15 +109,18 @@ module.exports = (app) => {
   });
 
   app.post('/api/matters', L.need('admin', 'advocate', 'staff'), (req, res) => {
-    const client = db.prepare('SELECT id FROM clients WHERE id=? AND tenant_id=?').get(L.int(req.body.client_id), T(req));
+    // A client is optional: a case made without one is held under "Unassigned" and tagged to a client later (owner, 17.12.2026).
+    const given = L.int(req.body.client_id);
+    const client = given ? db.prepare('SELECT id FROM clients WHERE id=? AND tenant_id=?').get(given, T(req)) : { id: unassignedClient(T(req)) };
     const title = L.str(req.body.title, 250);
-    if (!L.must(res, client && title, 'Choose a client and enter the matter title.')) return;
+    if (!L.must(res, client && title, 'Enter the case title.')) return;
+    let courtJson = null; if (req.body.court) { try { courtJson = JSON.stringify(JSON.parse(String(req.body.court).slice(0, 6000))); } catch (e) { courtJson = null; } }
     // Opening a file needs no client consent (owner, 13.12.2026); consent is asked only when the client logs in to the portal.
     const { n, year } = nextNumber(T(req), 'matter');
     const file_no = `${(db.prepare('SELECT prefix FROM tenants WHERE id=?').get(T(req)) || {}).prefix || 'KC'}/M/${pad(n)}/${year}`;
-    const r = db.prepare(`INSERT INTO matters(tenant_id,client_id,file_no,title,forum,case_no,opposite_party,stage,assigned_to,summary,created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(T(req), client.id, file_no, title, L.str(req.body.forum, 200), L.str(req.body.case_no, 100),
-      L.str(req.body.opposite_party, 250), L.str(req.body.stage, 100), L.int(req.body.assigned_to), L.str(req.body.summary, 3000), req.user.id);
+    const r = db.prepare(`INSERT INTO matters(tenant_id,client_id,file_no,title,forum,case_no,opposite_party,stage,assigned_to,summary,created_by,court_json)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(T(req), client.id, file_no, title, L.str(req.body.forum, 200), L.str(req.body.case_no, 100),
+      L.str(req.body.opposite_party, 250), L.str(req.body.stage, 100), L.int(req.body.assigned_to), L.str(req.body.summary, 3000), req.user.id, courtJson);
     audit(T(req), req.user.id, 'matter_created', 'matter', r.lastInsertRowid, file_no, L.ip(req));
     try { require('./causelist').onCase(r.lastInsertRowid); } catch (e) {}
     res.json({ id: r.lastInsertRowid, file_no });
@@ -119,6 +140,7 @@ module.exports = (app) => {
   app.get('/api/matters/:id', L.requireLogin, (req, res) => {
     const m = loadMatter(req, res); if (!m) return;
     const cli = isClient(req.user);
+    m.unassigned = m.client_name === UNASSIGNED ? 1 : 0;
     m.hearings = db.prepare('SELECT * FROM hearings WHERE matter_id=? ORDER BY hearing_date DESC').all(m.id);
     m.documents = db.prepare(`SELECT id,name,size,created_at,client_visible,by_client FROM fs_nodes WHERE matter_id=? AND kind='file' AND deleted_at IS NULL ${cli ? 'AND client_visible=1' : ''} ORDER BY id DESC`).all(m.id);
     if (cli && db.prepare('SELECT share_blocked b FROM clients WHERE id=?').get(m.client_id).b) m.documents = m.documents.filter((d) => d.by_client);
@@ -131,6 +153,25 @@ module.exports = (app) => {
     m.invoices = (!cli && m.my_level !== 'full') ? [] : (cli ? db.prepare(`SELECT id,inv_no,inv_date,status,total_paise FROM invoices WHERE matter_id=? AND status NOT IN ('draft','cancelled')`) :
       db.prepare('SELECT id,inv_no,inv_date,status,total_paise FROM invoices WHERE matter_id=?')).all(m.id);
     res.json(m);
+  });
+
+  // Tag a case to a client after it has been imported. Everything filed against the case moves with it.
+  app.put('/api/matters/:id/client', L.need('admin', 'advocate', 'staff'), (req, res) => {
+    const m = loadMatter(req, res, 'full'); if (!m) return;
+    if (!L.must(res, m.client_name === UNASSIGNED, 'Only a case without a client can be tagged here.')) return;
+    const c = db.prepare('SELECT id,name FROM clients WHERE id=? AND tenant_id=?').get(L.int(req.body.client_id), T(req));
+    if (!L.must(res, c && c.name !== UNASSIGNED, 'Choose a client.')) return;
+    const tx = db.transaction(() => {
+      db.prepare('UPDATE matters SET client_id=? WHERE id=?').run(c.id, m.id);
+      for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map((x) => x.name)) {
+        if (t === 'matters' || t === 'fs_nodes') continue;
+        const cols = db.prepare(`PRAGMA table_info(${t})`).all().map((x) => x.name);
+        if (cols.includes('matter_id') && cols.includes('client_id')) db.prepare(`UPDATE ${t} SET client_id=? WHERE matter_id=?`).run(c.id, m.id);
+      }
+    });
+    tx();
+    audit(T(req), req.user.id, 'matter_tagged_client', 'matter', m.id, c.name, L.ip(req));
+    res.json({ ok: true });
   });
 
   app.put('/api/matters/:id', L.need('admin', 'advocate', 'staff'), (req, res) => {
