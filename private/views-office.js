@@ -92,12 +92,127 @@ async function addClient() {
   });
 }
 
+/* ===== New case: pick the court first (our own stored index, nothing is loaded from eCourts), then that court's own search boxes.
+   No client is chosen here: a case is created under "Unassigned" and tagged to a client later (or when opened from a client page). ===== */
+let CIX = null;
+const courtIndex = async () => CIX || (CIX = await GET('/api/courtindex'));
+const CYEARS = (() => { const a = []; for (let y = new Date().getFullYear(); y >= 1950; y--) a.push([y, y]); return a; })();
+const CCOURT_TYPES = ['Supreme Court', 'High Court', 'District Court', 'Tribunal', 'Forum', 'Others'];
+function courtPlan(ix, S) {
+  const P = { dd: [], keys: [], ct: [], forum: '', note: '', ok: 1, cap: '' }, num = (v) => (v === '' || v == null ? -1 : +v);
+  const mk = (label, name, list) => P.dd.push({ label, name, opts: list, val: S[name] });
+  if (S.type === 'Supreme Court') { P.keys = ix.kinds.sc; P.ct = ix.sc.ct; P.forum = 'Supreme Court of India'; P.cap = ix.sc.cap; }
+  else if (S.type === 'High Court') {
+    mk('High Court', 'a', ix.hc.map((h, i) => [i, h.n]));
+    const h = ix.hc[num(S.a)];
+    if (h) {
+      if (h.b.length > 1) mk('Bench / side', 'b', h.b.map((b, i) => [i, b.n]));
+      const b = h.b.length === 1 ? h.b[0] : h.b[num(S.b)];
+      if (b) { P.ct = b.ct || []; P.keys = h.own ? ix.kinds.hcown : ix.kinds.hc; P.forum = h.n + (h.b.length > 1 ? ' - ' + b.n : ''); P.ok = h.own ? 0 : 1; P.cap = h.own ? 'This High Court runs its own site; its boxes are not read yet.' : ix.hcCap; }
+    }
+  } else if (S.type === 'District Court') {
+    mk('State', 'a', ix.dc.st.map((s, i) => [i, s.n]));
+    const st = ix.dc.st[num(S.a)];
+    if (st) { mk('District', 'b', st.d.map((d, i) => [i, d.n]));
+      const d = st.d[num(S.b)];
+      if (d) { mk('Court complex', 'c', d.x.map((x, i) => [i, x[1]]));
+        const x = d.x[num(S.c)];
+        if (x) { P.ct = ix.dc.ct[x[2]] || []; P.keys = ix.kinds.dc; P.forum = x[1].trim() + ', ' + d.n + ', ' + st.n; P.cap = ix.dcCap; } } }
+  } else if (S.type === 'Tribunal' || S.type === 'Forum') {
+    const L = S.type === 'Tribunal' ? ix.tr : ix.fo;
+    mk(S.type, 'a', L.map((t, i) => [i, t.n]));
+    const t = L[num(S.a)];
+    if (t) {
+      if (t.b && t.b.length > 1) mk(t.lbl || 'Bench', 'b', t.b.map((b, i) => [i, b[1]]));
+      const b = t.b && t.b.length ? (t.b.length === 1 ? t.b[0] : t.b[num(S.b)]) : null;
+      if (t.b && t.b.length > 1 && !b) return P;
+      let d = null;
+      if (b && t.d && t.d[b[0]]) { mk(t.lbl2 || 'District', 'c', t.d[b[0]].map((x, i) => [i, x[1]])); d = t.d[b[0]][num(S.c)]; if (!d) return P; }
+      const cts = (b && t.ctb && t.ctb[b[0]]) || t.ct || [];
+      P.ct = cts; P.keys = t.keys; P.ok = t.ok; P.cap = t.cap || ''; P.note = t.note || '';
+      P.forum = t.n + (b && t.b.length > 1 ? ' - ' + b[1] : '') + (d ? ' - ' + d[1] : '');
+    }
+  } else if (S.type === 'Others') { P.keys = ix.kinds.oth; P.forum = ''; P.ok = 0; P.cap = 'Free text, as before. No court lookup.'; }
+  return P;
+}
 async function newMatter(clientId) {
-  const fields = [];
-  if (!clientId) fields.push({ name: 'client_id', label: 'Client', type: 'select', options: [['', '— choose —'], ...await clientOpts(), NEW_CLIENT], required: true }, ...newClientFields());
-  fields.push({ name: 'title', label: 'Case title', required: true, ph: 'e.g. Ramesh Sharma v. State Bank of India' }, { name: 'forum', label: 'Court / forum' }, { name: 'case_no', label: 'Case number' },
-    { name: 'opposite_party', label: 'Opposite party' }, { name: 'stage', label: 'Stage' }, { name: 'assigned_to', label: 'Handled by', type: 'select', options: await teamOpts('— unassigned —') });
-  ask('New case', fields, 'Create', async (v) => { const cid = clientId || await resolveClient(v); const r = await POST('/api/matters', { ...v, client_id: cid }); location.hash = '#/matter/' + r.id; }); if (!clientId) wireNewClient();
+  const ix = await courtIndex(), team = await teamOpts('— unassigned —');
+  const S = { type: '', a: '', b: '', c: '', key: 0, vals: {} };
+  const o = document.createElement('div'); o.className = 'overlay';
+  o.innerHTML = `<form class="modal wide" novalidate><h3>New case</h3>
+    <label for="nc_title">Case title *</label><input id="nc_title" placeholder="e.g. Ramesh Sharma v. State Bank of India">
+    <label for="nc_type">Court / forum</label><select id="nc_type"><option value="">— select —</option>${CCOURT_TYPES.map((t) => `<option>${esc(t)}</option>`).join('')}</select>
+    <div id="nc_court"></div>
+    <label for="nc_opp">Opposite party</label><input id="nc_opp">
+    <label for="nc_stage">Stage</label><input id="nc_stage">
+    <label for="nc_by">Handled by</label><select id="nc_by">${team.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>
+    <p class="mute" style="font-size:12px;margin-top:.5rem">${clientId ? '' : 'No client is chosen here. After the case is imported, open it and tag it to a client.'}</p>
+    <p class="err" hidden></p><div class="row end" style="margin-top:1rem"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn">Create</button></div></form>`;
+  document.body.appendChild(o);
+  const form = $('form', o), err = $('.err', o), box = $('#nc_court', o), q = (id) => $(id, o);
+  const sel = (name, label, list, val, blank) => `<label>${esc(label)}</label><select data-n="${esc(name)}"><option value="">${esc(blank || '— select —')}</option>${list.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const draw = () => {
+    const P = courtPlan(ix, S), K = P.keys[Math.min(S.key, Math.max(P.keys.length - 1, 0))];
+    P.keys.length && K && K.f.forEach((f) => { if (S.vals[f.l] === undefined) { if (f.t === 'role') S.vals[f.l] = 'Petitioner'; if (f.t === 'status') S.vals[f.l] = 'Both'; } });
+    let h = P.dd.map((d) => sel('dd:' + d.name, d.label, d.opts, d.val)).join('');
+    if (P.keys.length) {
+      h += `<label>Search this court by</label><div class="row" style="gap:.4rem;flex-wrap:wrap">${P.keys.map((k, i) => `<button type="button" class="btn sm ${i === S.key ? '' : 'ghost'}" data-k="${i}">${esc(k.l)}${k.last ? ' <span style="font-weight:400;font-size:11px">(last resort)</span>' : ''}</button>`).join('')}</div>`;
+      h += `<div class="card" style="margin:.6rem 0;padding:.6rem .8rem">${K.f.map((f) => {
+        const n = 'f:' + f.l, v = S.vals[f.l] ?? '';
+        if (f.t === 'ct' && !P.ct.length) return `<label>${esc(f.l)}</label><input data-n="${esc(n)}" value="${esc(v)}" placeholder="type the case type, e.g. WPA">`;
+        if (f.t === 'ct') return sel(n, f.l, P.ct.map((c) => [c[1], c[1]]), v, '— select case type —');
+        if (f.t === 'year') return sel(n, f.l, CYEARS, v);
+        if (f.t === 'role') return sel(n, f.l, [['Petitioner', 'Petitioner'], ['Respondent', 'Respondent']], v || 'Petitioner', '—');
+        if (f.t === 'status') return sel(n, f.l, [['Pending', 'Pending'], ['Disposed', 'Disposed'], ['Both', 'Both']], v || 'Both', '—');
+        if (f.t === 'sel') return sel(n, f.l, (f.o || []).map((x) => [x, x]), v);
+        return `<label>${esc(f.l)}</label><input data-n="${esc(n)}" type="${f.t === 'date' ? 'date' : 'text'}" value="${esc(v)}" placeholder="${esc(f.ph || '')}">`;
+      }).join('')}${K.n ? `<div class="mute" style="font-size:12px;margin-top:.3rem">${esc(K.n)}</div>` : ''}</div>
+        <div class="mute" style="font-size:12px">${P.ok ? '' : 'Not read from the court site yet. '}${esc(P.cap)}${P.note ? ' ' + esc(P.note) : ''}</div>`;
+    }
+    box.innerHTML = h;
+    box.onchange = (e) => {
+      const n = e.target.dataset.n; if (!n) return;
+      if (n.startsWith('dd:')) { const k = n.slice(3); S[k] = e.target.value; if (k === 'a') { S.b = ''; S.c = ''; } if (k === 'b') S.c = ''; S.key = 0; S.vals = {}; draw(); }
+      else if (n.startsWith('f:')) S.vals[n.slice(2)] = e.target.value;
+    };
+    box.oninput = (e) => { const n = e.target.dataset.n; if (n && n.startsWith('f:') && e.target.tagName === 'INPUT') S.vals[n.slice(2)] = e.target.value; };
+    box.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { S.key = +b.dataset.k; S.vals = {}; draw(); } };
+  };
+  q('#nc_type').onchange = (e) => { S.type = e.target.value; S.a = S.b = S.c = ''; S.key = 0; S.vals = {}; draw(); };
+  const close = () => o.remove();
+  $('[data-x]', o).onclick = close; o.addEventListener('mousedown', (e) => { if (e.target === o) close(); });
+  q('#nc_title').focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const title = q('#nc_title').value.trim(); if (!title) { err.hidden = false; err.textContent = 'Case title is required.'; return; }
+    const P = courtPlan(ix, S), K = P.keys[Math.min(S.key, Math.max(P.keys.length - 1, 0))], V = S.vals;
+    let case_no = '';
+    if (K) {
+      const g = (l) => (V[l] || '').trim(), ctn = g('Case type'), no = g('Case number'), yr = g('Year');
+      if (K.k === 'cnr') case_no = g('CNR number');
+      else if (no && yr) case_no = (ctn ? ctn.split(' - ')[0].trim() + ' ' : '') + no + ' of ' + yr;
+      else if (no) case_no = (ctn ? ctn.split(' - ')[0].trim() + ' ' : '') + no;
+      else if (g('Diary number')) case_no = 'Diary ' + g('Diary number') + (g('Year') ? ' of ' + g('Year') : '');
+      else if (g('Filing number')) case_no = 'Filing ' + g('Filing number') + (yr ? ' of ' + yr : '');
+      if (K.k === 'free') case_no = g('Case number') + (yr ? ' of ' + yr : '');
+    }
+    const fname = (V['Court / forum name'] || '').trim(), forum = K && K.k === 'free' ? [P.forum, fname].filter(Boolean).join(' - ') : P.forum;
+    const court = S.type ? { type: S.type, path: P.dd.map((d) => { const x = d.opts.find((p) => String(p[0]) === String(d.val)); return x ? x[1] : ''; }).filter(Boolean), key: K ? K.k : '', vals: V } : null;
+    const btn = $('.btn:not(.ghost)', form); btn.disabled = true;
+    try {
+      const r = await POST('/api/matters', { title, forum, case_no, opposite_party: q('#nc_opp').value.trim(), stage: q('#nc_stage').value.trim(), assigned_to: q('#nc_by').value, court: court ? JSON.stringify(court) : '', ...(clientId ? { client_id: clientId } : {}) });
+      close(); location.hash = '#/matter/' + r.id;
+    } catch (ex) { err.hidden = false; err.textContent = ex.message; btn.disabled = false; }
+  };
+  draw();
+}
+/* a case created without a client sits under "Unassigned"; this banner tags it to a client */
+async function tagBanner(m) {
+  const at = $('#tcard'); if (!at || !m.unassigned || !can('admin', 'advocate', 'staff')) return;
+  const d = document.createElement('div'); d.className = 'card'; d.style.cssText = 'padding:10px 16px;border-left:4px solid #e39a14';
+  d.innerHTML = `<div class="row sp" style="gap:.6rem;flex-wrap:wrap"><b>Tag this case to a client</b><span class="row" style="gap:.4rem"><select id="tg_c" style="min-width:220px"><option value="">— choose client —</option>${(await clientOpts()).filter((c) => c[1] && !/^Unassigned/.test(c[1])).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select><button class="btn sm" id="tg_b">Tag</button><a class="btn ghost sm" href="#/clients">Add client first</a></span></div>`;
+  at.before(d);
+  $('#tg_b').onclick = async () => { const v = $('#tg_c').value; if (!v) return toast('Choose the client.', true); try { await PUT(`/api/matters/${m.id}/client`, { client_id: v }); toast('Case tagged to the client.'); go(); } catch (x) { toast(x.message, true); } };
 }
 
 /* ===== matters ===== */
@@ -115,6 +230,7 @@ route(/^\/matters$/, async (_m, p) => {
 
 route(/^\/matter\/(\d+)$/, async ([id]) => {
   const m = await GET('/api/matters/' + id), cli = isClient(), lvl = m.my_level || 'full', edit = can('admin', 'advocate', 'staff') && lvl !== 'view', canF = can('admin', 'advocate', 'staff') && lvl === 'full';
+setTimeout(() => tagBanner(m), 60);
 view(`<div class="row sp"><div><h1 style="margin-bottom:.1rem">${esc(m.title)}</h1><div class="mute">${esc(m.forum || '')}</div>
       <div class="row" style="gap:.5rem;margin-top:.35rem"><span class="mute">File No. ${esc(m.file_no)} · ${esc(m.client_name)}</span> ${sp(m.status)}</div>${cli ? '' : `<div id="mlb" style="margin-top:.35rem">${labelChips(m.labels)}${edit ? ' <a href="#" id="elb" class="mute" style="font-size:12px">' + (m.labels ? 'Edit labels' : '+ Add label') + '</a>' : ''}</div>`}</div>
       <div class="row">${edit && !cli ? `<a class="btn sm ghost" href="#/registered?matter=${m.id}">${m.case_no ? 'Registration' : 'Registered'}</a>` : ''}${canF ? '<button class="btn sm ghost" id="em">Edit</button>' : ''}${canF && can('admin', 'advocate') ? '<button class="btn sm ghost" id="dm" style="color:var(--bad,#b00020)">Delete</button>' : ''}<a class="btn ghost sm" href="#/matters">← ${cli ? 'My cases' : 'Cases'}</a></div></div>
