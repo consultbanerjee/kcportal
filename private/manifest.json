@@ -52,6 +52,7 @@
     "sa-modules",
     "sa-vk",
     "sa-livedesk",
+    "sa-master",
     "sa-control",
     "sa-board",
     "sa-fetchdesk",
