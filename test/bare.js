@@ -77,4 +77,15 @@ t('ready list in state', B.state().ready_list.includes('c1962-52'));
 t('node of an instrument is ready', B.node('c1962-52', iid).soon === false);
 t('act cold time under 50 ms', (() => { const a = Date.now(); B.act('c1962-52'); return Date.now() - a < 50; })());
 t('index gz small', CI.gz.length < 120 * 1024);
+// ---- Courts and Tribunals (76a)
+const TI = B.tribunalIndex(), TJ = JSON.parse(TI.json), tb = new Set(TJ.bodies.map((x) => x[0]));
+t('tribunal index loads', TJ.bodies.length > 150 && TJ.items.length >= 500);
+t('every item belongs to a body', TJ.items.every((i) => tb.has(i[1])));
+t('item ids unique', new Set(TJ.items.map((i) => i[0])).size === TJ.items.length);
+t('every link resolves to an Act page', TJ.items.every((i) => !i[6] || B.act(i[6])));
+t('every instrument link resolves', TJ.items.every((i) => !i[7] || B.node(i[6], i[7])));
+t('Tribunals Reforms Act 2021 repealed, replaced by 2026 Act', (() => { const a = B.act('c2021-33'); return a.tag === 'repealed' && a.repeal.wef === '2026-08-25' && a.replaced_by.some((x) => x.id === 'c2026-17'); })());
+t('NJAC Act shown struck down', B.act('c2014-40').tag === 'struck_down');
+t('tribunal index no source leakage', !/india code|_cen_|http|ministry/.test(TI.json.toLowerCase()));
+t('tribunal etag stable', TI.etag === B.tribunalIndex().etag && TI.gz.length < 60 * 1024);
 console.log(`bare: ${ok} ok, ${bad} failed`); process.exit(bad ? 1 : 0);
