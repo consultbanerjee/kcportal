@@ -16,7 +16,7 @@ route(/^\/engine$/, async (_, q) => {
     let pri = (st.priority || ['landmark', 'sc', 'calhc']).slice();
     const prog = ['landmark', 'sc', 'calhc'].map((b) => { const x = bk[b] || {}, d = x.done || 0, t = (x.pending || 0) + (x.exported || 0) + d + (x.error || 0); return `<tr><td>${ENG_LBL[b]}</td><td>${d} of ${t}</td><td><div style="background:#e6e9ef;border-radius:6px;height:8px;width:160px"><div style="background:var(--gold,#c9a24b);height:8px;border-radius:6px;width:${t ? Math.round(100 * d / t) : 0}%"></div></div></td></tr>`; }).join('');
     const drawPri = () => pri.map((b, i) => `<li class="row" style="gap:.5rem"><b>${i + 1}.</b> ${esc(ENG_LBL[b])} <button type="button" class="btn ghost sm" data-m="${i}:-1" ${i === 0 ? 'disabled' : ''}>Up</button><button type="button" class="btn ghost sm" data-m="${i}:1" ${i === pri.length - 1 ? 'disabled' : ''}>Down</button></li>`).join('');
-    view(head + `<div class="card"><div class="row" style="justify-content:space-between"><div><b>${s.running ? 'Running' : 'Paused'}</b> <span class="mute">· ${c.pending || 0} waiting · ${c.exported || 0} with Claude · ${c.done || 0} read · ${c.error || 0} failed</span><div class="mute">Read today: ${s.today_done || 0}${s.last_slot_at ? ' · last slot ' + esc(s.last_slot_at) : ''}</div></div>
+    view(head + `<div class="card"><div class="row" style="justify-content:space-between"><div>${engDot('ce:claude', !!s.running, s.running ? 'Running' : 'Paused', 'schedule switched on')} <span class="mute">· ${c.pending || 0} waiting · ${c.exported || 0} with Claude · ${c.done || 0} read · ${c.error || 0} failed</span><div class="mute">Read today: ${s.today_done || 0}${s.last_slot_at ? ' · last slot ' + esc(s.last_slot_at) : ''}</div></div>
         <div><button class="btn ${s.running ? 'ghost' : 'gold'}" id="ec">${s.running ? 'Pause' : 'Start'}</button></div></div></div>
       <div class="card"><h2>Progress</h2><table class="tbl"><tbody>${prog}</tbody></table></div>
       <form class="card" id="ef"><h2>Settings</h2>
@@ -28,6 +28,7 @@ route(/^\/engine$/, async (_, q) => {
         <p class="err" hidden></p><div style="margin-top:1rem"><button class="btn gold">Save settings</button> <span class="mute" id="eo"></span></div></form>
       <form class="card" id="er"><h2>Read one judgment now</h2><p class="mute">Puts the judgment at the front of the queue. Use the judgment number shown in the engine.</p>
         <div class="row"><input name="doc_id" type="number" min="1" placeholder="Judgment number" style="max-width:220px"><button class="btn">Read now</button></div><p class="err" hidden></p><span class="mute" id="ero"></span></form>`);
+    engPoll('ce', /^#\/engine/, async () => { const z = await GET('/api/platform/engine/claude'); engSet('ce:claude', !!z.running, 'schedule switched on', z.running ? 'Running' : 'Paused'); });
     $('#ep').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const [i, d] = b.dataset.m.split(':').map(Number); const j = i + d; if (j < 0 || j >= pri.length) return; [pri[i], pri[j]] = [pri[j], pri[i]]; $('#ep').innerHTML = drawPri(); };
     $('#ec').onclick = async (e) => { e.target.disabled = true; try { await POST('/api/platform/engine/claude/control', { action: s.running ? 'pause' : 'start' }); } catch (ex) { alert(ex.message); } go(); };
     $('#ef').onsubmit = async (e) => {
