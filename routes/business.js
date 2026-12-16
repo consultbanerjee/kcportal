@@ -598,11 +598,30 @@ module.exports = (app, limiter) => {
   app.get('/api/judgments', OFFSA, (req, res) => {
     const q = L.str(req.query.q, 120).replace(/["'*()^:\-]/g, ' ');
     const tokens = q.split(/\s+/).filter(Boolean).slice(0, 8);
-    if (!tokens.length) return res.json(db.prepare('SELECT id,court,case_no,title,judge,decided_on,citation,subject FROM judgments WHERE tenant_id=? ORDER BY id DESC LIMIT 50').all(JT(req)));
-    const match = tokens.map((t) => `"${t}"*`).join(' ');
-    res.json(db.prepare(`SELECT j.id,j.court,j.case_no,j.title,j.judge,j.decided_on,j.citation,j.subject,
-      snippet(judgments_fts, 1, '[', ']', ' … ', 18) AS snippet
-      FROM judgments_fts f JOIN judgments j ON j.id=f.rowid WHERE judgments_fts MATCH ? AND j.tenant_id=? ORDER BY rank LIMIT 50`).all(match, JT(req)));
+    const COLS = 'j.id,j.court,j.case_no,j.title,j.judge,j.decided_on,j.citation,j.subject';
+    // Advanced search (release 76a): petitioner / respondent (the two sides of "A v. B" in the title), judge, court, date from-to
+    const low = (k, n) => L.str(req.query[k], n || 80).trim().toLowerCase();
+    const pet = low('pet'), resp = low('resp'), judge = low('judge'), court = low('court');
+    const dOk = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '');
+    const from = dOk(L.str(req.query.from, 10)), to = dOk(L.str(req.query.to, 10));
+    const adv = !!(pet || resp || judge || court || from || to);
+    let rows;
+    if (!tokens.length) rows = db.prepare(`SELECT ${COLS} FROM judgments j WHERE j.tenant_id=? ORDER BY j.id DESC LIMIT ${adv ? 2000 : 50}`).all(JT(req));
+    else {
+      const match = tokens.map((t) => `"${t}"*`).join(' ');
+      rows = db.prepare(`SELECT ${COLS}, snippet(judgments_fts, 1, '[', ']', ' … ', 18) AS snippet
+        FROM judgments_fts f JOIN judgments j ON j.id=f.rowid WHERE judgments_fts MATCH ? AND j.tenant_id=? ORDER BY rank LIMIT ${adv ? 2000 : 50}`).all(match, JT(req));
+    }
+    if (adv) {
+      rows = rows.filter((r) => {
+        const sides = String(r.title || '').split(/\s+(?:v\.?|vs\.?|versus)\s+/i);
+        const p = (sides[0] || '').toLowerCase(), o = sides.slice(1).join(' ').toLowerCase();
+        return (!pet || p.includes(pet)) && (!resp || o.includes(resp)) && (!judge || String(r.judge || '').toLowerCase().includes(judge))
+          && (!court || String(r.court || '').toLowerCase().includes(court))
+          && (!from || (r.decided_on && String(r.decided_on).slice(0, 10) >= from)) && (!to || (r.decided_on && String(r.decided_on).slice(0, 10) <= to));
+      }).slice(0, 50);
+    }
+    res.json(rows);
   });
   app.get('/api/judgments/:id', OFFSA, (req, res) => {
     const j = db.prepare('SELECT * FROM judgments WHERE id=? AND tenant_id=?').get(req.params.id, JT(req));
