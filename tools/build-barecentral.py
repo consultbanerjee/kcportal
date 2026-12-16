@@ -12,9 +12,10 @@ def norm(s):
 def clean(n):
     n = n.replace('&apos;', "'").replace('’', "'"); n = re.sub(r'\s+', ' ', n).strip(' .,'); n = re.sub(r'^the\s+', '', n, flags=re.I)
     return n[0].upper() + n[1:] if n else n
-rows = []; review = collections.defaultdict(list); byk = {}
+rows = []; review = collections.defaultdict(list); byk = {}; late = []
 for d in C:
     k = d['key']; o = OV.get(k, {})
+    if k.endswith('~a'): late.append(d); continue   # an Act whose own number is still held by a mis-filed record: added after the fixes step
     if o.get('drop'): review['dropped_override'].append(k); continue
     if '~r' in k and (d['name'].count('(') != d['name'].count(')') or 'Rep' in d['name'][-12:]): review['quarantined_collision'].append([k, d['name']]); continue
     if d.get('conflict'): st = 'U'
@@ -62,6 +63,12 @@ for f in FX:
             if nc not in bycid or nc == r['cid']:
                 del bycid[r['cid']]; r['cid'] = nc; r['no'] = f['new_no']; bycid[nc] = r
                 byk['%s/%s' % (f['new_year'], f['new_no'])] = r
+# late adds (master keys ending ~a): the fixes step has now moved the mis-filed record off this number
+for d in late:
+    k = d['key'][:-2]; cid = 'c%s-%s' % (d['year'], d['no'])
+    if cid in bycid: review['late_add_collision'].append(k); continue
+    r = dict(cid=cid, key=k, name=clean(d['name']), year=d['year'], no=d['no'], st={'in_force': 'L', 'repealed': 'R', 'spent': 'S', 'not_enforced': 'N'}.get(d['status'], 'U'), wef=d.get('wef') or None, sub=d['sub'], d=d)
+    rows.append(r); bycid[cid] = r; byk[k] = r
 # match to baretree (jur C)
 alias = {}; tree_used = set()
 manual = {'sarfaesi-2002': '2002/54', 'stamp-1899': '1899/2'}
