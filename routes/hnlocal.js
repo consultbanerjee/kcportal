@@ -27,9 +27,8 @@ const LOCAL_SYSTEM = HN.SYSTEM + '\n- Also list in "statutes" every Act, Code, R
 // User-triggered and landmark items (priority >= 15) run at full speed; campaign items make the worker wait yield x (time the job took) before the next one,
 // so the headnote worker uses at most about half the model and the cleaning worker keeps the rest. Setting hn_mac_yield (0 to 4) changes it with no change on the Mac.
 const yieldFor = (priority) => { if (Number(priority) >= 15) return 0; const v = Number(AI.getS(0, 'hn_mac_yield', '0')); return Number.isFinite(v) ? Math.min(4, Math.max(0, v)) : 0; };
-// Clock split (owner OK 16.12.2026 10:46, Work Log): the cleaning worker has the Mac 00:00-12:00 IST, the headnote worker 12:00-24:00 IST. Campaign items are handed out only inside
-// the headnote window (settings hn_win_from / hn_win_to, IST hours, default 12 and 24); opened, downloaded and landmark items (priority >= 15) are served at any hour.
-const inWindow = (d) => { const h = new Date((d || Date.now()) + 19800000).getUTCHours(); const a = Number(AI.getS(0, 'hn_win_from', '12')), b = Number(AI.getS(0, 'hn_win_to', '24')); return h >= a && h < b; };
+// No clock split (owner order 17.12.2026 02:44): campaign items are served at any hour, so an idle local model is never left waiting. The old hn_win_from / hn_win_to settings are ignored.
+const inWindow = () => true;
 
 module.exports = function (app, deps) {
   const getDoc = deps && deps.getDoc;
