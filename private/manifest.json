@@ -51,6 +51,7 @@
     "sa-engine",
     "sa-modules",
     "sa-vk",
+    "sa-livedesk",
     "sa-control",
     "sa-board",
     "sa-fetchdesk",
