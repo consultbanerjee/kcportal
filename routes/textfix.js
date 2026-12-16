@@ -52,7 +52,7 @@ module.exports = function (app, deps) {
     try {
       db.prepare("UPDATE textfix_queue SET status='queued' WHERE status='leased' AND leased_at < datetime('now','-30 minutes')").run();
       for (let n = 0; n < 6; n++) {
-        let q = db.prepare("SELECT * FROM textfix_queue WHERE status='queued' ORDER BY priority DESC, added_at, rowid LIMIT 1").get();
+        let q = db.prepare("SELECT * FROM textfix_queue WHERE status='leased' AND nextchunk>0 ORDER BY nextchunk DESC, leased_at LIMIT 1").get() || db.prepare("SELECT * FROM textfix_queue WHERE status='queued' ORDER BY priority DESC, added_at, rowid LIMIT 1").get();
         if (!q) return res.json({ empty: true });
         db.prepare("UPDATE textfix_queue SET status='leased', leased_at=datetime('now') WHERE court=? AND doc_id=?").run(q.court, q.doc_id);
         let text; try { text = await fetchDoc(q.doc_id); } catch (e) { db.prepare("UPDATE textfix_queue SET status='queued' WHERE court=? AND doc_id=?").run(q.court, q.doc_id); return res.status(503).json({ error: 'Text store not reachable.' }); }
