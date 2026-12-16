@@ -18,7 +18,7 @@ route(/^\/vk$/, async (_, q) => {
   } catch (e) { fail(e); }
 });
 
-// live headnote counts on every tab of this page, refreshed every 20 seconds while the page is open (owner 16.12.2026)
+// live headnote counts on every tab of this page, refreshed every 15 seconds while the page is open (owner 16.12.2026)
 function vkLive() {
   if (window.__vkT) { clearInterval(window.__vkT); window.__vkT = null; }
   const h1 = document.querySelector('h1'); if (!h1 || h1.textContent !== 'Vakpati Data') return;
@@ -26,13 +26,14 @@ function vkLive() {
   if (!box) { box = document.createElement('div'); box.id = 'vkLive'; box.className = 'card'; const row = h1.nextElementSibling && h1.nextElementSibling.nextElementSibling; (row || h1).insertAdjacentElement('afterend', box); }
   const n = (o, k) => (o && o[k]) || 0;
   const draw = async () => {
+    if (document.hidden) return;
     if (!/^#\/vk/.test(location.hash)) { clearInterval(window.__vkT); window.__vkT = null; return; }
     let r; try { r = await GET('/api/platform/vk/headnote-stats'); } catch (e) { box.innerHTML = '<span class="mute">Headnote counts: ' + esc(e.message) + '</span>'; return; }
     const qd = r.queue || {}, d = r.drafts || {}, g = r.gemini || {}, by = r.notes_by || {};
     const todayG = (g.today || []).map((x) => esc(x.model) + ' ' + x.ok + ' done / ' + x.calls + ' calls' + (x.limited ? ' / ' + x.limited + ' refused' : '')).join('; ') || 'none yet';
     const prov = Object.keys(by).map((k) => esc(k) + ' ' + by[k]).join(', ') || 'none';
     const alive = r.last_local ? esc(String(r.last_local).slice(0, 16)) + ' UTC' : 'never';
-    box.innerHTML = '<div class="row sp"><h3 style="margin:0">Headnote campaign, live</h3><span class="mute">updated ' + new Date(r.at).toLocaleTimeString() + ', refreshes every 20 seconds</span></div>'
+    box.innerHTML = '<div class="row sp"><h3 style="margin:0">Headnote campaign, live</h3><span class="mute">' + engDot('hn:all', r.report ? (r.report.working || 0) > 0 : null, 'Headnote worker') + ' updated ' + new Date(r.at).toLocaleTimeString() + ', refreshes every 15 seconds</span></div>'
       + '<div style="overflow-x:auto"><table class="tbl"><tbody>'
       + '<tr><td><b>Headnotes finished</b></td><td><b>' + (r.notes_total || 0) + '</b> in all; <b>' + (r.notes_today || 0) + '</b> today; ' + (r.notes_hour || 0) + ' in the last hour</td></tr>'
       + '<tr><td>By who</td><td>' + prov + '</td></tr>'
@@ -44,7 +45,7 @@ function vkLive() {
     // engines working and their output, then the hourly report (owner 16.12.2026)
     const rp = r.report || {}, E = rp.engines || [];
     box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Engines: ' + (rp.working || 0) + ' of ' + E.length + ' working</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Engine</th><th>Job</th><th>Working</th><th>Output (all)</th><th>Last hour</th><th>Note</th></tr></thead><tbody>'
-      + E.map((e) => '<tr><td>' + esc(e.name) + '</td><td class="mute">' + esc(e.role) + '</td><td>' + (e.working ? '<b style="color:#1b7f3b">Yes</b>' : '<b style="color:#b00020">No</b>') + '</td><td>' + (e.total || 0) + '</td><td>' + (e.hour == null ? (e.calls_today || 0) + ' calls today' : e.hour) + '</td><td class="mute">' + esc(e.note || '') + '</td></tr>').join('')
+      + E.map((e) => '<tr><td>' + esc(e.name) + '</td><td class="mute">' + esc(e.role) + '</td><td>' + engDot('hn:' + e.name, !!e.working, e.working ? 'Yes' : 'No', e.name) + '</td><td>' + (e.total || 0) + '</td><td>' + (e.hour == null ? (e.calls_today || 0) + ' calls today' : e.hour) + '</td><td class="mute">' + esc(e.note || '') + '</td></tr>').join('')
       + '</tbody></table></div><p class="mute">Lists: Gemini ' + JSON.stringify((rp.lanes || {}).gemini || {}).replace(/[{}"]/g, '') + '; Claude (landmarks) ' + JSON.stringify((rp.lanes || {}).claude || {}).replace(/[{}"]/g, '') + '</p>';
     const H = r.hourly || [], sum = (o, re) => Object.keys(o || {}).filter((k) => re.test(k)).reduce((a, k) => a + o[k], 0);
     box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Hourly report</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Hour (IST)</th><th>Headnotes finished</th><th>Local</th><th>Gemini</th><th>Claude</th><th>Total so far</th><th>Engines working</th><th>Queue waiting</th></tr></thead><tbody>'
@@ -57,7 +58,7 @@ function vkLive() {
 try {
 const t = await GET('/api/textfix/status'), tq = t.queue || {}, tc = t.by_court || {}, TH = t.hourly || [], cur = t.current;
 const pend = n(tq, 'queued') + n(tq, 'leased');
-box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Text cleaning (OCR fixes and paragraph numbers): ' + (t.working ? '<b style="color:#1b7f3b">working</b>' : '<b style="color:#b00020">not working</b>') + '</h3>'
+box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Text cleaning (OCR fixes and paragraph numbers): ' + engDot('tf:all', !!t.working, t.working ? 'working' : 'not working', 'Text cleaning') + '</h3>'
 + '<div style="overflow-x:auto"><table class="tbl"><tbody>'
 + '<tr><td><b>Judgements cleaned</b></td><td><b>' + n(tq, 'done') + '</b> in all; <b>' + (t.done_today || 0) + '</b> today; ' + (t.done_hour || 0) + ' in the last hour; last one ' + (t.last_done ? esc(String(t.last_done).slice(0, 16)) + ' UTC' : 'none yet') + '</td></tr>'
 + '<tr><td><b>Pending</b></td><td><b>' + pend + '</b> (Supreme Court ' + (n(tc.SC, 'queued') + n(tc.SC, 'leased')) + ', Calcutta High Court ' + (n(tc.CALHC, 'queued') + n(tc.CALHC, 'leased')) + '); skipped ' + n(tq, 'skip') + '; failed ' + n(tq, 'failed') + '</td></tr>'
@@ -68,7 +69,7 @@ box.innerHTML += '<h3 style="margin:.9rem 0 .3rem">Text cleaning (OCR fixes and 
 + '</tbody></table></div>';
 } catch (e) { box.innerHTML += '<p class="mute">Text cleaning counts: ' + esc(e.message) + '</p>'; }
   };
-  draw(); window.__vkT = setInterval(draw, 20000);
+  draw(); window.__vkT = setInterval(draw, 15000);
   vkMaster(box);
 }
 
@@ -82,18 +83,20 @@ function vkMaster(after) {
   const show = (v) => (typeof v === 'string' ? esc(v) : '<code style="white-space:pre-wrap;word-break:break-word">' + esc(JSON.stringify(v, null, 1)) + '</code>');
   const ist = (t) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
   const draw = async () => {
+    if (document.hidden) return;
     if (!/^#\/vk/.test(location.hash) || !document.body.contains(m)) { clearInterval(window.__vkM); window.__vkM = null; return; }
-    let r; try { r = await GET('/api/masterstatus'); } catch (e) { m.innerHTML = '<h3 style="margin:0">Master status report</h3><p class="mute">' + esc(e.message) + '</p>'; return; }
+    let r; try { r = await GET('/api/masterstatus'); } catch (e) { m.dataset.sig = ''; m.innerHTML = '<h3 style="margin:0">Master status report</h3><p class="mute">' + esc(e.message) + '</p>'; return; }
     const R = r.reports || [];
     const age = R.length ? Math.round((Date.now() - new Date(R[0].time).getTime()) / 60000) : null;
-    m.innerHTML = '<div class="row sp"><h3 style="margin:0">Master status report</h3><span class="mute">' + (R.length ? 'latest ' + ist(R[0].time) + ' IST, ' + age + ' minutes ago' + (age > 45 ? ' <b style="color:#b00020">(late: one is due every 30 minutes)</b>' : '') : 'no report yet') + '; last ' + (r.keep || 48) + ' kept, refreshes every minute</span></div>'
+    const sig = R.length + '|' + (R[0] ? R[0].time : '') + '|' + age; if (m.dataset.sig === sig) return; m.dataset.sig = sig;
+    m.innerHTML = '<div class="row sp"><h3 style="margin:0">Master status report</h3><span class="mute">' + engDot('mc:master', R.length ? age <= 45 : null, 'Master chat', R.length ? 'latest report ' + age + ' minutes ago' : '') + ' ' + (R.length ? 'latest ' + ist(R[0].time) + ' IST, ' + age + ' minutes ago' + (age > 45 ? ' <b style="color:#b00020">(late: one is due every 30 minutes)</b>' : '') : 'no report yet') + '; last ' + (r.keep || 48) + ' kept, refreshes every 15 seconds</span></div>'
       + (R.length ? R.map((x, i) => '<details data-mt="' + esc(x.time) + '"' + (open[x.time] === undefined ? (i === 0 ? ' open' : '') : (open[x.time] ? ' open' : '')) + ' style="margin:.4rem 0;border-top:1px solid #ddd;padding-top:.4rem"><summary><b>' + ist(x.time) + ' IST</b> <span class="mute">' + esc(String(x.text).split('\n')[0].slice(0, 110)) + '</span></summary>'
         + '<div style="white-space:pre-wrap;margin:.4rem 0">' + esc(x.text) + '</div>'
         + '<table class="tbl"><tbody>' + LBL.filter((l) => x[l[0]] !== undefined).map((l) => '<tr><td style="white-space:nowrap"><b>' + l[1] + '</b></td><td>' + show(x[l[0]]) + '</td></tr>').join('') + '</tbody></table></details>').join('')
         : '<p class="mute">The master chat has not posted a report yet.</p>');
     m.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => { open[d.dataset.mt] = d.open; }));
   };
-  draw(); window.__vkM = setInterval(draw, 60000);
+  draw(); window.__vkM = setInterval(draw, 15000);
 }
 
 async function vkSources(head) {
