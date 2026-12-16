@@ -23,7 +23,7 @@ const grp = (r, k) => (r.j.groups || []).find((g) => g.key === k);
   await ad('POST', '/api/tasks', { title: 'File vakalatnama in NCLT', matter_id: mid2 });
   await ad('POST', '/api/letters', { matter_id: mid, to_name: 'Competent Authority', subject: 'Prayer for adjournment', body: 'The complainant is unwell and seeks one fortnight adjournment of the hearing.' });
   await ad('POST', '/api/leads', { name: 'Ramesh Gupta', phone: '9831111111', issue: 'Cheque bounce notice from HDFC' });
-  await ad('POST', '/api/judgments', { court: 'Supreme Court', title: 'ABC v. XYZ', case_no: 'CA 1/2020', summary: 'Held that arbitration clause survives novation', subject: 'Arbitration', decided_on: '2020-05-05' });
+  await sa('POST', '/api/judgments', { court: 'Supreme Court', title: 'ABC v. XYZ', case_no: 'CA 1/2020', summary: 'Held that arbitration clause survives novation', subject: 'Arbitration', decided_on: '2020-05-05' });
 
   // ---- coverage and ranking
   r = await find(ad, 'sukho'); ok(r.s === 200 && grp(r, 'clients') && grp(r, 'clients').items[0].title.startsWith('Sukhobrishti'), 'partial word finds the client');

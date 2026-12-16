@@ -136,7 +136,7 @@ const eng = http.createServer((req, res) => {
   ok(seen.some((x) => /section 437/.test(x)), 'section widening query sent to the engine');
   // list kinds
   r = await ad('GET', '/api/research/judgnote?q=Ram&kind=party'); ok(r.s === 200 && r.j.kind === 'party' && r.j.judgments[0].id === 11 && seen.some((x) => /party:"Ram"/.test(x)), 'party list');
-  await ad('POST', '/api/judgments', { court: 'Supreme Court of India', title: 'Firm v. Copy', case_no: 'CA 5/2019', citation: '(2019) 4 SCC 1', judge: 'Justice Q', subject: 'bail', summary: 's', decided_on: '2019-01-01' });
+  await sa('POST', '/api/judgments', { court: 'Supreme Court of India', title: 'Firm v. Copy', case_no: 'CA 5/2019', citation: '(2019) 4 SCC 1', judge: 'Justice Q', subject: 'bail', summary: 's', decided_on: '2019-01-01' });
   r = await ad('GET', '/api/research/judgnote?q=' + encodeURIComponent('(2019) 4 SCC 1')); ok(r.s === 200 && r.j.kind === 'citation' && r.j.firm.length === 1, 'citation: engine list + firm library');
   r = await ad('GET', '/api/research/judgnote?q=Justice%20Q&kind=judge'); ok(r.s === 200 && r.j.firm.length === 1, 'judge: firm library');
   r = await ad('GET', '/api/research/judgnote?q=zzz%20qqq%20www'); ok(r.s === 200 && r.j.found === 0 && Array.isArray(r.j.nearest), 'not found state');
