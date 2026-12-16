@@ -153,7 +153,7 @@ function on(root, ev, sel, fn) { root.addEventListener(ev, (e) => { const t = e.
 
 // Super Admin compact menu (release 75a): six groups, each with sub-tab pills. "Classic menu" in the left panel brings the old list back.
 const SAGROUPS = [
-  ['home', 'Home', [['#/dashboard', 'Overview'], ['#/board', 'Engines Board']], '#/dashboard'],
+  ['home', 'Home', [['#/dashboard', 'Overview'], ['#/board', 'Engines Board'], ['#/master', 'Master Board']], '#/dashboard'],
   ['firms', 'Firms', [['#/firms?tab=firms', 'Firms'], ['#/firms?tab=services', 'Services'], ['#/control', 'Control Centre'], ['#/enquiries', 'Enquiries']], '#/firms?tab=firms'],
   ['money', 'Money', [['#/firms?tab=billing', 'Billing'], ['#/firms?tab=usage', 'AI usage and cost']], '#/firms?tab=billing'],
   ['data', 'Data', [['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/vk', 'Vakpati Data'], ['#/sarthac', 'SARTHAC'], ['#/statutes', 'Statute updates'], ['#/fetchdesk', 'Fetch Desk'], ['#/lawmap-admin', 'Subject map queue'], ['#/judgments', 'Add judgments']], '#/firms?tab=caselaw'],
