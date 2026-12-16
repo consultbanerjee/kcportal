@@ -2,6 +2,15 @@
 
 Several Claude chats build this portal at the same time. These rules stop one chat from overwriting another's work.
 
+## Master Index rule (added 17 Dec 2026, owner order)
+
+The Google Sheet Vakpati_Master_Index (file id 1ONHWHWr2BmI0V72htU1sYy9NBRhjG7g8jHiGWbmdsSw, in Drive Vakpati/2_Judgments) is the master record of every judgment PDF fetched from courts.
+
+1. FIRST PRIORITY: before any work on judgments, downloads, counts, folders or court data, read the Master Index (README, COURTS, UNITS, ISSUES) first.
+2. 2. Every new download, rename, move or merge of judgment PDFs must be written back to the Master Index in the same job (UNITS counts, COURTS totals, JOBS_LOG row). A job is not finished until the index is updated.
+   3. 3. The nightly sync updates the index automatically. If a job finds the index out of date, fix the index before anything else.
+      4. 4. PDFs live only under Vakpati/2_Judgments/Vakpati_Judgments_Pdf/[court]/[year]/. Do not create other PDF locations.
+
 ## The rules
 
 1. **GitHub is the master copy.** The repository `consultbanerjee/kcportal` holds the code. The server copy at `/opt/kcportal` only follows GitHub.
