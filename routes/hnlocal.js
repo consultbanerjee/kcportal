@@ -26,7 +26,10 @@ const LOCAL_SYSTEM = HN.SYSTEM + '\n- Also list in "statutes" every Act, Code, R
 // The Mac's one local model is shared with the judgment-cleaning worker of another chat (owner 16.12.2026: "you decide").
 // User-triggered and landmark items (priority >= 15) run at full speed; campaign items make the worker wait yield x (time the job took) before the next one,
 // so the headnote worker uses at most about half the model and the cleaning worker keeps the rest. Setting hn_mac_yield (0 to 4) changes it with no change on the Mac.
-const yieldFor = (priority) => { if (Number(priority) >= 15) return 0; const v = Number(AI.getS(0, 'hn_mac_yield', '1')); return Number.isFinite(v) ? Math.min(4, Math.max(0, v)) : 1; };
+const yieldFor = (priority) => { if (Number(priority) >= 15) return 0; const v = Number(AI.getS(0, 'hn_mac_yield', '0')); return Number.isFinite(v) ? Math.min(4, Math.max(0, v)) : 0; };
+// Clock split (owner OK 16.12.2026 10:46, Work Log): the cleaning worker has the Mac 00:00-12:00 IST, the headnote worker 12:00-24:00 IST. Campaign items are handed out only inside
+// the headnote window (settings hn_win_from / hn_win_to, IST hours, default 12 and 24); opened, downloaded and landmark items (priority >= 15) are served at any hour.
+const inWindow = (d) => { const h = new Date((d || Date.now()) + 19800000).getUTCHours(); const a = Number(AI.getS(0, 'hn_win_from', '12')), b = Number(AI.getS(0, 'hn_win_to', '24')); return h >= a && h < b; };
 
 module.exports = function (app, deps) {
   const getDoc = deps && deps.getDoc;
@@ -44,8 +47,8 @@ module.exports = function (app, deps) {
       // an item the Mac took more than 30 minutes ago and never returned goes back to the queue
       db.prepare("UPDATE judgment_queue SET status='queued' WHERE status='ldrafting' AND leased_at < datetime('now','-30 minutes')").run();
       for (let n = 0; n < 8; n++) {
-        const q = db.prepare("SELECT folder, doc_id, priority FROM judgment_queue WHERE status='queued' ORDER BY priority DESC, added_at LIMIT 1").get();
-        if (!q) return res.json({ empty: true });
+        const q = db.prepare("SELECT folder, doc_id, priority FROM judgment_queue WHERE status='queued' " + (inWindow() ? '' : 'AND priority >= 15 ') + "ORDER BY priority DESC, added_at LIMIT 1").get();
+        if (!q) return res.json({ empty: true, window: inWindow() });
         db.prepare("UPDATE judgment_queue SET status='ldrafting', leased_at=datetime('now') WHERE folder=? AND doc_id=?").run(q.folder, q.doc_id);
         let d = null; try { d = await getDoc('kn' + q.folder, q.doc_id); } catch (e) { db.prepare("UPDATE judgment_queue SET status='queued' WHERE folder=? AND doc_id=?").run(q.folder, q.doc_id); return res.status(503).json({ error: 'Judgment store not reachable; try again.' }); }
         if (!d || !d.body || String(d.body).length < 400) { HN.done(q.folder, q.doc_id, 'skipped', 'no text'); continue; }
