@@ -371,15 +371,19 @@ route(/^\/appointments$/, async () => {
 }, { office: true });
 
 /* ===== judgments ===== */
+/* Advanced search fields for the judgment library (release 76a): read the filled boxes */
+function jAdv() { const o = {}; ['pet', 'resp', 'judge', 'court', 'from', 'to'].forEach((k) => { const e = document.getElementById('ja_' + k); if (e && e.value.trim()) o[k] = e.value.trim(); }); return o; }
+function jAdvBox() { return '<details class="card" id="jadv" style="margin:.5rem 0"><summary><b>Advanced search</b> <span class="mute">petitioner, respondent, judge, court, date</span></summary><div class="row" style="gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><input id="ja_pet" placeholder="Petitioner / appellant" aria-label="Petitioner"><input id="ja_resp" placeholder="Respondent" aria-label="Respondent"><input id="ja_judge" placeholder="Judge" aria-label="Judge"><input id="ja_court" placeholder="Court" aria-label="Court"><label class="mute">From <input id="ja_from" type="date"></label><label class="mute">To <input id="ja_to" type="date"></label><button class="btn ghost sm" type="button" id="ja_clear">Clear</button></div></details>'; }
+function jAdvWire(draw) { let tm; const go = () => { clearTimeout(tm); tm = setTimeout(() => draw(($('#q') && $('#q').value) || ''), 300); }; document.querySelectorAll('#jadv input').forEach((i) => { i.oninput = go; i.onchange = go; }); const c = document.getElementById('ja_clear'); if (c) c.onclick = () => { document.querySelectorAll('#jadv input').forEach((i) => { i.value = ''; }); go(); }; }
 route(/^\/judgments$/, async () => {
   const src = await GET('/api/judgments/sources');
   const draw = async (q) => {
-    const rows = await GET('/api/judgments?' + qs({ q }));
+    const rows = await GET('/api/judgments?' + qs(Object.assign({ q }, jAdv())));
     $('#res').innerHTML = rows.length ? `<ul class="list">${rows.map((j) => `<li><span><a href="#" data-j="${j.id}">${esc(j.title)}</a><div class="mute">${esc(j.court)} · ${esc(j.case_no || '')} ${j.decided_on ? '· ' + dt(j.decided_on) : ''} ${j.citation ? '· ' + esc(j.citation) : ''}</div>${j.snippet ? `<div>${esc(j.snippet)}</div>` : ''}</span>${j.subject ? pill(j.subject) : ''}</li>`).join('')}</ul>` : '<p class="mute">Nothing matched. Add judgments below or search the court sites.</p>';
   };
-  view(`<div class="row sp"><h1>Judgments</h1>${ME.role === 'superadmin' ? '<button class="btn" id="add">Add judgment</button>' : ''}</div>${searchBar('Search words, case number, judge, subject…')}
+  view(`<div class="row sp"><h1>Judgments</h1>${ME.role === 'superadmin' ? '<button class="btn" id="add">Add judgment</button>' : ''}</div>${searchBar('Search words, case number, judge, subject…')}${jAdvBox()}
     <div class="card" id="res"></div><div class="card"><h2>Search the courts directly</h2><ul class="list">${src.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a><span class="mute">opens the official site</span></li>`).join('')}</ul></div>`);
-  liveSearch(draw); draw('');
+  liveSearch(draw); jAdvWire(draw); draw('');
   $('#res').onclick = async (e) => { const a = e.target.closest('[data-j]'); if (!a) return; e.preventDefault(); const j = await GET('/api/judgments/' + a.dataset.j);
     const m = show(j.title, `<p class="mute">${esc(j.court)} · ${esc(j.case_no || '')} ${j.decided_on ? '· ' + dt(j.decided_on) : ''}<br>Judge: ${esc(j.judge || '—')} · ${esc(j.citation || '')}</p><div class="paper"><pre>${esc(j.summary || 'No summary entered.')}</pre></div>${j.source_url ? `<p><a href="${esc(j.source_url)}" target="_blank" rel="noopener">Open original source</a></p>` : ''}${can('admin') ? '<button class="btn red sm" id="jd">Delete</button>' : ''}`, true);
     const jd = $('#jd', m.el); if (jd) jd.onclick = async () => { if (sure('Delete this judgment?')) { await DEL('/api/judgments/' + j.id); m.close(); draw($('#q').value); } }; };
