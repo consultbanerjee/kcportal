@@ -16,8 +16,14 @@ const srv = app.listen(0, async () => {
     r = await fetch(base + '/api/hnlocal/next', { headers: { ...H, Origin: 'https://evil.example' } }); ok(!r.headers.get('access-control-allow-origin'), 'CORS silent for other origins');
     HN.enqueue('SC', 11, 10);
     r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.folder === 'SC' && j.id === '11' && /gratuity/.test(j.body) && j.system && j.shape, 'job handed out');
+    ok(j.yield === 1, 'campaign item: worker waits as long as the job took (shares the Mac model)');
     ok(db.prepare("SELECT status FROM judgment_queue WHERE doc_id='11'").get().status === 'ldrafting', 'leased as ldrafting');
     r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.empty, 'not handed out twice');
+    HN.enqueue('SC', 12, 20); r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.id === '12' && j.yield === 0, 'opened or downloaded item runs at full speed');
+    AI.setS(0, 'hn_mac_yield', '2'); HN.enqueue('SC', 13, 10); r = await fetch(base + '/api/hnlocal/next', { headers: H }); j = await r.json(); ok(j.id === '13' && j.yield === 2, 'yield setting is honoured');
+    HN.enqueue('SC', 14, 20); r = await fetch(base + '/api/hnlocal/urgent', { headers: H }); j = await r.json(); ok(j.urgent === 1, 'urgent count');
+    db.prepare("UPDATE judgment_queue SET status='skipped' WHERE doc_id='14'").run();
+    AI.setS(0, 'hn_mac_yield', '1'); db.prepare("UPDATE judgment_queue SET status='skipped' WHERE doc_id IN ('12','13')").run();
     const hn = 'Payment of Gratuity Act, 1972 - s.4(6) - forfeiture - Held: ' + 'the employer could not forfeit gratuity without a finding of misconduct causing loss, and the order was set aside '.repeat(5) + '[3-5]';
     r = await fetch(base + '/api/hnlocal/put/SC/11', { method: 'POST', headers: { ...H, 'Content-Type': 'text/plain' }, body: JSON.stringify({ dry: true, data: { headnote: 'short', bench: ['X, J.'], date_of_judgment: '2020-01-02', case_number: 'CA 1/2020' } }) }); j = await r.json();
     ok(r.status === 200 && j.dry && j.checks.length > 0, 'dry run lists what is wrong');
