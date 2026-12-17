@@ -26,7 +26,9 @@
         const m = job.meta; const prompt = `Judgment (court: ${m.court}; stored title: ${m.title}; stored date: ${m.date}; stored case number: ${m.case_no}; stored bench: ${m.bench}).\n\n${job.body}${job.reference ? "\n\nHEADNOTE ALREADY PRINTED IN THE SOURCE (read it to understand the judgment; then write your own headnote in your own words, never copy it):\n" + job.reference : ""}\n\nReturn JSON in exactly this shape:\n${job.shape}`;
         const t0 = Date.now(); let out = null; let tmo = false;
         try {
-          const g = await jf('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt, stream: false, format: 'json', options: { temperature: 0, num_ctx: 20000 } }) }, 600000);
+          const gen = (opt) => jf('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt, stream: false, format: 'json', options: opt }) }, 300000);
+          let g = await gen({ temperature: 0, num_ctx: 20000, num_predict: 2500 });
+          if (g.j.done_reason === 'length') g = await gen({ temperature: 0.3, repeat_penalty: 1.1, num_ctx: 20000, num_predict: 2500 }); // runaway output: one varied retry, a second cut-off fails the parse and is skipped
           out = JSON.parse(g.j.response);
         } catch (e) { out = null; tmo = !!(e && e.name === 'AbortError'); }
         if (tmo) { log(`${job.folder}/${job.id} generate timed out, left for requeue`); await sleep(5000); continue; } // a timeout is not a model failure: post nothing, the server requeues the lease
@@ -34,7 +36,7 @@
           let chk = []; try { const dr = await jf(window.HN_BASE + '/api/hnlocal/put/' + encodeURIComponent(job.folder) + '/' + encodeURIComponent(job.id), { method: 'POST', headers: { ...H(), 'Content-Type': 'text/plain' }, body: JSON.stringify({ dry: true, data: out }) }, 60000); chk = dr.j.checks || []; } catch (e) { break; }
           if (!chk.length) break;
           try {
-            const g2 = await jf('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt: prompt + '\n\nYOUR PREVIOUS ANSWER:\n' + JSON.stringify(out) + '\n\nIt failed these checks. Return the full corrected JSON in the same shape:\n- ' + chk.join('\n- '), stream: false, format: 'json', options: { temperature: 0, num_ctx: 20000 } }) }, 600000);
+            const g2 = await jf('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt: prompt + '\n\nYOUR PREVIOUS ANSWER:\n' + JSON.stringify(out) + '\n\nIt failed these checks. Return the full corrected JSON in the same shape:\n- ' + chk.join('\n- '), stream: false, format: 'json', options: { temperature: 0, num_ctx: 20000, num_predict: 2500 } }) }, 300000);
             const o2 = JSON.parse(g2.j.response); if (o2 && o2.headnote) out = o2; else break;
           } catch (e) { break; }
         }
