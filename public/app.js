@@ -12,7 +12,7 @@ const invSortKey = () => { try { return localStorage.getItem('kc_invsort') || 'n
 const invSortSave = (k) => { try { localStorage.setItem('kc_invsort', k); } catch (e) {} };
 const dt = (s) => s ? new Date(s.length === 10 ? s + 'T00:00:00' : s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const dtm = (s) => s ? new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(s) ? s.replace(' ', 'T') + 'Z' : s).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '—';
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10); // India date (IST) everywhere
 const pill = (t, k = '') => `<span class="pill ${k}">${esc(t)}</span>`;
 const STATUS_PILL = { tagged: 'ok', paid: 'ok', confirmed: 'ok', sent: '', part_paid: 'warn', draft: 'warn', awaiting_payment: 'warn', cancelled: 'bad', expired: 'bad', open: 'ok', closed: '', matched: 'ok', suggested: 'warn', unmatched: 'warn', ignored: '' };
 const sp = (s) => pill(String(s).replace(/_/g, ' '), STATUS_PILL[s] || '');
