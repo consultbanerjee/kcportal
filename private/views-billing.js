@@ -131,7 +131,7 @@ route(/^\/receipt\/(\d+)$/, async ([id]) => {
 async function recordPaymentModal(clientId, invoiceId, amountPaise) {
   const f = [];
   if (!clientId) f.push({ name: 'client_id', label: 'Client', type: 'select', options: await clientOpts(), required: true });
-  f.push({ name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', value: amountPaise ? amountPaise / 100 : '', required: true }, { name: 'mode', label: 'Mode', type: 'select', options: ['upi', 'bank', 'cash', 'cheque', 'card'] },
+  f.push({ name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', value: amountPaise ? amountPaise / 100 : '', required: true }, { name: 'mode', label: 'How did they pay?', type: 'select', options: MODE_OPTS },
     { name: 'pay_date', label: 'Date', type: 'date', value: today() }, { name: 'reference', label: 'Reference (UTR / cheque no.)' }, { name: 'notes', label: 'Note' });
   ask('Record payment', f, 'Save & issue receipt', async (v) => { const r = await POST('/api/payments', { ...v, client_id: clientId || v.client_id, invoice_id: invoiceId || null }); toast('Receipt ' + r.rec_no); go(); });
 }
@@ -139,32 +139,203 @@ async function recordPaymentModal(clientId, invoiceId, amountPaise) {
 /* Bank mailbox: the firm's bank e-mails (ICICI statements / alerts) are read automatically */
 async function bankMailCard(canEdit) {
 const m = await GET('/api/bank/mailbox').catch(() => null); if (!m) return;
-const host = document.querySelector('.tabs'); if (!host || !host.parentNode) return;
-const box = document.createElement('div'); box.className = 'card noprint';
-box.innerHTML = '<b>Bank mailbox — fetch bank entries automatically</b><p class="mute">The bank sends statements and debit / credit alerts to one e-mail address. Give that mailbox here; the portal logs in, reads the bank e-mails and adds the entries below. For Gmail use an <b>App Password</b> (Google account → Security → 2-Step Verification → App passwords), not the normal password.</p><p id="bmst" class="mute"></p><button class="btn sm" id="bmset" type="button">' + (m.email ? 'Change settings' : 'Set up') + '</button> ' + (m.email && m.has_password ? '<button class="btn sm gold" id="bmnow" type="button">Check mail now</button> <button class="btn sm ghost" id="bmtest" type="button">Test login</button>' : '');
-host.parentNode.insertBefore(box, host);
+const host = document.getElementById('bmhost'); if (!host) return;
+const box = document.createElement('details'); box.className = 'card noprint';
+box.innerHTML = '<summary style="cursor:pointer"><b>Fetch bank entries by e-mail</b> <span class="mute">(set up once)</span></summary><p class="mute">The bank sends statements and debit / credit alerts to one e-mail address. Give that mailbox here; the portal logs in, reads the bank e-mails and adds the entries below. For Gmail use an <b>App Password</b> (Google account → Security → 2-Step Verification → App passwords), not the normal password.</p><p id="bmst" class="mute"></p><button class="btn sm" id="bmset" type="button">' + (m.email ? 'Change settings' : 'Set up') + '</button> ' + (m.email && m.has_password ? '<button class="btn sm gold" id="bmnow" type="button">Check mail now</button> <button class="btn sm ghost" id="bmtest" type="button">Test login</button>' : '');
+host.appendChild(box);
 box.querySelector('#bmst').textContent = m.email ? (m.enabled ? 'Automatic checking is ON for ' : 'Automatic checking is OFF for ') + m.email + (m.last_run ? ' · last checked ' + new Date(m.last_run).toLocaleString('en-IN') + (m.last_msg ? ' — ' + m.last_msg : '') : '') : 'Not set up yet.';
 box.querySelector('#bmset').onclick = () => ask('Bank mailbox', [{ name: 'email', label: 'Mailbox e-mail address (where the bank sends its e-mails)', value: m.email, required: true }, { name: 'password', label: 'Password / App Password' + (m.has_password ? ' (leave blank to keep the saved one)' : ''), type: 'password' }, { name: 'from', label: 'Only read e-mails from senders containing (comma separated)', value: m.from || 'icicibank' }, { name: 'pdf_password', label: 'Statement PDF password, if the bank locks the PDF' + (m.has_pdf_password ? ' (leave blank to keep)' : ''), type: 'password', hint: 'ICICI usually uses a password made from your details; type exactly what the bank told you.' }, { name: 'days', label: 'Look back (days) on each check', type: 'number', value: m.days || 30 }, { name: 'enabled', label: 'Check automatically every 30 minutes', type: 'checkbox', value: m.enabled }], 'Save', async (v) => { await POST('/api/bank/mailbox', v); toast('Saved.'); go(); }, true);
 const t = box.querySelector('#bmtest'); if (t) t.onclick = async () => { try { await POST('/api/bank/mailbox/test', {}); toast('Login works.'); } catch (x) { toast(x.message, true); } };
 const n = box.querySelector('#bmnow'); if (n) n.onclick = async () => { n.disabled = true; toast('Checking the mailbox…'); try { const r = await POST('/api/bank/mailbox/fetch', {}); if (r.busy) toast('Already checking — try again in a minute.'); else if (r.errors && r.errors.length) toast(r.errors[0], true); else toast(r.mails + ' new bank mail(s): ' + r.statements + ' statement(s) being read, ' + r.alerts + ' alert(s) added.'); setTimeout(go, 1500); } catch (x) { n.disabled = false; toast(x.message, true); } };
 }
 /* ===== billing hub (office) ===== */
-const BTABS = [['invoices', 'Invoices'], ['recurring', 'Recurring'], ['payments', 'Receipts'], ['payouts', 'Payments'], ['sched', 'Scheduled payments'], ['payees', 'Payees'], ['ledgers', 'Ledgers'], ['cash', 'Cash book'], ['bank', 'Bank reconciliation'], ['rc', 'Reports centre'], ['reports', 'Reports'], ['audit', 'Audit pack'], ['heads', 'Heads']];
-route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'invoices'], p) => {
-  const head = `<h1>Accounts</h1><div class="tabs">${BTABS.map(([k, l]) => `<a href="#/accounts/${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
-  if (tab === 'invoices') {
-    const sk = invSortKey(), rowsHtml = (list) => list.map((i) => `<tr><td><a href="#/invoice/${i.id}">${esc(i.inv_no)}</a></td><td>${esc(i.client_name)}</td><td>${dt(i.inv_date)}</td><td class="n">${inr(i.total_paise)}</td><td class="n">${inr(i.paid_paise)}</td><td>${sp(i.status)}</td></tr>`).join('');
+/* ===== Accounts: plain-language layout (17-Dec-2026). Five areas; every old tab key still works as a sub-view. ===== */
+const AREAS = [['home', 'Overview'], ['in', 'Money in'], ['out', 'Money out'], ['bc', 'Bank & cash'], ['rep', 'Reports']];
+const AREA_GO = { home: 'home', in: 'invoices', out: 'payouts', bc: 'bank', rep: 'rep' };
+const SUBS = {
+  in: [['invoices', 'Bills'], ['payments', 'Received'], ['recurring', 'Repeating bills']],
+  out: [['payouts', 'To pay'], ['sched', 'Repeating payments'], ['payees', 'People we pay']],
+  bc: [['bank', 'Bank'], ['cash', 'Cash in hand']],
+  rep: [['rep', 'Reports home'], ['reports', 'Full statements'], ['rc', 'Download & send'], ['audit', 'Pack for your CA'], ['ledgers', 'Account statements'], ['heads', 'Categories & starting balances']]
+};
+const AREA_HELP = {
+  in: 'Bills you sent to clients and money they paid you.',
+  out: 'What the office has to pay, and what it has paid.',
+  bc: 'Upload your bank statement and the portal sorts it. Cash in hand is kept here too.',
+  rep: 'Answers in plain words. Your accountant papers are under For your accountant.'
+};
+const AREA_OF = { home: 'home' };
+Object.keys(SUBS).forEach((a) => SUBS[a].forEach(([k]) => { AREA_OF[k] = a; }));
+const accRs = (p) => '₹' + Math.round((p || 0) / 100).toLocaleString('en-IN');
+const MODE_OPTS = [['upi', 'UPI'], ['bank', 'Bank transfer'], ['cash', 'Cash'], ['cheque', 'Cheque'], ['card', 'Card']];
+
+function accHead(tab) {
+  const a = AREA_OF[tab] || 'home';
+  const sub = SUBS[a] ? `<div class="row noprint" style="gap:.4rem;margin:0 0 .6rem;flex-wrap:wrap">${SUBS[a].map(([k, l]) => `<a class="btn sm ${tab === k ? '' : 'ghost'}" href="#/accounts/${k}">${l}</a>`).join('')}</div>` : '';
+  return `<div class="row sp"><h1>Accounts</h1><button class="btn gold noprint" data-accnew>+ New</button></div>
+    <div class="tabs">${AREAS.map(([k, l]) => `<a href="#/accounts/${AREA_GO[k]}" class="${a === k ? 'on' : ''}">${l}</a>`).join('')}</div>${sub}${AREA_HELP[a] ? `<p class="mute">${AREA_HELP[a]}</p>` : ''}`;
+}
+
+/* ---- the one "+ New" menu (also the three big buttons on Overview) ---- */
+function accNewMenu() {
+  const canPay = can('admin', 'accounts');
+  const m = show('What do you want to do?', `<div style="display:grid;gap:.5rem;margin-top:.6rem"><button class="btn gold" data-n="bill">Bill a client</button><button class="btn" data-n="recv">Money received</button>${canPay ? '<button class="btn" data-n="paid">Money paid</button>' : ''}</div>
+    <p class="mute" style="margin:.9rem 0 .3rem">More</p><div class="row" style="gap:.4rem;flex-wrap:wrap"><button class="btn sm ghost" data-n="rbill">Repeating bill</button>${canPay ? '<button class="btn sm ghost" data-n="rpay">Repeating payment</button><button class="btn sm ghost" data-n="person">Add someone we pay</button>' : ''}<button class="btn sm ghost" data-n="cash">Cash entry</button>${canPay ? '<button class="btn sm ghost" data-n="stmt">Upload bank statement</button>' : ''}</div>`);
+  m.el.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { m.close(); accQuick(b.dataset.n); }));
+}
+const accWaitClick = (sel) => { let n = 0; const t = setInterval(() => { const b = $(sel); if (b) { clearInterval(t); b.click(); } else if (++n > 20) clearInterval(t); }, 250); };
+function accQuick(k) {
+  if (k === 'bill') return billForm();
+  if (k === 'recv') return receivedForm();
+  if (k === 'paid') return paidForm();
+  if (k === 'rbill') return recurringForm({}, () => { location.hash = '#/accounts/recurring'; });
+  if (k === 'cash') return cashEntryForm();
+  if (k === 'stmt') { location.hash = '#/accounts/bank'; return; }
+  if (k === 'rpay') { location.hash = '#/accounts/sched'; accWaitClick('#ns'); return; }
+  if (k === 'person') { location.hash = '#/accounts/payees'; accWaitClick('#np'); }
+}
+if (!window.__accNewBound) {
+  window.__accNewBound = 1;
+  document.addEventListener('click', (e) => {
+    const n = e.target.closest && e.target.closest('[data-accnew]'); if (n) { e.preventDefault(); accNewMenu(); return; }
+    const q = e.target.closest && e.target.closest('[data-accq]'); if (q) { e.preventDefault(); accQuick(q.dataset.accq); }
+  });
+}
+
+/* ---- Bill a client: what is it for + amount, up to three lines; the old Description | Qty | Rate box is kept as an advanced field ---- */
+async function billForm(clientId) {
+  const [cl, mo] = await Promise.all([clientOpts(), matterOpts()]);
+  const f = [{ name: 'client_id', label: 'Client', type: 'select', options: [['', '— choose —'], ...cl], value: clientId || '', required: true }];
+  for (let n = 1; n <= 3; n++) f.push({ name: 'd' + n, label: n === 1 ? 'What is it for?' : 'Another item (optional)', ph: n === 1 ? 'Professional fee, hearing on 12 Jan' : '' }, { name: 'a' + n, label: 'Amount (₹)', type: 'number', step: '0.01' });
+  f.push({ name: 'inv_date', label: 'Date', type: 'date', value: today() }, { name: 'due_date', label: 'Pay by', type: 'date', value: new Date(Date.now() + 15 * 864e5).toISOString().slice(0, 10) }, { name: 'matter_id', label: 'Case (optional)', type: 'select', options: mo },
+    { name: 'subject', label: 'Heading printed on the bill (optional)' }, { name: 'notes', label: 'Notes on the bill (optional)' }, { name: 'lines', label: 'More items, advanced (optional): Description | Qty | Rate', type: 'textarea', ph: 'Drafting of reply | 2 | 5000' });
+  return ask('Bill a client', f, 'Create bill', async (v) => {
+    const items = [];
+    for (let n = 1; n <= 3; n++) {
+      const d = v['d' + n], a = v['a' + n];
+      if (!d && !a) continue;
+      if (!d || !(+a > 0)) throw new Error('Item ' + n + ': give both what it is for and the amount.');
+      items.push({ description: d, qty: 1, rate: +a });
+    }
+    if (v.lines) items.push(...linesToItems(v.lines));
+    if (!items.length) throw new Error('Add at least one item with an amount.');
+    const r = await POST('/api/invoices', { client_id: v.client_id, matter_id: v.matter_id || null, inv_date: v.inv_date, due_date: v.due_date, subject: v.subject, notes: v.notes, items });
+    toast('Bill ' + r.inv_no + ' created. Open it and press Issue to send it to the client.'); location.hash = '#/invoice/' + r.id;
+  }, true);
+}
+
+/* ---- Money received: choose the bill it is against (or none) ---- */
+async function receivedForm() {
+  const [cl, invs] = await Promise.all([clientOpts(), GET('/api/invoices').catch(() => [])]);
+  const open = invs.filter((i) => ['sent', 'part_paid'].includes(i.status) && i.total_paise > i.paid_paise);
+  return ask('Money received', [
+    { name: 'invoice_id', label: 'Against which bill?', type: 'select', options: [['', 'Not against a bill'], ...open.map((i) => [i.id, `${i.client_name} · ${i.inv_no} · pending ${inr(i.total_paise - i.paid_paise)}`])] },
+    { name: 'client_id', label: 'Client (only if not against a bill)', type: 'select', options: [['', '— choose —'], ...cl] },
+    { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true }, { name: 'mode', label: 'How did they pay?', type: 'select', options: MODE_OPTS },
+    { name: 'pay_date', label: 'Date', type: 'date', value: today() }, { name: 'reference', label: 'UPI / bank reference or cheque number (optional)' }, { name: 'notes', label: 'Note (optional)' }], 'Save and issue receipt', async (v) => {
+    const inv = open.find((i) => String(i.id) === String(v.invoice_id)), cid = inv ? inv.client_id : v.client_id;
+    if (!cid) throw new Error('Choose the bill or the client.');
+    const r = await POST('/api/payments', { client_id: cid, invoice_id: inv ? inv.id : null, amount: v.amount, mode: v.mode, pay_date: v.pay_date, reference: v.reference, notes: v.notes });
+    toast('Receipt ' + r.rec_no); go();
+  });
+}
+
+/* ---- Money paid: one form; a new person is created on the spot ---- */
+async function paidForm() {
+  if (!can('admin', 'accounts')) return toast('Only the accounts team can record payments.', true);
+  const pe = (await GET('/api/payees')).filter((x) => x.active);
+  const st = {};
+  return ask('Money paid', [
+    { name: 'payee_id', label: 'Paid to', type: 'select', options: [['', '— choose —'], ...pe.map((x) => [x.id, x.name]), ['new', 'Someone new (type the name below)']] },
+    { name: 'new_name', label: 'Name, if someone new' }, { name: 'head', label: 'For what?', required: true, ph: 'Court fees, Junior fee, Office rent, Travel' },
+    { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true }, { name: 'when', label: 'Status', type: 'select', options: [['paid', 'Already paid'], ['later', 'To pay later']] },
+    { name: 'on', label: 'Date (paid on, or pay by)', type: 'date', value: today() }, { name: 'mode', label: 'Paid by', type: 'select', options: MODE_OPTS.filter((m) => m[0] !== 'card') }, { name: 'reference', label: 'Reference (not needed for cash)' }], 'Save', async (v) => {
+    if (v.when === 'paid' && v.mode !== 'cash' && !v.reference) throw new Error('Type the UPI, bank or cheque reference, or choose Cash.');
+    let pid = st.pid || v.payee_id;
+    if (!pid || pid === 'new') { if (!v.new_name) throw new Error('Choose who was paid, or type the name.'); const r0 = await POST('/api/payees', { kind: 'other', name: v.new_name }); pid = r0.id; st.pid = pid; }
+    if (!st.xid) { const r = await POST('/api/payee-payments', { payee_id: pid, head: v.head, amount: v.amount, due_date: v.on }); st.xid = r.id; }
+    if (v.when === 'paid') await POST(`/api/payee-payments/${st.xid}/pay`, { mode: v.mode, reference: v.reference, paid_on: v.on });
+    toast(v.when === 'paid' ? 'Payment recorded.' : 'Added to the list of payments to make.'); go();
+  });
+}
+
+function cashEntryForm() {
+  return ask('Cash entry', [{ name: 'kind', label: 'Type', type: 'select', options: [['out', 'Cash paid out'], ['in', 'Cash received']] }, { name: 'head', label: 'Category', required: true, ph: 'Stationery, Court fees, Travel…' }, { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true }, { name: 'entry_date', label: 'Date', type: 'date', value: today() }, { name: 'narration', label: 'Note' }], 'Save', async (v) => { await POST('/api/cash', v); go(); });
+}
+
+/* ---- Overview ---- */
+async function accHome(head) {
+  const canPay = can('admin', 'accounts'), E = (x, d) => x.catch(() => d), td = today(), mon = td.slice(0, 7);
+  const wk = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const [B, inv, claims, due, bs] = await Promise.all([E(GET('/api/books'), null), E(GET('/api/invoices'), []), E(GET('/api/upi-claims'), []), E(GET('/api/payee-payments?status=due'), []), E(GET('/api/bank/summary'), {})]);
+  const bal = (i) => i.total_paise - i.paid_paise, open = inv.filter((i) => ['sent', 'part_paid'].includes(i.status) && bal(i) > 0), over = open.filter((i) => i.due_date && i.due_date < td);
+  const sum = (a, f) => a.reduce((s, x) => s + f(x), 0), owe = B ? B.receivable_paise : sum(open, bal), overSum = sum(over, bal);
+  const pend = claims.filter((c) => c.status === 'pending'), drafts = inv.filter((i) => i.status === 'draft'), dueSum = sum(due, (x) => x.amount_paise), dueWk = due.filter((x) => x.due_date <= wk).length;
+  const payable = dueSum, noOpen = B && !B.opening.cash && !B.opening.bank && !B.rows.length, cb = B ? B.cash_paise + B.bank_book_paise : 0;
+  const rows = B ? B.rows.filter((r) => String(r.date).slice(0, 7) === mon) : [], rin = sum(rows.filter((r) => r.kind === 'in'), (r) => r.paise), rout = sum(rows.filter((r) => r.kind === 'out'), (r) => r.paise);
+  const unsorted = (bs.unmatched || 0) + (bs.suggested || 0), bankTotal = Object.keys(bs).filter((k) => !['errors', 'ai'].includes(k)).reduce((s, k) => s + (+bs[k] || 0), 0);
+  const att = [];
+  if (pend.length) att.push([`${pend.length} client${pend.length > 1 ? 's say' : ' says'} they have paid`, sum(pend, (c) => c.amount_paise), 'Check', '#/accounts/invoices']);
+  if (over.length) att.push([`${over.length} bill${over.length > 1 ? 's are' : ' is'} overdue`, overSum, 'Open', '#/accounts/invoices?f=overdue']);
+  if (canPay && due.length) att.push([`${due.length} payment${due.length > 1 ? 's are' : ' is'} due`, dueSum, 'Pay', '#/accounts/payouts']);
+  if (unsorted) att.push([`${unsorted} bank line${unsorted > 1 ? 's are' : ' is'} not sorted`, 0, 'Sort', '#/accounts/bank?status=unmatched']);
+  if (drafts.length) att.push([`${drafts.length} bill${drafts.length > 1 ? 's' : ''} not yet sent`, 0, 'Open', '#/accounts/invoices?f=draft']);
+  if (B) B.checks.filter((c) => c.level === 'warn' && !/#\/accounts\/(bank|invoices)$/.test(c.href)).forEach((c) => att.push([c.text, 0, 'Open', c.href]));
+  const steps = [[!noOpen, 'Set your starting balance', '#/accounts/heads'], [inv.length > 0, 'Bill a client', null], [bankTotal > 0, 'Upload a bank statement', '#/accounts/bank']];
+  const first = canPay && steps.some((x) => !x[0]) && !inv.length && !bankTotal;
+  view(`${head}
+    <div class="row noprint" style="gap:.5rem;flex-wrap:wrap;margin:.2rem 0 .8rem"><button class="btn gold" data-accq="bill">Bill a client</button><button class="btn" data-accq="recv">Money received</button>${canPay ? '<button class="btn" data-accq="paid">Money paid</button>' : ''}</div>
+    ${first ? `<div class="card"><h2>Get started in three steps</h2><ul class="list">${steps.map(([ok, t, h], n) => `<li><span>${ok ? '✓' : n + 1 + '.'} ${t}</span>${ok ? '' : h ? `<a class="btn sm" href="${h}">Open</a>` : '<button class="btn sm" data-accq="bill">Open</button>'}</li>`).join('')}</ul></div>` : ''}
+    <div class="grid">
+      <a class="stat" href="#/accounts/invoices"><b style="font-size:20px">${accRs(owe)}</b><span>Clients owe you</span>${overSum ? `<div style="color:var(--bad);font-size:12px">${accRs(overSum)} overdue</div>` : ''}</a>
+      <a class="stat" href="#/accounts/payouts"><b style="font-size:20px">${accRs(payable)}</b><span>You have to pay</span>${dueWk ? `<div class="mute" style="font-size:12px">${dueWk} due this week</div>` : ''}</a>
+      ${!B ? '<div class="stat"><b style="font-size:20px">—</b><span>In bank and cash</span></div>' : noOpen ? '<a class="stat" href="#/accounts/heads"><b style="font-size:16px">Set your starting balance</b><span>In bank and cash</span></a>' : `<a class="stat" href="#/accounts/bank"><b style="font-size:20px">${accRs(cb)}</b><span>In bank and cash</span><div class="mute" style="font-size:12px">as per your entries</div></a>`}
+    </div>
+    <p class="mute" style="margin:.7rem 0">This month: <b style="color:var(--ok)">Received ${accRs(rin)}</b> · <b style="color:var(--bad)">Paid out ${accRs(rout)}</b></p>
+    <div class="card"><h2>Needs your attention</h2>${att.length ? `<ul class="list">${att.slice(0, 6).map(([t, a, b, h]) => `<li><span>${esc(t)}</span><span class="row" style="gap:.5rem">${a ? `<b>${accRs(a)}</b>` : ''}<a class="btn sm ghost" href="${h}">${b}</a></span></li>`).join('')}</ul>` : '<p class="mute">All clear. Nothing needs you today.</p>'}</div>`);
+}
+
+/* ---- Reports home: plain-language answers; the accountant papers are folded below ---- */
+async function accRep(head, p) {
+  const B = await GET('/api/books?' + accQ(p)), q = accQ(p);
+  const fold = (t, body) => `<details><summary class="mute" style="cursor:pointer">${t}</summary>${body}</details>`;
+  view(`${head}${accPeriodBar(p, 'rep')}
+    <div class="grid2">
+      <div class="card"><h2>Who owes me</h2><p class="mute">Fees clients have not yet paid, oldest first.</p><b style="font-size:18px">${accRs(B.receivable_paise)}</b>${fold('Show the list', accRecv(B))}</div>
+      <div class="card"><h2>Money in and out this year</h2><p class="mute">What came in, what went out, and what is left over.</p><b style="font-size:18px">${accRs(B.total_income_paise)} in · ${accRs(B.total_expense_paise)} out · ${accRs(Math.abs(B.surplus_paise))} ${B.surplus_paise < 0 ? 'short' : 'left over'}</b>${fold('Show the details', `<div class="tw">${accIE(B)}</div>`)}</div>
+      <div class="card"><h2>Month by month</h2><p class="mute">How each month went.</p>${fold('Show the table', accMonths(B))}</div>
+      <div class="card"><h2>Send to my CA</h2><p class="mute">One pack with everything your accountant asks for.</p><a class="btn gold" href="#/accounts/audit?${q}">Open the pack</a> <a class="btn ghost" href="#/accounts/rc?${q}">Download or send reports</a></div>
+    </div>
+    <div class="card"><h2>For your accountant</h2><p class="mute">The standard papers, with their usual names.</p><ul class="list"><li><span>Full statements <span class="mute">(income and expenditure, statement of affairs, trial balance, day book)</span></span><a class="btn sm ghost" href="#/accounts/reports?${q}">Open</a></li><li><span>Account statements <span class="mute">(ledgers of each client, person we pay and category)</span></span><a class="btn sm ghost" href="#/accounts/ledgers">Open</a></li><li><span>Categories and starting balances <span class="mute">(heads of account, opening balances)</span></span><a class="btn sm ghost" href="#/accounts/heads">Open</a></li></ul></div>`);
+  accBind('rep');
+}
+
+route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'home'], p) => {
+  const head = accHead(tab);
+  if (tab === 'home') { await accHome(head);
+  } else if (tab === 'rep') { await accRep(head, p);
+  } else if (tab === 'invoices') {
+    
     const [rows, claims] = await Promise.all([GET('/api/invoices'), GET('/api/upi-claims').catch(() => [])]), pend = claims.filter((c) => c.status === 'pending');
-    const claimCard = pend.length ? `<div class="card"><h2>Payments to confirm</h2><p class="mute">Clients say they have paid by UPI or bank transfer. They confirm by themselves when the UTR shows in an imported bank statement; otherwise tick them here after seeing the credit.</p><div class="tw"><table><tr><th>For</th><th>UTR</th><th class="n">Amount</th><th></th></tr>${pend.map((c) => `<tr><td>${esc(c.label || c.ref)}</td><td>${esc(c.utr)}</td><td class="n">${inr(c.amount_paise)}</td><td><button class="btn sm gold" data-uc="${c.id}">Money received</button> <button class="btn sm ghost" data-ur="${c.id}">Reject</button></td></tr>`).join('')}</table></div></div>` : '';
-    view(`${head}${claimCard}<div class="row sp" style="margin-bottom:.8rem"><span class="mute">${rows.length} invoices</span><span class="row" style="gap:.5rem">${invSortSel(sk)}<button class="btn" id="add">New invoice</button></span></div><div class="card"><div class="tw"><table><tr><th>No.</th><th>Client</th><th>Date</th><th class="n">Total</th><th class="n">Received</th><th></th></tr>${rowsHtml(sortInv(rows, sk))}</table></div></div>`);
+    const claimCard = pend.length ? `<div class="card"><h2>Clients say they have paid</h2><p class="mute">Clients say they have paid by UPI or bank transfer. They confirm by themselves when the UTR shows in an imported bank statement; otherwise tick them here after seeing the credit.</p><div class="tw"><table><tr><th>For</th><th>UTR</th><th class="n">Amount</th><th></th></tr>${pend.map((c) => `<tr><td>${esc(c.label || c.ref)}</td><td>${esc(c.utr)}</td><td class="n">${inr(c.amount_paise)}</td><td><button class="btn sm gold" data-uc="${c.id}">Money received</button> <button class="btn sm ghost" data-ur="${c.id}">Reject</button></td></tr>`).join('')}</table></div></div>` : '';
+    const td = today(), sq = { v: '' };
+    const openI = (i) => ['sent', 'part_paid'].includes(i.status) && i.total_paise > i.paid_paise, isOver = (i) => openI(i) && i.due_date && i.due_date < td;
+    const FIL = { all: () => true, collect: openI, overdue: isOver, paid: (i) => i.status === 'paid', draft: (i) => i.status === 'draft' };
+    const fq = FIL[p.get('f')] ? p.get('f') : 'all';
+    const FL = [['all', 'All'], ['collect', 'To collect'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Not sent']];
+    const act = (i) => i.status === 'draft' ? `<a class="btn sm" href="#/invoice/${i.id}">Send</a>` : isOver(i) ? `<a class="btn sm gold" href="#/invoice/${i.id}">Open to remind</a>` : openI(i) ? `<button class="btn sm gold" data-rcv="${i.id}">Money received</button>` : `<a class="btn sm ghost" href="#/invoice/${i.id}">Open</a>`;
+    const bRows = (list) => list.map((i) => `<tr><td><a href="#/invoice/${i.id}"><b>${esc(i.client_name)}</b></a><div class="mute">${esc(i.inv_no)} · ${dt(i.inv_date)} · of ${inr(i.total_paise)}</div></td><td class="n">${inr(i.status === 'paid' || i.status === 'cancelled' ? i.paid_paise : i.status === 'draft' ? i.total_paise : i.total_paise - i.paid_paise)}</td><td>${isOver(i) ? pill('overdue', 'bad') : sp(i.status)}</td><td>${act(i)}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">Nothing here.</td></tr>';
+    const bTable = () => { const q = sq.v.toLowerCase(), list = sortInv(rows, invSortKey()).filter((i) => FIL[fq](i) && (!q || (i.client_name + ' ' + i.inv_no).toLowerCase().includes(q))); return `<table><tr><th>Client / bill</th><th class="n">Amount</th><th></th><th></th></tr>${bRows(list)}</table>`; };
+    view(`${head}${claimCard}<div class="row sp noprint" style="margin-bottom:.6rem;gap:.5rem;flex-wrap:wrap"><span class="row" style="gap:.3rem;flex-wrap:wrap">${FL.map(([k, l]) => `<a class="btn sm ${fq === k ? '' : 'ghost'}" href="#/accounts/invoices?f=${k}">${l} (${rows.filter(FIL[k]).length})</a>`).join('')}</span><span class="row" style="gap:.5rem"><input id="invq" type="search" placeholder="Search client or bill no." style="width:auto">${invSortSel(invSortKey())}</span></div>
+      <div class="card"><div class="tw" id="btab">${rows.length ? bTable() : '<p class="mute">No bills yet. Send your first one.</p><button class="btn gold" data-accq="bill">Bill a client</button>'}</div></div>`);
+    const redraw = () => { const t = $('#btab'); if (t && rows.length) { t.innerHTML = bTable(); wireRcv(); } };
+    const wireRcv = () => $$('[data-rcv]').forEach((b) => (b.onclick = () => { const i = rows.find((x) => String(x.id) === b.dataset.rcv); recordPaymentModal(i.client_id, i.id, i.total_paise - i.paid_paise); }));
+    wireRcv(); if ($('#invq')) $('#invq').oninput = (e) => { sq.v = e.target.value; redraw(); };
     
     $$('[data-uc]').forEach((b) => (b.onclick = async () => { await POST(`/api/upi-claims/${b.dataset.uc}/confirm`); go(); }));
     $$('[data-ur]').forEach((b) => (b.onclick = async () => { if (sure('Reject this claim? The client will have to submit the reference again.')) { await POST(`/api/upi-claims/${b.dataset.ur}/reject`); go(); } }));
-    $('#invsort').onchange = (e) => { invSortSave(e.target.value); const tb = document.querySelector('.card table'); const hdr = tb.rows[0].outerHTML; tb.innerHTML = '<tbody>' + hdr + rowsHtml(sortInv(rows, e.target.value)) + '</tbody>'; };
-    $('#add').onclick = async () => ask('New invoice', [{ name: 'client_id', label: 'Client', type: 'select', options: await clientOpts(), required: true }, { name: 'matter_id', label: 'Matter', type: 'select', options: await matterOpts() }, { name: 'inv_date', label: 'Date', type: 'date', value: today() }, { name: 'due_date', label: 'Due date', type: 'date' }, { name: 'subject', label: 'Subject (printed on the invoice)' },
-      { name: 'lines', label: 'Items — one per line: Description | Qty | Rate (₹)', type: 'textarea', required: true, ph: 'Professional fee — hearing | 1 | 15000\nDrafting of reply | 1 | 5000' }, { name: 'notes', label: 'Notes on invoice' }], 'Create draft', async (v) => {
-      const items = v.lines.split('\n').map((s) => s.trim()).filter(Boolean).map((s) => { const [d, q, r] = s.split('|').map((x) => x.trim()); if (!d || !(+r > 0)) throw new Error('Check this line: ' + s); return { description: d, qty: +q || 1, rate: +r }; });
-      const r = await POST('/api/invoices', { ...v, items, matter_id: v.matter_id || null }); location.hash = '#/invoice/' + r.id; }, true);
+    $('#invsort').onchange = (e) => { invSortSave(e.target.value); redraw(); };
+    // New bill: the + New button (billForm) replaces the old textarea form
   } else if (tab === 'recurring') {
     const rows = await GET('/api/recurring'), unitTxt = (p) => `every ${p.every_n > 1 ? p.every_n + ' ' : ''}${p.unit}${p.every_n > 1 ? 's' : ''}`;
     view(`${head}<div class="row sp" style="margin-bottom:.8rem"><span class="mute">${rows.length} recurring invoice${rows.length === 1 ? '' : 's'} — created automatically on the date; sent to the client too if you tick "send automatically".</span><button class="btn" id="add">New recurring invoice</button></div>
@@ -177,34 +348,34 @@ route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'invoices'], p) => {
     document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => { if (!sure('Delete this recurring invoice? Invoices already created are kept.')) return; await DEL('/api/recurring/' + b.dataset.del); go(); }));
   } else if (tab === 'payments') {
     const rows = await GET('/api/payments');
-    view(`${head}<div class="row sp" style="margin-bottom:.8rem"><span class="mute">${rows.length} receipts</span><button class="btn" id="add">Record payment</button></div><div class="card"><div class="tw"><table><tr><th>Receipt</th><th>Client</th><th>Date</th><th>Mode</th><th class="n">Amount</th></tr>${rows.map((p) => `<tr><td><a href="#/receipt/${p.id}">${esc(p.rec_no)}</a></td><td>${esc(p.client_name)}</td><td>${dt(p.pay_date)}</td><td>${esc(p.mode)}</td><td class="n">${inr(p.amount_paise)}</td></tr>`).join('')}</table></div></div>`);
-    $('#add').onclick = () => recordPaymentModal();
+    view(`${head}<div class="row sp" style="margin-bottom:.8rem"><span class="mute">${rows.length} receipts. Each receipt is numbered and can be sent to the client.</span><button class="btn gold" id="add">Money received</button></div><div class="card"><div class="tw"><table><tr><th>Receipt</th><th>Client</th><th>Date</th><th>Mode</th><th class="n">Amount</th></tr>${rows.map((p) => `<tr><td><a href="#/receipt/${p.id}">${esc(p.rec_no)}</a></td><td>${esc(p.client_name)}</td><td>${dt(p.pay_date)}</td><td>${esc(p.mode)}</td><td class="n">${inr(p.amount_paise)}</td></tr>`).join('')}</table></div></div>`);
+    $('#add').onclick = () => receivedForm();
   } else if (tab === 'cash') {
     const from = p.get('from') || today().slice(0, 8) + '01', to = p.get('to') || today();
     const c = await GET(`/api/cash?from=${from}&to=${to}`);
-    view(`${head}<form class="row noprint" id="rf" style="margin-bottom:.8rem"><input type="date" name="from" value="${from}" style="width:auto"><input type="date" name="to" value="${to}" style="width:auto"><button class="btn ghost">Show</button><button type="button" class="btn" id="add">New entry</button></form>
-      <div class="card"><div class="tw"><table><tr><th>Date</th><th>Head</th><th>Narration</th><th class="n">Receipt</th><th class="n">Payment</th><th class="n">Balance</th></tr>
+    view(`${head}<form class="row noprint" id="rf" style="margin-bottom:.8rem"><input type="date" name="from" value="${from}" style="width:auto"><input type="date" name="to" value="${to}" style="width:auto"><button class="btn ghost">Show</button><button type="button" class="btn" id="add">Cash entry</button></form>
+      <div class="card"><div class="tw"><table><tr><th>Date</th><th>Category</th><th>Note</th><th class="n">Money in</th><th class="n">Money out</th><th class="n">Balance</th></tr>
       <tr><td colspan="5"><b>Opening balance</b></td><td class="n"><b>${inr(c.opening_paise)}</b></td></tr>
       ${c.rows.map((r) => `<tr><td>${dt(r.entry_date)}</td><td>${esc(r.head)}</td><td>${esc(r.narration || '')}</td><td class="n">${r.kind === 'in' ? inr(r.amount_paise) : ''}</td><td class="n">${r.kind === 'out' ? inr(r.amount_paise) : ''}</td><td class="n">${inr(r.balance_paise)}</td></tr>`).join('')}
       <tr><td colspan="5"><b>Closing balance</b></td><td class="n"><b>${inr(c.closing_paise)}</b></td></tr></table></div></div>`);
     $('#rf').onsubmit = (e) => { e.preventDefault(); location.hash = `#/accounts/cash?from=${e.target.from.value}&to=${e.target.to.value}`; };
-    $('#add').onclick = () => ask('Cash entry', [{ name: 'kind', label: 'Type', type: 'select', options: [['out', 'Payment (cash out)'], ['in', 'Receipt (cash in)']] }, { name: 'head', label: 'Head', required: true, ph: 'Stationery, Court fees, Travel…' }, { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true }, { name: 'entry_date', label: 'Date', type: 'date', value: today() }, { name: 'narration', label: 'Narration' }], 'Save', async (v) => { await POST('/api/cash', v); go(); });
+    $('#add').onclick = () => cashEntryForm();
   } else if (tab === 'bank') {
     const st = p.get('status') || '', canEdit = can('admin', 'accounts');
     const [rows, sum, imps, errs] = await Promise.all([GET('/api/bank' + (st && st !== 'posted' ? '?status=' + st : '')), GET('/api/bank/summary'), GET('/api/bank/imports'), GET('/api/bank/errors')]);
     const list = st === 'posted' ? rows.filter((x) => ['matched', 'tagged'].includes(x.status)) : rows, busy = imps.find((i) => i.status === 'processing');
-    const TABS = [['', 'All'], ['unmatched', `Needs review${sum.unmatched ? ' (' + sum.unmatched + ')' : ''}`], ['suggested', `Suggested${sum.suggested ? ' (' + sum.suggested + ')' : ''}`], ['posted', 'Posted'], ['ignored', 'Ignored']];
-    view(`${head}
-      ${canEdit ? `<div class="card noprint"><b>Import bank statement</b><p class="mute">Upload the statement as <b>PDF</b> (read by AI, pages are sent to the AI service) or <b>CSV</b>. Entries are sorted automatically to your clients and payees; anything unclear is left for you. Nothing is lost if you stop midway — the list stays exactly as you left it.</p>
+    const TABS = [['', 'All'], ['unmatched', `To sort${sum.unmatched ? ' (' + sum.unmatched + ')' : ''}`], ['suggested', `Suggested${sum.suggested ? ' (' + sum.suggested + ')' : ''}`], ['posted', 'Done'], ['ignored', 'Ignored']];
+    view(`${head}<div id="bmhost"></div>
+      ${canEdit ? `<div class="card noprint"><b>Upload your bank statement</b><p class="mute">Upload the statement as <b>PDF</b> (read by AI, pages are sent to the AI service) or <b>CSV</b>. Entries are sorted automatically to your clients and payees; anything unclear is left for you. Nothing is lost if you stop midway — the list stays exactly as you left it.</p>
         <input type="file" id="bf" accept=".pdf,.csv,application/pdf,text/csv"> <button class="btn sm ghost" id="addln" type="button">Add a missed line</button> ${sum.ai ? '<button class="btn sm ghost" id="aiall" type="button">Sort remaining with AI</button>' : ''}
         ${busy ? `<p class="mute" id="prog">Reading ${esc(busy.filename || '')}: page ${busy.pages_done} of ${busy.pages_total || '…'} ${busy.message ? '— ' + esc(busy.message) : ''}</p>` : ''}
         ${imps[0] && imps[0].status === 'failed' ? `<p class="err">${esc(imps[0].message || '')}</p>` : ''}</div>` : ''}
       ${errs.length ? `<div class="card" style="border-left:4px solid #b7791f"><h2>Needs correction (${errs.length})</h2><p class="mute">These lines could not be read properly. Fix them below, or dismiss. They stay here until you do.</p><div class="tw"><table><tr><th>As read</th><th>Why</th><th></th></tr>${errs.map((e) => `<tr><td>${esc(e.raw)}</td><td class="mute">${esc(e.reason || '')}</td><td>${canEdit ? `<button class="btn sm gold" data-ef="${e.id}">Correct</button> <button class="btn sm ghost" data-ed="${e.id}">Dismiss</button>` : ''}</td></tr>`).join('')}</table></div></div>` : ''}
       <div class="tabs">${TABS.map(([k, l]) => `<a href="#/accounts/bank?status=${k}" class="${st === k ? 'on' : ''}">${l}</a>`).join('')}</div>
-      ${canEdit ? `<div class="row noprint" style="margin:.5rem 0;gap:.4rem;flex-wrap:wrap"><span class="mute" id="selc">0 selected</span><button class="btn sm" data-b="assign">Assign party / head…</button><button class="btn sm gold" data-b="confirm">Confirm selected</button><button class="btn sm ghost" data-b="ignore">Ignore</button><button class="btn sm ghost" data-b="reopen">Reopen</button>${sum.ai ? '<button class="btn sm ghost" data-b="ai">Re-sort with AI</button>' : ''}</div>` : ''}
-      <div class="card"><div class="tw"><table><tr>${canEdit ? '<th><input type="checkbox" id="all"></th>' : ''}<th>Date</th><th>Narration</th><th class="n">Debit</th><th class="n">Credit</th><th>Party / head</th><th></th></tr>${list.map((b) => `<tr>${canEdit ? `<td><input type="checkbox" class="sel" value="${b.id}"></td>` : ''}<td>${dt(b.txn_date)}</td><td>${esc(b.narration || '')}<div class="mute">${esc(b.ref || '')}${b.remark ? ' · ' + esc(b.remark) : ''}</div></td><td class="n">${b.debit_paise ? inr(b.debit_paise) : ''}</td><td class="n">${b.credit_paise ? inr(b.credit_paise) : ''}</td>
+      ${canEdit ? `<div class="row noprint" style="margin:.5rem 0;gap:.4rem;flex-wrap:wrap"><span class="mute" id="selc">0 selected</span><button class="btn sm" data-b="assign">Say who this was…</button><button class="btn sm gold" data-b="confirm">Confirm selected</button><button class="btn sm ghost" data-b="ignore">Ignore</button><button class="btn sm ghost" data-b="reopen">Reopen</button>${sum.ai ? '<button class="btn sm ghost" data-b="ai">Re-sort with AI</button>' : ''}</div>` : ''}
+      <div class="card"><div class="tw"><table><tr>${canEdit ? '<th><input type="checkbox" id="all"></th>' : ''}<th>Date</th><th>Narration</th><th class="n">Money out</th><th class="n">Money in</th><th>Who / category</th><th></th></tr>${list.map((b) => `<tr>${canEdit ? `<td><input type="checkbox" class="sel" value="${b.id}"></td>` : ''}<td>${dt(b.txn_date)}</td><td>${esc(b.narration || '')}<div class="mute">${esc(b.ref || '')}${b.remark ? ' · ' + esc(b.remark) : ''}</div></td><td class="n">${b.debit_paise ? inr(b.debit_paise) : ''}</td><td class="n">${b.credit_paise ? inr(b.credit_paise) : ''}</td>
       <td>${b.party_name ? `<b>${esc(b.party_name)}</b> <span class="mute">${esc(b.party_kind || '')}${b.by_ai ? ' · AI' : ''}</span>` : '<span class="mute">—</span>'}${b.head ? `<div class="mute">${esc(b.head)}</div>` : ''}</td>
-      <td>${sp(b.status)}${canEdit && !['matched', 'tagged'].includes(b.status) ? ` <button class="btn sm ghost" data-ed1="${b.id}" title="Edit">✎</button>` : ''}${canEdit && b.credit_paise && !['matched', 'ignored', 'tagged'].includes(b.status) ? ` <button class="btn sm gold" data-m="${b.id}">Match to invoice</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="mute">No entries.</td></tr>`}</table></div></div>`);
+      <td>${sp(b.status)}${canEdit && !['matched', 'tagged'].includes(b.status) ? ` <button class="btn sm ghost" data-ed1="${b.id}" title="Edit">✎</button>` : ''}${canEdit && b.credit_paise && !['matched', 'ignored', 'tagged'].includes(b.status) ? ` <button class="btn sm gold" data-m="${b.id}">Match to invoice</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="mute">Nothing here yet. Upload a PDF or CSV statement from your bank above.</td></tr>`}</table></div></div>`);
     if (busy) setTimeout(() => { if (location.hash.includes('/accounts/bank')) go(); }, 3000);
 if (canEdit) bankMailCard(canEdit);
     $$('[data-ig]').forEach((b) => (b.onclick = async () => { await POST(`/api/bank/${b.dataset.ig}/ignore`); go(); }));
@@ -240,13 +411,13 @@ if (canEdit) bankMailCard(canEdit);
     const KIND = { advocate: 'Advocate', staff: 'Staff', client: 'Client', other: 'Other' }, canPay = can('admin', 'accounts');
     const active = payees.filter((x) => x.active);
     view(`${head}<div class="row sp" style="margin-bottom:.8rem"><span class="mute">Scheduled payments to advocates, staff, clients or anyone else. Nothing is paid automatically — each due payment waits here until you pay it and record the reference.</span>
-      ${canPay ? `<span class="row">${tab === 'payees' ? '<button class="btn" id="np">Add payee</button>' : ''}${tab === 'payouts' ? '<button class="btn" id="op">One-off payment</button>' : ''}${tab === 'sched' ? '<button class="btn" id="ns">Schedule a payment</button>' : ''}</span>` : ''}</div>
-      ${tab === 'payouts' ? `<div class="card"><h2>Due &amp; overdue</h2>${pays.length ? `<div class="tw"><table><tr><th>Due</th><th>Payee</th><th>For</th><th class="n">Amount</th><th></th></tr>${pays.map((x) => `<tr><td>${dt(x.due_date)}${x.overdue ? ' <span class="pill bad">overdue</span>' : ''}</td><td>${esc(x.payee)} <span class="mute">${KIND[x.kind]}${x.upi_id ? ' · ' + esc(x.upi_id) : ''}</span></td><td>${esc(x.head)}</td><td class="n">${inr(x.amount_paise)}</td>
-        <td>${canPay ? `${x.upi_link ? `<a class="btn sm ghost" href="${esc(x.upi_link)}">Open in Google Pay</a> ` : ''}<button class="btn sm gold" data-pay="${x.id}">Mark paid</button> <button class="btn sm ghost" data-skip="${x.id}">Skip</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="mute">Nothing due.</p>'}</div>` : ''}
+      ${canPay ? `<span class="row">${tab === 'payees' ? '<button class="btn" id="np">Add person</button>' : ''}${tab === 'payouts' ? '<button class="btn gold" id="op">Money paid</button>' : ''}${tab === 'sched' ? '<button class="btn" id="ns">Schedule a payment</button>' : ''}</span>` : ''}</div>
+      ${tab === 'payouts' ? `<div class="card"><h2>To pay</h2>${pays.length ? `<div class="tw"><table><tr><th>Due</th><th>Paid to</th><th>For</th><th class="n">Amount</th><th></th></tr>${pays.map((x) => `<tr><td>${dt(x.due_date)}${x.overdue ? ' <span class="pill bad">overdue</span>' : ''}</td><td>${esc(x.payee)} <span class="mute">${KIND[x.kind]}${x.upi_id ? ' · ' + esc(x.upi_id) : ''}</span></td><td>${esc(x.head)}</td><td class="n">${inr(x.amount_paise)}</td>
+        <td>${canPay ? `${x.upi_link ? `<a class="btn sm ghost" href="${esc(x.upi_link)}">Open in UPI app</a> ` : ''}<button class="btn sm gold" data-pay="${x.id}">Mark paid</button> <button class="btn sm ghost" data-skip="${x.id}">Skip</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="mute">Nothing due.</p>'}</div>` : ''}
       ${tab === 'sched' ? `<div class="card"><h2>Schedules</h2>${scheds.length ? `<div class="tw"><table><tr><th>Payee</th><th>For</th><th class="n">Amount</th><th>Repeats</th><th>Next due</th><th>Until</th><th></th></tr>${scheds.map((x) => `<tr><td>${esc(x.payee)}</td><td>${esc(x.head)}</td><td class="n">${inr(x.amount_paise)}</td><td>${esc(x.frequency)}</td><td>${x.active ? dt(x.next_due) : '<span class="mute">finished / stopped</span>'}</td><td>${x.end_date ? dt(x.end_date) : '—'}</td>
         <td>${canPay ? `<button class="btn sm ghost" data-st="${x.id}" data-on="${x.active ? 0 : 1}">${x.active ? 'Stop' : 'Resume'}</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="mute">No schedules yet.</p>'}</div>` : ''}
-      ${tab === 'payees' ? `<div class="card"><h2>Payees</h2>${payees.length ? `<div class="tw"><table><tr><th>Name</th><th>Type</th><th>UPI ID</th><th>Phone</th></tr>${payees.map((x) => `<tr class="${x.active ? '' : 'mute'}"><td>${esc(x.name)}</td><td>${KIND[x.kind]}</td><td>${esc(x.upi_id || '—')}</td><td>${esc(x.phone || '—')}</td></tr>`).join('')}</table></div>` : '<p class="mute">No payees yet.</p>'}</div>` : ''}
-      ${tab === 'payouts' ? `<div class="card"><h2>Recently paid</h2>${paid.length ? `<div class="tw"><table><tr><th>Paid on</th><th>Payee</th><th>For</th><th>Mode / ref</th><th class="n">Amount</th></tr>${paid.slice(0, 40).map((x) => `<tr><td>${dt(x.paid_on)}</td><td>${esc(x.payee)}</td><td>${esc(x.head)}</td><td>${esc(x.mode)} ${esc(x.reference || '')}</td><td class="n">${inr(x.amount_paise)}</td></tr>`).join('')}</table></div>` : '<p class="mute">No payouts recorded.</p>'}</div>` : ''}`);
+      ${tab === 'payees' ? `<div class="card"><h2>People we pay</h2>${payees.length ? `<div class="tw"><table><tr><th>Name</th><th>Type</th><th>UPI ID</th><th>Phone</th></tr>${payees.map((x) => `<tr class="${x.active ? '' : 'mute'}"><td>${esc(x.name)}</td><td>${KIND[x.kind]}</td><td>${esc(x.upi_id || '—')}</td><td>${esc(x.phone || '—')}</td></tr>`).join('')}</table></div>` : '<p class="mute">No payees yet.</p>'}</div>` : ''}
+      ${tab === 'payouts' ? `<div class="card"><h2>Paid</h2>${paid.length ? `<div class="tw"><table><tr><th>Paid on</th><th>Payee</th><th>For</th><th>Mode / ref</th><th class="n">Amount</th></tr>${paid.slice(0, 40).map((x) => `<tr><td>${dt(x.paid_on)}</td><td>${esc(x.payee)}</td><td>${esc(x.head)}</td><td>${esc(x.mode)} ${esc(x.reference || '')}</td><td class="n">${inr(x.amount_paise)}</td></tr>`).join('')}</table></div>` : '<p class="mute">No payouts recorded.</p>'}</div>` : ''}`);
     if (canPay) {
       $$('[data-pay]').forEach((b) => (b.onclick = () => ask('Record payment made', [{ name: 'mode', label: 'Paid by', type: 'select', options: ['upi', 'bank', 'cheque', 'cash'] }, { name: 'reference', label: 'UPI ref / UTR / cheque no. (not needed for cash)' }, { name: 'paid_on', label: 'Paid on', type: 'date', value: today() }], 'Save', async (v) => { await POST(`/api/payee-payments/${b.dataset.pay}/pay`, v); go(); })));
       $$('[data-skip]').forEach((b) => (b.onclick = () => ask('Skip this payment', [{ name: 'reason', label: 'Reason' }], 'Skip', async (v) => { await POST(`/api/payee-payments/${b.dataset.skip}/skip`, v); go(); })));
@@ -262,19 +433,18 @@ if (canEdit) bankMailCard(canEdit);
         ask('Schedule a payment', [{ name: 'payee_id', label: 'Payee', type: 'select', options: po(), required: true }, { name: 'head', label: 'Purpose (e.g. Salary, Retainer, Refund, Rent)', required: true }, { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true },
           { name: 'frequency', label: 'Repeats', type: 'select', options: [['monthly', 'Every month'], ['weekly', 'Every week'], ['quarterly', 'Every quarter'], ['yearly', 'Every year'], ['once', 'Once only']] }, { name: 'next_due', label: 'First due date', type: 'date', value: today(), required: true }, { name: 'end_date', label: 'Last date (optional)', type: 'date' },
           { name: 'mode', label: 'Usual mode', type: 'select', options: ['bank', 'upi', 'cash', 'cheque'] }, { name: 'narration', label: 'Note' }], 'Schedule', async (v) => { await POST('/api/pay-schedules', v); go(); }, true); };
-      if ($('#op')) $('#op').onclick = () => { if (!active.length) return toast('Add a payee first.', true);
-        ask('One-off payment', [{ name: 'payee_id', label: 'Payee', type: 'select', options: po(), required: true }, { name: 'head', label: 'Purpose', required: true }, { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true }, { name: 'due_date', label: 'Pay on', type: 'date', value: today() }], 'Add to due list', async (v) => { await POST('/api/payee-payments', v); go(); }); };
+      if ($('#op')) $('#op').onclick = () => paidForm();
     }
   } else if (tab === 'ledgers') {
     const [clients, payees] = await Promise.all([GET('/api/clients'), GET('/api/payees')]), kind = p.get('kind') || 'client', id = p.get('id') || '';
     const opts = kind === 'client' ? clients.map((c) => [c.id, c.name]) : payees.map((x) => [x.id, x.name]);
     let body = '<p class="mute">Choose a ledger above.</p>';
     if (id && kind === 'client') { const a = await GET(`/api/clients/${id}/accounts`);
-      body = `<div class="card"><h2>${esc(a.client.name)} — client ledger</h2><div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">Debit (billed)</th><th class="n">Credit (received)</th><th class="n">Balance</th></tr>${a.statement.map((r) => `<tr><td>${dt(r.date)}</td><td>${esc(r.particulars)}</td><td class="n">${r.debit_paise ? inr(r.debit_paise) : ''}</td><td class="n">${r.credit_paise ? inr(r.credit_paise) : ''}</td><td class="n">${inr(r.balance_paise)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">No entries.</td></tr>'}</table></div><p>Closing balance receivable: <b>${inr(a.balance_paise)}</b> · Expenses recoverable: <b>${inr(a.recoverable_paise)}</b></p></div>`; }
+      body = `<div class="card"><h2>${esc(a.client.name)} — client ledger</h2><div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Balance</th></tr>${a.statement.map((r) => `<tr><td>${dt(r.date)}</td><td>${esc(r.particulars)}</td><td class="n">${r.debit_paise ? inr(r.debit_paise) : ''}</td><td class="n">${r.credit_paise ? inr(r.credit_paise) : ''}</td><td class="n">${inr(r.balance_paise)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">No entries.</td></tr>'}</table></div><p>Closing balance receivable: <b>${inr(a.balance_paise)}</b> · Expenses recoverable: <b>${inr(a.recoverable_paise)}</b></p></div>`; }
     if (id && kind === 'payee') { const a = await GET(`/api/ledger/payee/${id}`);
       body = `<div class="card"><h2>${esc(a.payee.name)} — payee ledger</h2><div class="tw"><table><tr><th>Date</th><th>For</th><th>Status</th><th>Mode / ref</th><th class="n">Amount</th></tr>${a.rows.map((r) => `<tr><td>${dt(r.paid_on || r.due_date)}</td><td>${esc(r.head)}</td><td>${esc(r.status)}</td><td>${esc((r.mode || '') + ' ' + (r.reference || ''))}</td><td class="n">${inr(r.amount_paise)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">No entries.</td></tr>'}</table></div><p>Total paid: <b>${inr(a.paid_paise)}</b> · Still due: <b>${inr(a.due_paise)}</b></p></div>`; }
     if (kind === 'head') { const a = await GET('/api/ledger/heads'); body = `<div class="card"><h2>Head-wise ledger (cash book and payouts)</h2><div class="tw"><table><tr><th>Head</th><th class="n">Received</th><th class="n">Paid</th></tr>${a.map((r) => `<tr><td>${esc(r.head)}</td><td class="n">${inr(r.in_paise)}</td><td class="n">${inr(r.out_paise)}</td></tr>`).join('') || '<tr><td colspan="3" class="mute">No entries.</td></tr>'}</table></div></div>`; }
-    view(`${head}<form class="row noprint" id="lf" style="margin-bottom:.8rem"><label class="mute">Ledger of</label><select name="kind"><option value="client" ${kind === 'client' ? 'selected' : ''}>Client</option><option value="payee" ${kind === 'payee' ? 'selected' : ''}>Payee</option><option value="head" ${kind === 'head' ? 'selected' : ''}>Heads of account</option></select>
+    view(`${head}<form class="row noprint" id="lf" style="margin-bottom:.8rem"><label class="mute">Statement of</label><select name="kind"><option value="client" ${kind === 'client' ? 'selected' : ''}>Client</option><option value="payee" ${kind === 'payee' ? 'selected' : ''}>Person we pay</option><option value="head" ${kind === 'head' ? 'selected' : ''}>Category</option></select>
       ${kind !== 'head' ? `<select name="id"><option value="">— choose —</option>${opts.map(([v, l]) => `<option value="${v}" ${String(v) === id ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}<button class="btn ghost">Show</button>${id || kind === 'head' ? '<button type="button" class="btn sm" data-print>Print</button>' : ''}</form>${body}`);
     $('#lf').onsubmit = (e) => { e.preventDefault(); const f = e.target; location.hash = `#/accounts/ledgers?kind=${f.kind.value}${f.id ? '&id=' + f.id.value : ''}`; };
     $('#lf').kind.onchange = () => { location.hash = `#/accounts/ledgers?kind=${$('#lf').kind.value}`; };
