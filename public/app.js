@@ -218,7 +218,7 @@ function allNavItems() {
   }
   if (pro) n.push(['#/addressbook', 'Contacts', 'CRM']);
   if (pro && mod('consents')) n.push(['#/consents', 'Consents', 'CRM']);
-  if (mod('accounts') && ['admin', 'advocate', 'staff', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
+  if (mod('accounts') && ['admin', 'advocate', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
   if (r !== 'telecaller' && r !== 'accounts') { n.push(['#/books', 'Books']); if (mod('library')) n.push(['#/acts', 'Central Acts']); }
