@@ -6,7 +6,7 @@ const L = require('../lib');
 const U = require('./upi');
 const { db, audit } = L;
 const ACC = L.need('admin', 'accounts');
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10); // IST day: overdue flips at 00:00 India time
 const FREQ = ['once', 'weekly', 'monthly', 'quarterly', 'yearly'];
 
 function addPeriod(date, freq, anchorDay) {

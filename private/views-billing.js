@@ -321,7 +321,8 @@ route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'home'], p) => {
     const td = today(), sq = { v: '' };
     const openI = (i) => ['sent', 'part_paid'].includes(i.status) && i.total_paise > i.paid_paise, isOver = (i) => openI(i) && i.due_date && i.due_date < td;
     const FIL = { all: () => true, collect: openI, overdue: isOver, paid: (i) => i.status === 'paid', draft: (i) => i.status === 'draft' };
-    const fq = FIL[p.get('f')] ? p.get('f') : 'all';
+    let fq = FIL[p.get('f')] ? p.get('f') : 'all';
+    try { if (FIL[p.get('f')]) localStorage.setItem('acc_bills_f', fq); else if (!p.get('f') && FIL[localStorage.getItem('acc_bills_f')]) fq = localStorage.getItem('acc_bills_f'); } catch (e) { /* storage blocked: keep All */ }
     const FL = [['all', 'All'], ['collect', 'To collect'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Not sent']];
     const act = (i) => i.status === 'draft' ? `<a class="btn sm" href="#/invoice/${i.id}">Send</a>` : isOver(i) ? `<a class="btn sm gold" href="#/invoice/${i.id}">Open to remind</a>` : openI(i) ? `<button class="btn sm gold" data-rcv="${i.id}">Money received</button>` : `<a class="btn sm ghost" href="#/invoice/${i.id}">Open</a>`;
     const bRows = (list) => list.map((i) => `<tr><td><a href="#/invoice/${i.id}"><b>${esc(i.client_name)}</b></a><div class="mute">${esc(i.inv_no)} · ${dt(i.inv_date)} · of ${inr(i.total_paise)}</div></td><td class="n">${inr(i.status === 'paid' || i.status === 'cancelled' ? i.paid_paise : i.status === 'draft' ? i.total_paise : i.total_paise - i.paid_paise)}</td><td>${isOver(i) ? pill('overdue', 'bad') : sp(i.status)}</td><td>${act(i)}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">Nothing here.</td></tr>';

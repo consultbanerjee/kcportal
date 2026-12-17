@@ -6,7 +6,7 @@ const AI = require('../aicore');
 const WA = require('./whatsapp');
 const { db, audit } = L;
 const S = (t, k, d = '') => AI.getS(t, k, d);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const inrStr = (p) => 'Rs. ' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const base = () => process.env.PUBLIC_URL || 'http://localhost:' + (process.env.PORT || 3000);
 const cfg = (t) => ({ on: S(t, 'rem_on') === '1', first: Math.max(0, L.int(S(t, 'rem_first', '0'), 0)), every: Math.max(1, L.int(S(t, 'rem_every', '7'), 7)), max: Math.max(1, Math.min(30, L.int(S(t, 'rem_max', '4'), 4))), since: S(t, 'rem_since', ''), wa: S(t, 'rem_wa', '1') === '1', email: S(t, 'rem_email', '1') === '1' });

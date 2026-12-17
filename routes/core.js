@@ -101,7 +101,7 @@ module.exports = (app) => {
     const params = [T(req), q, q, q]; if (sc.arg) params.push(sc.arg);
     const tm = app.locals.teamSql ? app.locals.teamSql(req) : { sql: '', args: [] }; params.push(...tm.args);
     const rows = db.prepare(`SELECT m.id,m.file_no,m.title,m.forum,m.case_no,m.stage,m.status,m.client_id,c.name AS client_name,m.labels,
-      (SELECT MIN(next_date) FROM hearings h WHERE h.matter_id=m.id AND h.next_date>=date('now')) AS next_date
+      (SELECT MIN(next_date) FROM hearings h WHERE h.matter_id=m.id AND h.next_date>=date('now','+330 minutes')) AS next_date
       FROM matters m JOIN clients c ON c.id=m.client_id AND m.status<>'deleted'
       WHERE m.tenant_id=? AND (m.title LIKE ? OR m.file_no LIKE ? OR c.name LIKE ?)${sc.sql}${tm.sql} ORDER BY m.id DESC LIMIT 300`).all(...params);
     if (isClient(req.user)) for (const r of rows) delete r.labels;
@@ -207,7 +207,7 @@ module.exports = (app) => {
     const days = L.int(req.query.days, 30), f = app.locals.teamSql(req);   // 7-tab release: allotment scope
     res.json(db.prepare(`SELECT h.next_date AS date, m.id AS matter_id, m.file_no, m.title, m.forum, c.name AS client_name
       FROM hearings h JOIN matters m ON m.id=h.matter_id AND m.status<>'deleted' JOIN clients c ON c.id=m.client_id
-      WHERE h.tenant_id=? AND h.next_date>=date('now') AND h.next_date<=date('now','+'||?||' days') AND m.status='open'${f.sql}
+      WHERE h.tenant_id=? AND h.next_date>=date('now','+330 minutes') AND h.next_date<=date('now','+'||?||' days') AND m.status='open'${f.sql}
       AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=h.matter_id ORDER BY hearing_date DESC, id DESC LIMIT 1)
       ORDER BY h.next_date`).all(T(req), days, ...f.args));
   });
@@ -251,7 +251,7 @@ module.exports = (app) => {
     const view = req.query.view; let where = 't.tenant_id=?'; const p = [T(req)];
     if (view === 'mine' || req.tasksMine) { where += ' AND t.assigned_to=?'; p.push(req.user.id); }
     else if (view === 'assigned') { where += ' AND t.assigned_by=?'; p.push(req.user.id); }
-    else if (view === 'overdue') where += " AND t.status<>'done' AND t.due_date<date('now')";
+    else if (view === 'overdue') where += " AND t.status<>'done' AND t.due_date<date('now','+330 minutes')";
     if (L.int(req.query.client_id)) { where += ' AND m.client_id=?'; p.push(L.int(req.query.client_id)); }
     res.json(db.prepare(`SELECT t.*, a.name AS assignee, b.name AS assigner, m.file_no FROM tasks t
       LEFT JOIN users a ON a.id=t.assigned_to LEFT JOIN users b ON b.id=t.assigned_by LEFT JOIN matters m ON m.id=t.matter_id
@@ -363,7 +363,7 @@ module.exports = (app) => {
     const t = db.prepare('SELECT prefix FROM tenants WHERE id=?').get(T(req));
     const { n, year } = nextNumber(T(req), 'in');
     const ref = `${t.prefix}/IN/${pad(n)}/${year}`;
-    const on = L.isDate(req.body.received_on) ? req.body.received_on : new Date().toISOString().slice(0, 10);
+    const on = L.isDate(req.body.received_on) ? req.body.received_on : new Date(Date.now() + 19800000).toISOString().slice(0, 10);
     const r = db.prepare('INSERT INTO dak(tenant_id,ref_no,received_on,from_name,subject,matter_id,assigned_to) VALUES (?,?,?,?,?,?,?)')
       .run(T(req), ref, on, from, subject, L.int(req.body.matter_id), L.int(req.body.assigned_to));
     res.json({ id: r.lastInsertRowid, ref_no: ref });
@@ -415,7 +415,7 @@ module.exports = (app) => {
         unread_letters: one("SELECT COUNT(*) v FROM letters WHERE client_id=? AND client_visible=1 AND status='sent' AND read_at IS NULL", cid).v,
         unread_messages: one(`SELECT COUNT(*) v FROM messages m JOIN users u ON u.id=m.from_user WHERE m.client_id=? AND u.role<>'client' AND m.read_at IS NULL`, cid).v,
         next_dates: db.prepare(`SELECT m.id AS matter_id, m.title, h.next_date AS date FROM hearings h JOIN matters m ON m.id=h.matter_id AND m.status<>'deleted'
-          WHERE m.client_id=? AND h.next_date>=date('now') AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=h.matter_id ORDER BY hearing_date DESC,id DESC LIMIT 1)
+          WHERE m.client_id=? AND h.next_date>=date('now','+330 minutes') AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=h.matter_id ORDER BY hearing_date DESC,id DESC LIMIT 1)
           ORDER BY h.next_date LIMIT 5`).all(cid),
         appointments: db.prepare(`SELECT id,start_at,status,meet_link FROM appointments WHERE client_id=? AND start_at>=? AND status IN ('confirmed','awaiting_payment') ORDER BY start_at LIMIT 5`).all(cid, L.nowIso()),
       });
@@ -425,13 +425,13 @@ module.exports = (app) => {
       open_matters: (() => { const f = app.locals.teamSql(req); return db.prepare("SELECT COUNT(*) v FROM matters m WHERE m.tenant_id=? AND m.status='open'" + f.sql).get(t, ...f.args).v; })(),
       clients: c('SELECT COUNT(*) v FROM clients WHERE tenant_id=?'),
       my_tasks: c("SELECT COUNT(*) v FROM tasks WHERE tenant_id=? AND assigned_to=? AND status<>'done'", req.user.id),
-      overdue_tasks: req.user.role === 'admin' ? c("SELECT COUNT(*) v FROM tasks WHERE tenant_id=? AND status<>'done' AND due_date<date('now')") : c("SELECT COUNT(*) v FROM tasks WHERE tenant_id=? AND status<>'done' AND due_date<date('now') AND assigned_to=?", req.user.id),
+      overdue_tasks: req.user.role === 'admin' ? c("SELECT COUNT(*) v FROM tasks WHERE tenant_id=? AND status<>'done' AND due_date<date('now','+330 minutes')") : c("SELECT COUNT(*) v FROM tasks WHERE tenant_id=? AND status<>'done' AND due_date<date('now','+330 minutes') AND assigned_to=?", req.user.id),
       new_leads: c("SELECT COUNT(*) v FROM leads WHERE tenant_id=? AND stage='new'"),
       appointments_today: c("SELECT COUNT(*) v FROM appointments WHERE tenant_id=? AND date(start_at,'+5 hours','+30 minutes')=date('now','+5 hours','+30 minutes') AND status='confirmed'"),
       unread_messages: c("SELECT COUNT(*) v FROM messages m JOIN users u ON u.id=m.from_user WHERE m.tenant_id=? AND u.role='client' AND m.read_at IS NULL"),
       drafts_to_approve: c("SELECT COUNT(*) v FROM letters WHERE tenant_id=? AND status='draft'"),
       dates: (() => { const f = app.locals.teamSql(req); return db.prepare(`SELECT h.next_date AS date, m.id AS matter_id, m.file_no, m.title, m.forum FROM hearings h JOIN matters m ON m.id=h.matter_id AND m.status<>'deleted'
-        WHERE h.tenant_id=? AND m.status='open' AND h.next_date>=date('now') AND h.next_date<=date('now','+7 days')${f.sql}
+        WHERE h.tenant_id=? AND m.status='open' AND h.next_date>=date('now','+330 minutes') AND h.next_date<=date('now','+7 days')${f.sql}
         AND h.id=(SELECT id FROM hearings h2 WHERE h2.matter_id=h.matter_id ORDER BY hearing_date DESC,id DESC LIMIT 1) ORDER BY h.next_date LIMIT 15`).all(t, ...f.args); })(),
     });
   });
