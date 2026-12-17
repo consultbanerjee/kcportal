@@ -21,7 +21,9 @@
         const t0 = Date.now(); let out = null; let tmo = false;
         for (let k = 0; k < 2 && !out; k++) {
           try {
-            const g = await jf('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt: 'need_num: ' + job.need_num + '\n\nPIECE:\n' + job.text, stream: false, format: 'json', options: { temperature: 0, num_ctx: 8000 } }) }, 600000);
+            const gen = (opt) => jf('/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, system: job.system, prompt: 'need_num: ' + job.need_num + '\n\nPIECE:\n' + job.text, stream: false, format: 'json', options: opt }) }, 300000);
+            let g = await gen({ temperature: 0, num_ctx: 8000, num_predict: 1500 });
+            if (g.j.done_reason === 'length') g = await gen({ temperature: 0.3, repeat_penalty: 1.1, num_ctx: 8000, num_predict: 1500 }); // runaway output: one varied retry
             const o = JSON.parse(String(g.j.response).replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '')); if (o && typeof o === 'object') out = o;
           } catch (e) { out = null; if (e && e.name === 'AbortError') { tmo = true; break; } }
         }
