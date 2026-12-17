@@ -199,7 +199,12 @@ module.exports = (app) => {
         return { ok: true, pages: r.pages, found: r.found.size, new_hits: n, possible: poss };
       } finally { try { fs.rmSync(file, { force: true }); } catch (e) { /* */ } }   // the PDF and its text are never kept
     }
-    if (step === 'done') { const main = /^21/.test(String(it.meta.slot || '')); try { CL.digest(main); } catch (e) { /* digest best-effort */ } FD.finish(it.id, 'done', 'read'); return { ok: true }; }
+    if (step === 'done') { const main = /^21/.test(String(it.meta.slot || '')); try { CL.digest(main); } catch (e) { /* digest best-effort */ }
+      try { // owner order 17.12.2026: the desk route records its own run, so the Super Admin screen and the 08:00 check show the real last run (the server-side fetch is off by design)
+        const rd = db.prepare("SELECT count(*) n FROM cause_lists WHERE source=? AND fetched_at >= datetime('now','-3 hours')").get(src.key).n;
+        AI.setS(0, 'cl_last', JSON.stringify({ at: new Date().toISOString(), why: 'fetch desk ' + (it.meta.slot || ''), via: 'desk', source: src.key, read: rd, watched: w.size, errors: [], canaries: [] }));
+      } catch (e) { /* best-effort */ }
+      FD.finish(it.id, 'done', 'read'); return { ok: true }; }
     throw Object.assign(new Error('step: index | list | done | skip'), { status: 400 });
   }
 
