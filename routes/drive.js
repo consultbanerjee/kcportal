@@ -476,3 +476,4 @@ module.exports.accessToken = accessToken;
 module.exports.uploadFile = uploadFile;
 module.exports.recordingFolder = async (t) => sysFolder(t, 'recordings', 'KcLegal_Recording');
 module.exports.samparkFolder = async (t) => sysFolder(t, 'sampark', 'Vakpati_Sampark_Chat');
+module.exports.sysFolder = sysFolder;
