@@ -1,0 +1,23 @@
+'use strict';
+// Release 78a: next-date resolver. Pure function, no database.
+const { resolve } = require('../lib/nextdate');
+let bad = 0, n = 0; const t = (name, ok) => { n++; if (!ok) { bad++; console.log('  FAIL  ' + name); } };
+const today = '2026-12-18';
+let r = resolve({ today, hearings: [] }); t('no data -> none', r.state === 'none' && r.date === null && r.label === 'Not listed');
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: '2026-12-17', source: 'manual' }] }); t('past date ignored', r.date === null);
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: '2027-01-05', source: 'manual' }] }); t('manual is locked', r.source === 'manual' && r.locked && r.confidence === 'locked');
+r = resolve({ today, hearings: [], hit: { list_date: '2026-12-21', court_no: '42', item_no: '120', bench: 'Justice X', list_type: 'Daily', stage: 'WRIT HEARING' } });
+t('cause list wins with listing', r.source === 'cause_list' && r.listing.room === '42' && r.listing.item === '120' && r.confidence === 'high');
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: '2027-01-05', source: 'manual' }], hit: { list_date: '2026-12-21', court_no: '1' } });
+t('manual beats cause list, conflict reported', r.source === 'manual' && r.conflict && r.conflict.date === '2026-12-21' && r.conflict.source === 'cause_list');
+r = resolve({ today, hearings: [], hit: { list_date: '2026-12-21' }, ecourt: { next_date: '2026-12-21' } }); t('same date from two sources = no conflict', r.source === 'cause_list' && r.conflict === null);
+r = resolve({ today, hearings: [], ecourt: { next_date: '2027-02-01', fetched_at: 'x' } }); t('court status', r.source === 'court_status' && r.verified_at === 'x');
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: '2027-02-01', source: 'order summary' }] }); t('order date is medium', r.source === 'order' && r.confidence === 'medium');
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: '2027-02-01', source: 'ecourts' }] }); t('ecourts import = court status', r.source === 'court_status');
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: '2026-12-18', source: 'manual' }] }); t('today counts', r.date === today);
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-10', next_date: 'bad', source: 'manual' }] }); t('bad date ignored', r.date === null);
+r = resolve({ today, hearings: [], hit: { list_date: '2026-12-17' } }); t('past listing ignored', r.date === null);
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-01', next_date: '2027-01-05', source: 'manual' }, { id: 2, hearing_date: '2026-12-10', next_date: '2027-02-10', source: 'manual' }] }); t('latest manual row replaces older', r.date === '2027-02-10');
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-01', next_date: '2027-01-05', source: 'manual' }, { id: 2, hearing_date: '2026-12-10', next_date: null, source: 'manual' }] }); t('later row without next date clears the old date', r.date === null);
+r = resolve({ today, hearings: [{ id: 1, hearing_date: '2026-12-01', next_date: '2027-01-05', source: 'causelist' }] }); t('causelist source maps to cause list', r.source === 'cause_list');
+console.log(n + ' checks, ' + bad + ' failed'); process.exit(bad ? 1 : 0);
