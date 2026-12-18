@@ -816,3 +816,4 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(200,147,46,.35);b
 @keyframes engspin{to{transform:rotate(360deg)}}
 @keyframes engpulse{50%{opacity:.5}}
 @media (prefers-reduced-motion:reduce){.engst.on>i{animation:engpulse 1.8s ease-in-out infinite}}
+.wsnd{margin:.3rem 0}.wsnc{margin-top:.25rem;font-size:11px;color:#b3261e}
