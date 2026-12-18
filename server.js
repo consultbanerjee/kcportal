@@ -193,6 +193,7 @@ require('./routes/textfix')(app);
 require('./routes/masterstatus')(app);
 require('./routes/livedesk')(app);
 require('./routes/masterboard')(app);
+require('./lib/boardauto').start({ getSeen: () => require('./aicore').getS(0, 'hnlocal_seen', '0'), hnCounts: () => require('./lib/headnote').counts(), fdCounts: () => require('./lib/fetchdesk').counts() });
 require('./routes/serverinfo')(app);
 require('./routes/guidelines')(app);
 require('./routes/finalaccts')(app);
