@@ -20,6 +20,23 @@ db.exec(`CREATE TABLE IF NOT EXISTS actsplit_drafts (
   short TEXT PRIMARY KEY, sha TEXT NOT NULL, status TEXT NOT NULL, checks TEXT, problems TEXT,
   n_toc INTEGER, n_found INTEGER, data BLOB, note TEXT, act_id TEXT, updated_at TEXT NOT NULL)`);
 
+// shared by the PUT route and the Super Admin Acts upload (routes/actupload.js): split by rules and keep the draft
+function store(s, text, sha0) {
+  const sha = sha0 || crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+  const r = AS.splitAct(text);
+  // the draft keeps only the line ranges and sections; the source stays compressed on disk until the Act is published
+  fs.mkdirSync(SRC, { recursive: true });
+  fs.writeFileSync(path.join(SRC, s + '.txt.gz'), zlib.gzipSync(Buffer.from(text, 'utf8')));
+  const data = zlib.gzipSync(Buffer.from(JSON.stringify({ toc: r.toc, sections: r.sections, buckets: r.buckets, lines: r.lines }), 'utf8'));
+  db.prepare(`INSERT INTO actsplit_drafts (short, sha, status, checks, problems, n_toc, n_found, data, note, act_id, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,NULL,NULL,?)
+    ON CONFLICT(short) DO UPDATE SET sha=excluded.sha, status=excluded.status, checks=excluded.checks, problems=excluded.problems,
+    n_toc=excluded.n_toc, n_found=excluded.n_found, data=excluded.data, note=NULL, updated_at=excluded.updated_at`)
+    .run(s, sha, r.status, JSON.stringify(r.checks), JSON.stringify((r.problems || []).slice(0, 40)), (r.toc || []).length, r.sections.length, data, new Date().toISOString());
+  return r;
+}
+function markPublished(s, actId) { try { db.prepare("UPDATE actsplit_drafts SET status='published', act_id=?, updated_at=? WHERE short=?").run(actId, new Date().toISOString(), s); fs.unlinkSync(path.join(SRC, s + '.txt.gz')); } catch (e) { /* already gone */ } }
+
 module.exports = (app) => {
   const SA = L.need('superadmin');
   const KEYF = '/data/relay.key';
@@ -44,16 +61,7 @@ module.exports = (app) => {
     if (given && given !== sha) bad('Checksum does not match the text received; send it again.', 422);
     const prev = db.prepare('SELECT status, sha FROM actsplit_drafts WHERE short=?').get(s);
     if (prev && prev.status === 'published') bad('This Act is already published; delete the draft before sending it again.', 409);
-    const r = AS.splitAct(text);
-    // the draft keeps only the line ranges and sections; the source stays compressed on disk until the Act is published
-    fs.mkdirSync(SRC, { recursive: true });
-    fs.writeFileSync(path.join(SRC, s + '.txt.gz'), zlib.gzipSync(Buffer.from(text, 'utf8')));
-    const data = zlib.gzipSync(Buffer.from(JSON.stringify({ toc: r.toc, sections: r.sections, buckets: r.buckets, lines: r.lines }), 'utf8'));
-    db.prepare(`INSERT INTO actsplit_drafts (short, sha, status, checks, problems, n_toc, n_found, data, note, act_id, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,NULL,NULL,?)
-      ON CONFLICT(short) DO UPDATE SET sha=excluded.sha, status=excluded.status, checks=excluded.checks, problems=excluded.problems,
-      n_toc=excluded.n_toc, n_found=excluded.n_found, data=excluded.data, note=NULL, updated_at=excluded.updated_at`)
-      .run(s, sha, r.status, JSON.stringify(r.checks), JSON.stringify((r.problems || []).slice(0, 40)), (r.toc || []).length, r.sections.length, data, new Date().toISOString());
+    const r = store(s, text, sha);
     res.json({ ok: true, short: s, status: r.status, toc: (r.toc || []).length, found: r.sections.length, checks: r.checks, problems: (r.problems || []).slice(0, 10) });
   }));
 
@@ -99,3 +107,5 @@ module.exports = (app) => {
     res.json({ ok: true, short: s, act_id: body.act_id, sections: out.sections });
   }));
 };
+module.exports.store = store;
+module.exports.markPublished = markPublished;
