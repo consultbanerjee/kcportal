@@ -17,6 +17,8 @@ app.use(helmet({
 }));
 // Fetch Desk uploads arrive from the source page as raw bytes (JSON text or a PDF), up to 40 MB (owner 11.12.2026)
 app.use('/api/fetchdesk/up', express.raw({ type: () => true, limit: '40mb' }));
+// Super Admin Acts upload: raw PDF bytes, PDF only, up to 60 MB (owner order 18.12.2026)
+app.use('/api/actupload/up', express.raw({ type: 'application/pdf', limit: '60mb' }));
 app.use('/api/hnlocal', express.text({ type: () => true, limit: '2mb' }));
 app.use('/api/actsplit', express.text({ type: () => true, limit: '4mb' })); // Act text from the Mac (owner order 18.12.2026)
 app.use('/api/textfix', express.text({ type: () => true, limit: '2mb' })); // local OCR / paragraph-number worker (owner 16.12.2026) // local headnote worker posts text/plain (owner 15.12.2026)
@@ -188,6 +190,7 @@ require('./routes/voicenotes')(app);
 require('./routes/causelist')(app);
 require('./routes/scintake')(app);
 require('./routes/fetchdesk')(app);
+require('./routes/actupload')(app);
 require('./routes/hnlocal')(app, { getDoc: (...a) => app.locals.getDoc(...a) });
 require('./routes/textfix')(app);
 require('./routes/masterstatus')(app);
