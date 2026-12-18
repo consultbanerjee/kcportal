@@ -47,6 +47,7 @@ require('./routes/journal')(app);
 require('./routes/wahub')(app);
 require('./routes/taskrem')(app);
 require('./routes/hearboard')(app);
+require('./routes/diaryv1')(app);
 require('./routes/engineadmin')(app);
 require('./routes/vsources')(app);
 require('./routes/modules')(app);
