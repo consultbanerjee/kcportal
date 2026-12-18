@@ -64,7 +64,7 @@ const TABS7 = (function () {
       { h: '#/bills', l: 'Bills', own: ['/bills'], need: 'libbase' },
       { h: '#/books', l: 'Books', own: ['/books', '/statutes'], need: 'libbase', also: [['#/books', 'Books'], ['#/statutes', 'Statutes by subject']] },
       { h: '#/lawmap-admin', l: 'Subject map queue', own: ['/lawmap-admin'], need: 'superadmin', more: 1 },
-      { h: '#/fetchdesk', l: 'Fetch Desk', own: ['/fetchdesk'], need: 'superadmin', more: 1 }] },
+      { h: '#/fetchdesk', l: 'Fetch Desk', own: ['/fetchdesk', '/actupload'], need: 'superadmin', more: 1 }] },
     { id: 'dainandini', en: 'Case Diary', short: 'Diary', icon: 'M5 4h14v16H5zM5 9h14M9 4v5M15 4v5', subs: [
       { h: '#/workspace', l: 'Diary', own: ['/workspace'], need: 'office' },
       { h: '#/matters', l: 'Cases', own: ['/matters', '/matter', '/cases-by-client', '/new-entry', '/registered', '/deleted-cases', '/args'], need: 'pro' },
