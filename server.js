@@ -18,6 +18,8 @@ app.use(helmet({
 // Fetch Desk uploads arrive from the source page as raw bytes (JSON text or a PDF), up to 40 MB (owner 11.12.2026)
 app.use('/api/fetchdesk/up', express.raw({ type: () => true, limit: '40mb' }));
 app.use('/api/hnlocal', express.text({ type: () => true, limit: '2mb' }));
+app.use('/api/actsplit', express.text({ type: () => true, limit: '4mb' })); // Act text from the Mac (owner order 18.12.2026)
+app.use('/api/actsplit', express.text({ type: () => true, limit: '4mb' })); // Act text from the Mac (owner order 18.12.2026)
 app.use('/api/textfix', express.text({ type: () => true, limit: '2mb' })); // local OCR / paragraph-number worker (owner 16.12.2026) // local headnote worker posts text/plain (owner 15.12.2026)
 app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/whatsapp/webhook/') || req.url === '/api/payments/razorpay-webhook' || req.url === '/api/payments/cashfree-webhook') req.rawBody = buf; } }));
 app.use(cookieParser());
@@ -30,6 +32,8 @@ require('./routes/shield')(app);
 require('./routes/superadmin')(app);
 require('./routes/statupdates')(app);
 require('./routes/sarthac-admin')(app);
+require('./routes/actsplit')(app);
+require('./routes/actsplit')(app);
 require('./routes/grievance')(app);
 require('./routes/chatfaq')(app);
 require('./routes/contacts2')(app);
