@@ -148,7 +148,7 @@ module.exports = function (app) {
       sections.deploy = d; stamps.deploy = b.snapshot_ts; sent++;
     }
     if (!sent) return res.status(400).json({ error: 'Send at least one section.' });
-    const board = { seq: b.seq, pushed_by: cell(b.pushed_by) || 'master chat', snapshot_ts: b.snapshot_ts, received: new Date().toISOString(), sections, section_ts: stamps };
+    const board = { seq: b.seq, pushed_by: cell(b.pushed_by) || 'master chat', snapshot_ts: b.snapshot_ts, real_ts: b.snapshot_ts, received: new Date().toISOString(), sections, section_ts: stamps };
     try { writeJ(FILE, board); } catch (e) { return res.status(500).json({ error: 'Could not save the board.' }); }
     const v = view(Date.now());
     res.json({ ok: true, seq: board.seq, received: board.received, alerts: v.alerts });
@@ -169,5 +169,23 @@ module.exports = function (app) {
     try { writeJ(AFILE, st); } catch (e) { return res.status(500).json({ error: 'Could not save.' }); }
     res.json({ ok: true });
   });
+  // Owner order 18.12.2026 22:12: the portal itself keeps the board fresh between the master chat's rare pushes (carry forward).
+  // Every 15 minutes it re-stamps the stored board and extends open claims that would run out within a day, but only while the
+  // master chat's last real push is under 36 hours old; after that the normal STALE_PUSH and EXPIRED alerts appear on their own.
+  const CARRY_EVERY = 15 * 60000, CARRY_MAX = 36 * 3600000, CARRY_EXT = 72 * 3600000;
+  const carry = () => {
+    try {
+      const b = readJ(FILE); if (!b || !b.sections || !Number.isInteger(b.seq)) return;
+      const nowMs = Date.now(), real = Date.parse(b.real_ts || b.snapshot_ts);
+      if (!Number.isFinite(real) || nowMs - real > CARRY_MAX) return;
+      const sections = Object.assign({}, b.sections);
+      if (Array.isArray(sections.now)) sections.now = sections.now.map((r) => { const ex = isoMs(r.expires); return r.status === 'OPEN' && Number.isFinite(ex) && ex < nowMs + 24 * 3600000 ? Object.assign({}, r, { expires: new Date(nowMs + CARRY_EXT).toISOString() }) : r; });
+      const nb = Object.assign({}, b, { seq: b.seq + 1, pushed_by: 'portal auto (carry forward)', snapshot_ts: new Date(nowMs - 1000).toISOString(), real_ts: b.real_ts || b.snapshot_ts, received: new Date(nowMs).toISOString(), sections });
+      writeJ(FILE, nb);
+    } catch (e) { /* the next round tries again */ }
+  };
+  const t1 = setTimeout(carry, 60000), t2 = setInterval(carry, CARRY_EVERY);
+  if (t1.unref) { t1.unref(); t2.unref(); }
+  module.exports._carry = carry;
 };
 module.exports.evaluate = evaluate;
