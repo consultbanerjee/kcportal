@@ -160,5 +160,15 @@ module.exports = function (app, deps) {
       res.json({ ok: true, done: true, numbered: out.numbered, paras: out.paras, fixes: out.applied.length });
     } catch (e) { res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
   });
+  app.options('/api/textfix/priority', (req, res) => { cors(req, res); res.status(204).end(); });
+  app.post('/api/textfix/priority', (req, res) => { // worker token: move waiting judgments of one court up or down the queue (optional doc id range)
+    if (!auth(req, res)) return;
+    let b = null; try { b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch (e) { b = null; }
+    if (!b || !okCourt(b.court)) return res.status(400).json({ error: 'Court not valid.' });
+    const p = Number(b.priority); if (!Number.isInteger(p) || p < 0 || p > 20) return res.status(400).json({ error: 'Priority must be 0 to 20.' });
+    const lo = Number.isInteger(b.min_id) ? b.min_id : 0, hi = Number.isInteger(b.max_id) ? b.max_id : 999999999999;
+    const r = db.prepare("UPDATE textfix_queue SET priority=? WHERE court=? AND status='queued' AND CAST(doc_id AS INTEGER) BETWEEN ? AND ?").run(p, b.court, lo, hi);
+    res.json({ ok: true, changed: r.changes });
+  });
   return { drain, rulesOn };
 };
