@@ -170,5 +170,13 @@ module.exports = function (app, deps) {
     const r = db.prepare("UPDATE textfix_queue SET priority=? WHERE court=? AND status='queued' AND CAST(doc_id AS INTEGER) BETWEEN ? AND ?").run(p, b.court, lo, hi);
     res.json({ ok: true, changed: r.changes });
   });
+  app.options('/api/textfix/rules', (req, res) => { cors(req, res); res.status(204).end(); });
+  app.post('/api/textfix/rules', (req, res) => { // worker token: turn the rules-only cleaning pass on or off (owner switch)
+    if (!auth(req, res)) return;
+    let b = null; try { b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch (e) { b = null; }
+    if (!b || (b.on !== true && b.on !== false)) return res.status(400).json({ error: 'Send on true or false.' });
+    AI.setS(0, 'textfix_rules', b.on ? 'on' : 'off');
+    res.json({ ok: true, rules: rulesOn() });
+  });
   return { drain, rulesOn };
 };
