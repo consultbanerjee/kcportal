@@ -717,6 +717,8 @@
  "POST /api/template/qr",
  "POST /api/template/signature",
  "POST /api/textfix/part/:court/:id",
+ "POST /api/textfix/priority",
+ "POST /api/textfix/rules",
  "POST /api/time",
  "POST /api/time/bill",
  "POST /api/time/timer/discard",
