@@ -20,6 +20,7 @@ const TABS7 = (function () {
     repository: (c) => c.mod('repository'),
     library: (c) => !['telecaller', 'accounts'].includes(c.role) && c.mod('library'),
     libbase: (c) => !['telecaller', 'accounts'].includes(c.role),
+    articles: (c) => !['telecaller', 'accounts'].includes(c.role),
     lawmapadmin: (c) => ['admin', 'advocate'].includes(c.role),
     courtdata: (c) => PRO.includes(c.role) && !!c.FEAT.courtdata && c.mod('ecourts'),
     calendar: (c) => c.mod('calendar'),
@@ -55,7 +56,8 @@ const TABS7 = (function () {
       { h: '#/landmarks', l: 'Landmarks', own: ['/landmarks', '/judgment', '/foreign', '/overruled'], need: 'landmarks', also: [['#/landmarks', 'Landmarks'], ['#/foreign', 'Foreign & pre-1950'], ['#/overruled', 'Overruled check', 'research']] },
       { h: '#/judgments', l: 'Firm library', own: ['/judgments'], need: 'judgments' },
       { h: '#/ai', l: 'Vakpati AI', own: ['/ai'], need: 'legalai' },
-      { h: '#/repository/all', l: 'Court links', own: ['/repository'], need: 'repository' }] },
+      { h: '#/repository/all', l: 'Court links', own: ['/repository'], need: 'repository' },
+      { h: '#/articles', l: 'Articles', own: ['/articles', '/article'], need: 'articles' }] },
     { id: 'vidhi', en: 'Bare Act', short: 'Bare Act', icon: 'M6 4h9l3 3v13H6zM9 9h6M9 13h6M9 17h4', subs: [
       { h: '#/bareact', l: 'Bare Acts', own: ['/bareact'], need: 'library' },
       { h: '#/acts', l: 'Central Acts', own: ['/acts', '/actfind'], need: 'library', also: [['#/acts', 'Central Acts'], ['#/actfind', 'Find the Act']] },
