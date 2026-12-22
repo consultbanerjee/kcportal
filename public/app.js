@@ -221,6 +221,7 @@ function allNavItems() {
   if (mod('accounts') && ['admin', 'advocate', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
+  if (r !== 'telecaller' && r !== 'accounts') n.push(['#/articles', 'Articles']); // ARTICLES
   if (r !== 'telecaller' && r !== 'accounts') { n.push(['#/books', 'Books']); if (mod('library')) n.push(['#/acts', 'Central Acts']); }
   if (mod('repository')) REPO_CATS.forEach(([sl, nm]) => n.push(['#/repository/' + sl, nm, 'Repository']));
   if (r === 'admin') n.push(['#/alerts', 'Alerts', 'Settings'], ['#/template', 'Design', 'Settings'], ['#/team', 'Team', 'Settings'], ['#/settings', 'Firm settings', 'Settings'], ['#/activity', 'Activity log', 'Settings'], ['#/plan', 'Plan and usage', 'Settings']);
@@ -230,7 +231,7 @@ function allNavItems() {
 const SECTIONS = [
   ['prarambh', 'Home', 'प्रारम्भ', ['#/']],
   ['dainandini', 'Case Diary', 'दैनन्दिनी', ['#/workspace', '#/matters', '#/hearings', '#/ecourts', '#/causelist', '#/moves', '#/limitation', '#/forums', '#/land', '#/register']],
-  ['nirnay', 'Judgments', 'निर्णय', ['#/judgments', '#/landmarks']],
+  ['nirnay', 'Judgments', 'निर्णय', ['#/judgments', '#/landmarks', '#/articles']],
   ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes']],
   ['praroop', 'Drafting', 'प्रारूप', ['#/draft', '#/letters']],
   ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq']],
@@ -350,7 +351,7 @@ async function go() {
     if (r.yieldIfMe && ME && tabsOn0() && r.yieldIfMe(m)) continue;                  // 7-tab shell: public page steps aside for a signed-in user
     if (!r.public) {
       if (!ME) { location.hash = '#/login'; return; }
-      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|modules|control|board|master|livedesk|history|fetchdesk|actupload|lawmap-admin|lawsets|judgments|judgment\/\d+|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+      if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|modules|control|board|master|livedesk|history|fetchdesk|actupload|lawmap-admin|lawsets|judgments|judgment\/\d+|articles\/manage|articles\/new|articles\/edit\/\d+|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
       if (r.roles && !r.roles.includes(ME.role)) { layout(); view('<div class="card">You do not have access to this page.</div>'); return; }
       if (r.office && isClient()) { location.hash = '#/'; return; }
       if (r.client && !isClient()) { location.hash = '#/'; return; }
@@ -361,7 +362,7 @@ async function go() {
     return;
   }
   if (!ME) { location.hash = '#/login'; return; }
-  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|modules|control|board|master|livedesk|history|fetchdesk|actupload|lawmap-admin|lawsets|judgments|judgment\/\d+|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
+  if (ME.role === 'superadmin' && !/^\/(dashboard|firms|activity|account|logout|journal|enquiries|statutes|sarthac|engine|vk|modules|control|board|master|livedesk|history|fetchdesk|actupload|lawmap-admin|lawsets|judgments|judgment\/\d+|articles\/manage|articles\/new|articles\/edit\/\d+|fcfg\/\d+)$/.test(path)) { location.hash = '#/dashboard'; return; }
   layout(); view('<div class="card">Page not found.</div>');
 }
 window.addEventListener('hashchange', go);
