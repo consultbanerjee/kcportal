@@ -6,7 +6,7 @@
       "does": "Login, roles, firms, settings, audit, database, storage link, deploy tools, Super Admin",
       "root": ["server.js", "lib.js", "db.js", "aicore.js", "aiproviders.js", "build.js"],
       "routes": ["auth", "platform", "superadmin", "control", "shield", "serverinfo", "activity", "journal", "acctdel", "aiadmin", "xlsxw", "drive", "alerts", "modules"],
-      "views": ["sa-core", "sa-config", "sa-journal", "sa-dash", "sa-engine", "sa-vk", "sa-control", "sa-board", "sa-modules", "views-select", "views-alerts"],
+      "views": ["sa-core", "sa-config", "sa-journal", "sa-dash", "sa-engine", "sa-vk", "sa-control", "sa-board", "sa-ledger", "sa-modules", "views-select", "views-alerts"],
       "lib": ["notifschema"],
       "tables": ["tenants", "users", "sessions", "counters", "audit_log", "firm_settings", "ai_usage", "drive_folders", "drive_tombstones", "fs_nodes"]
     },
