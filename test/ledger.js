@@ -17,6 +17,7 @@ const H64 = (c) => c.repeat(64);
   const tok = (await sa('GET', '/api/ledger/token')).j.token;
   ok(typeof tok === 'string' && tok.length >= 16, 'token is made and long enough');
   ok((await firm('GET', '/api/ledger/token')).s === 403 && (await anon('GET', '/api/ledger/summary')).s === 401, 'only the Super Admin reads the ledger');
+  ok((await firm('GET', '/api/ledger/summary')).s === 403 && (await firm('GET', '/api/ledger/health')).s === 403 && (await firm('GET', '/api/ledger/needs')).s === 403 && (await firm('POST', '/api/ledger/needs/1/resolve')).s === 403 && (await firm('POST', '/api/ledger/release', { doc_id: 'x', stage: 'TEXT' })).s === 403, 'a firm admin gets 403 on every ledger screen call');
   // the feed works without the CSRF header (token only), and refuses a wrong or missing token
   const feedNoCsrf = (body, t) => fetch(base + '/api/ledger/feed', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ledger-Token': t }, body: JSON.stringify(body) }).then(async (r) => ({ s: r.status, j: await r.json() }));
   ok((await feedNoCsrf({ records: [] }, 'wrong')).s === 403 && (await feedNoCsrf({ records: [] }, '')).s === 403, 'bad token refused');
