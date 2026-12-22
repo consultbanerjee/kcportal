@@ -147,6 +147,7 @@ require('./routes/aichat')(app);
 require('./routes/aimail')(app);
 require('./routes/webmail')(app);
 require('./routes/landmarks')(app); // LANDMARKS-TAB
+require('./routes/articles')(app); // ARTICLES: public reading section, Super Admin writes (owner 22.12.2026)
 require('./routes/centralacts')(app); // Books > Central Acts (statutes database in VLengine)
 require('./routes/lawmap')(app); // Books > Subjects and Acts: subject -> Act -> section notes -> judgments; repeal links both ways
 require('./routes/lawsets')(app); // Books > Law Sets (Act + Rules + notifications, house format)
