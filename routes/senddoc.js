@@ -29,6 +29,11 @@ module.exports = (app) => {
       }
       if (ch === 'whatsapp') {
         const to = WA.normPhone(b.to); if (!to) return res.status(400).json({ error: 'Enter a valid mobile number.' });
+        // 23.12.2026 (owner: fix e-mail issues; his rule: the PDF itself, never a link): when WhatsApp is set up and the number is a client's, a PDF goes as a real WhatsApp document
+        if (WA.configured(t) && /pdf/i.test(mime)) {
+          const last10 = to.slice(-10), cl = db.prepare("SELECT id FROM clients WHERE tenant_id=? AND replace(replace(replace(replace(phone,' ',''),'-',''),'+',''),'(','') LIKE ? LIMIT 1").get(t, '%' + last10);
+          if (cl) { let gone = false; try { await WA.sendDocument(t, cl.id, buf, name, (note ? note + ' - ' : '') + name.replace(/\.pdf$/i, '') + ' - ' + firm, req.user.id); gone = true; } catch (e) { /* falls back to the private link below */ } if (gone) { try { audit(t, req.user.id, 'doc_whatsapp', 'doc', 0, name.slice(0, 80) + ' to ' + to + ' (file)', L.ip(req)); } catch (e) {} return res.json({ ok: true, sent_as_file: true }); } }
+        }
         const tok = crypto.randomBytes(18).toString('hex'), fp = path.join(dir, tok); fs.writeFileSync(fp, buf);
         db.prepare("INSERT INTO file_shares(token,tenant_id,name,mime,path,expires_at) VALUES (?,?,?,?,?,datetime('now','+14 days'))").run(tok, t, name, mime, fp);
         const text = `${note ? note + '\n' : ''}${name.replace(/\.(pdf|docx)$/i, '')} — ${firm}\nDownload (valid for 14 days): ${base()}/api/public/file/${tok}`;

@@ -4,6 +4,11 @@ const L = require('../lib');
 const WA = require('./whatsapp');
 const { db, audit } = L;
 db.exec("CREATE TABLE IF NOT EXISTS wa_bulk (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL, title TEXT, template TEXT, vars TEXT, text TEXT, client_ids TEXT, run_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0, skipped INTEGER DEFAULT 0, created_by INTEGER, created_at TEXT DEFAULT (datetime('now')), done_at TEXT)");
+// 23.12.2026 (owner: fix e-mail issues): a bulk job remembers how far it got (pos), so after a restart it carries on from there instead of staying 'running' for ever or sending twice
+if (!db.prepare('PRAGMA table_info(wa_bulk)').all().some((x) => x.name === 'pos')) {
+  db.exec('ALTER TABLE wa_bulk ADD COLUMN pos INTEGER NOT NULL DEFAULT 0');
+  db.exec("UPDATE wa_bulk SET status='failed', done_at=datetime('now') WHERE status='running'");   // a job left running by the old code has no position: it is closed as failed, never started again from the first client
+}
 const IST = 5.5 * 3600000;
 const nowUtc = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 function toUtc(date, time) {
@@ -13,16 +18,23 @@ function toUtc(date, time) {
 }
 const fillVars = (vars, c) => (vars || []).map((v) => String(v).replace(/\{name\}/gi, c.name || '').replace(/\{phone\}/gi, c.phone || ''));
 async function runJob(j) {
-  const ids = JSON.parse(j.client_ids || '[]'); let sent = 0, failed = 0, skipped = 0;
+  const ids = JSON.parse(j.client_ids || '[]'); let sent = j.sent || 0, failed = j.failed || 0, skipped = j.skipped || 0, manual = 0;
   const vars = JSON.parse(j.vars || '[]');
-  for (const id of ids) {
+  for (let i = j.pos || 0; i < ids.length; i++) {
+    const id = ids[i];
     const c = db.prepare('SELECT id,name,phone,wa_optout FROM clients WHERE id=? AND tenant_id=?').get(id, j.tenant_id);
-    if (!c || c.wa_optout || !WA.normPhone(c.phone || '')) { skipped++; continue; }
-    try { await WA.sendToClient(j.tenant_id, c.id, j.template ? { template: j.template, vars: fillVars(vars, c) } : { text: String(j.text || '').replace(/\{name\}/gi, c.name || '') }, j.created_by); sent++; }
-    catch (e) { failed++; }
-    await new Promise((r) => setTimeout(r, 1100));
+    if (!c || c.wa_optout || !WA.normPhone(c.phone || '')) skipped++;
+    else {
+      try {
+        const r = await WA.sendToClient(j.tenant_id, c.id, j.template ? { template: j.template, vars: fillVars(vars, c) } : { text: String(j.text || '').replace(/\{name\}/gi, c.name || '') }, j.created_by);
+        if (r && r.link) { skipped++; manual++; } else sent++;   // without the WhatsApp API only a wa.me link is made: nothing was sent, so it must not be counted as sent
+      } catch (e) { failed++; }
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+    db.prepare('UPDATE wa_bulk SET pos=?, sent=?, failed=?, skipped=? WHERE id=?').run(i + 1, sent, failed, skipped, j.id);
   }
-  db.prepare("UPDATE wa_bulk SET status=?, sent=?, failed=?, skipped=?, done_at=? WHERE id=?").run(failed && !sent ? 'failed' : 'done', sent, failed, skipped, nowUtc(), j.id);
+  const status = sent === 0 && manual > 0 && !failed ? 'needs manual send' : failed && !sent ? 'failed' : 'done';
+  db.prepare("UPDATE wa_bulk SET status=?, sent=?, failed=?, skipped=?, done_at=? WHERE id=?").run(status, sent, failed, skipped, nowUtc(), j.id);
 }
 let busy = false;
 async function tick() {
@@ -58,4 +70,5 @@ module.exports = (app) => {
     res.json({ ok: r.changes === 1 });
   });
 };
-module.exports.startWorker = () => { setInterval(tick, 30000).unref(); };
+module.exports.startWorker = () => { db.prepare("UPDATE wa_bulk SET status='pending' WHERE status='running'").run(); setInterval(tick, 30000).unref(); };
+module.exports.runJob = runJob;
