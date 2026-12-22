@@ -22,27 +22,30 @@ async function realFetch(c, sinceUid, firstRun) {
   const cl = new ImapFlow({ host: c.imap.host, port: c.imap.port, secure: c.imap.port === 993, auth: { user: c.imap.user, pass: c.imap.pass }, logger: false });
   cl.on('error', () => {});
   await cl.connect();
-  const out = []; let maxUid = sinceUid;
+  const out = []; let maxUid = sinceUid, more = false, uidValidity = '';
   const lock = await cl.getMailboxLock('INBOX');
   try {
     const q = firstRun ? { since: new Date(Date.now() - 3 * 86400000) } : { uid: `${sinceUid + 1}:*` };
     const uids = (await cl.search(q, { uid: true })) || [];
-    for (const uid of uids.filter((u) => u > sinceUid).slice(-25)) {
-      const m = await cl.fetchOne(uid, { source: true }, { uid: true });
-      if (!m || !m.source) continue;
-      const p = await simpleParser(m.source);
-      maxUid = Math.max(maxUid, uid);
-      out.push({ uid, message_id: p.messageId || `uid-${uid}`, from_addr: ((p.from && p.from.value[0]) || {}).address || '', from_name: ((p.from && p.from.value[0]) || {}).name || '', subject: p.subject || '(no subject)',
+    // 23.12.2026: oldest first, 25 at a time; maxUid moves only as far as the last message handled, so a burst is never skipped
+    uidValidity = cl.mailbox && cl.mailbox.uidValidity ? String(cl.mailbox.uidValidity) : '';
+    const todo = uids.filter((u) => u > sinceUid).sort((a, b) => a - b), batch = todo.slice(0, 25);
+    for (const uid of batch) {
+      maxUid = Math.max(maxUid, uid);   // advance first, so one unreadable message can never block the ones after it
+      let m, p; try { m = await cl.fetchOne(uid, { source: true }, { uid: true }); if (!m || !m.source) continue; p = await simpleParser(m.source); } catch (e) { continue; }
+      out.push({ uid, message_id: p.messageId || `uid-${uidValidity}-${uid}`, from_addr: ((p.from && p.from.value[0]) || {}).address || '', from_name: ((p.from && p.from.value[0]) || {}).name || '', subject: p.subject || '(no subject)',
         body: (p.text || '').slice(0, 20000), refs: [p.messageId, ...(Array.isArray(p.references) ? p.references : p.references ? [p.references] : [])].filter(Boolean).join(' '),
-        received_at: (p.date || new Date()).toISOString(), auto: !!(p.headers.get('auto-submitted') && p.headers.get('auto-submitted') !== 'no') || !!p.headers.get('list-id') || /precedence/i.test(String(p.headers.get('precedence') || '')) });
+        received_at: (p.date || new Date()).toISOString(), auto: !!(p.headers.get('auto-submitted') && p.headers.get('auto-submitted') !== 'no') || !!p.headers.get('list-id') || /bulk|junk|list/i.test(String(p.headers.get('precedence') || '')) || !!p.headers.get('list-unsubscribe') });
     }
-    if (uids.length) maxUid = Math.max(maxUid, ...uids);
+    // first run (or a UIDVALIDITY restart) with no mail in the last 3 days: start from the newest number, never from 1, so the old mailbox is not ingested later
+    if (firstRun && !todo.length) maxUid = Math.max(maxUid, ((cl.mailbox && cl.mailbox.uidNext) || 1) - 1);
+    more = todo.length > batch.length;
   } finally { lock.release(); await cl.logout().catch(() => {}); }
-  return { messages: out, maxUid };
+  return { messages: out, maxUid, more, uidValidity };
 }
 async function realSend(c, m) {
   const nm = require('nodemailer');
-  const tr = nm.createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass } });
+  const tr = nm.createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
   await tr.sendMail({ from: c.fromName ? `"${c.fromName.replace(/"/g, '')}" <${c.smtp.user}>` : c.smtp.user, to: m.to, subject: m.subject, text: m.text, attachments: m.attachments || undefined, inReplyTo: m.inReplyTo || undefined, references: m.references || undefined });
 }
 async function realVerify(c) {
@@ -100,29 +103,58 @@ async function process_(tid, mail) {
 
 async function poll(tid) {
   const c = conf(tid); if (!ready(c)) return { fetched: 0 };
-  const first = AI.getS(tid, 'mail_last_uid', '') === '';
-  const since = L.int(AI.getS(tid, 'mail_last_uid', '0'), 0);
-  const r = await M().fetch(c, since, first);
-  let n = 0;
-  for (const m of r.messages) {
-    if (m.auto || /mailer-daemon|no-?reply|donotreply/i.test(m.from_addr) || m.from_addr.toLowerCase() === c.imap.user.toLowerCase()) continue;
-    const ins = db.prepare('INSERT OR IGNORE INTO mail_messages(tenant_id,message_id,from_addr,from_name,subject,body,refs,received_at) VALUES (?,?,?,?,?,?,?,?)').run(tid, m.message_id, m.from_addr, m.from_name, L.str(m.subject, 300), m.body, m.refs, m.received_at);
-    if (ins.changes) { n++; await process_(tid, db.prepare('SELECT * FROM mail_messages WHERE id=?').get(ins.lastInsertRowid)); }
+  let first = AI.getS(tid, 'mail_last_uid', '') === '';
+  let since = L.int(AI.getS(tid, 'mail_last_uid', '0'), 0);
+  let n = 0, uv = AI.getS(tid, 'mail_uidvalidity', '');
+  // 23.12.2026: up to 6 batches of 25 per poll, oldest first; if the mailbox reports a new UIDVALIDITY the old numbers mean nothing, so start again from the last 3 days (duplicates are ignored by message id)
+  for (let round = 0; round < 6; round++) {
+    const r = await M().fetch(c, since, first);
+    if (r.uidValidity && uv && r.uidValidity !== uv && round === 0 && !first) { uv = r.uidValidity; AI.setS(tid, 'mail_uidvalidity', uv); since = 0; first = true; continue; }
+    if (r.uidValidity && r.uidValidity !== uv) { uv = r.uidValidity; AI.setS(tid, 'mail_uidvalidity', uv); }
+    for (const m of r.messages) {
+      if (m.auto || /mailer-daemon|no-?reply|donotreply/i.test(m.from_addr) || m.from_addr.toLowerCase() === c.imap.user.toLowerCase()) continue;
+      const ins = db.prepare('INSERT OR IGNORE INTO mail_messages(tenant_id,message_id,from_addr,from_name,subject,body,refs,received_at) VALUES (?,?,?,?,?,?,?,?)').run(tid, m.message_id, m.from_addr, m.from_name, L.str(m.subject, 300), m.body, m.refs, m.received_at);
+      if (ins.changes) {
+        n++; await process_(tid, db.prepare('SELECT * FROM mail_messages WHERE id=?').get(ins.lastInsertRowid));
+        const after = db.prepare('SELECT status FROM mail_messages WHERE id=?').get(ins.lastInsertRowid);
+        if (!after || after.status !== 'ignored') require('./register').record(tid, 'in', { party: m.from_name ? m.from_name + ' <' + m.from_addr + '>' : m.from_addr, subject: L.str(m.subject, 300), tracking: m.message_id, mode: 'E-mail', remarks: 'Auto-entered from the firm mailbox; please confirm', email: m.from_addr });   // spam and mailing lists get no number
+      }
+    }
+    since = r.maxUid || since; first = false;
+    AI.setS(tid, 'mail_last_uid', String(since));
+    if (!r.more) break;
   }
-  AI.setS(tid, 'mail_last_uid', String(r.maxUid || since));
   AI.setS(tid, 'mail_last_poll', new Date().toISOString());
   return { fetched: n };
 }
+// 23.12.2026 (owner: fix e-mail issues): replies stuck in sending after a restart are picked up again; a failed send is retried 3 times with a growing wait
+for (const [col, def] of [['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['picked_at', 'TEXT']]) if (!db.prepare('PRAGMA table_info(mail_replies)').all().some((x) => x.name === col)) db.exec(`ALTER TABLE mail_replies ADD COLUMN ${col} ${def}`);
+const MAX_TRIES = 3;
+function recoverStuck(tid) {
+  const cut = new Date(Date.now() - 10 * 60000).toISOString();
+  db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error='Interrupted while sending; trying again' WHERE tenant_id=? AND status='sending' AND COALESCE(picked_at,'')<? AND attempts<?").run(new Date().toISOString(), tid, cut, MAX_TRIES);
+  db.prepare("UPDATE mail_replies SET status='failed', error='Did not finish after 3 attempts. Check the Sent folder before sending again.' WHERE tenant_id=? AND status='sending' AND COALESCE(picked_at,'')<? AND attempts>=?").run(tid, cut, MAX_TRIES);
+}
 async function sendDue(tid) {
+  recoverStuck(tid);
   const due = db.prepare("SELECT * FROM mail_replies WHERE tenant_id=? AND status='scheduled' AND send_at<=? LIMIT 20").all(tid, new Date().toISOString());
   for (const r of due) {
-    if (db.prepare("UPDATE mail_replies SET status='sending' WHERE id=? AND status='scheduled'").run(r.id).changes !== 1) continue;
+    const pk = new Date().toISOString(); let delivered = false;
+    if (db.prepare("UPDATE mail_replies SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled'").run(pk, r.id).changes !== 1) continue;
     try {
       const m = r.mail_id ? db.prepare('SELECT * FROM mail_messages WHERE id=?').get(r.mail_id) : null;
       await M().send(conf(tid), { to: r.to_addr, subject: r.subject, text: r.body, inReplyTo: m && m.message_id, references: m && m.refs });
+      delivered = true;
       db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, error=NULL WHERE id=?").run(new Date().toISOString(), r.id);
+      require('./register').record(tid, 'out', { party: r.to_addr, subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from an assistant reply', email: r.to_addr });
       if (m) db.prepare("UPDATE mail_messages SET status='replied' WHERE id=?").run(m.id);
-    } catch (e) { db.prepare("UPDATE mail_replies SET status='failed', error=? WHERE id=?").run(String(e.message).slice(0, 200), r.id); }
+    } catch (e) {
+      const tries = (r.attempts || 0) + 1, msg = String(e.message).slice(0, 200);
+      // only the run that claimed the row may change it; if the mail was already delivered it is never rescheduled
+      if (delivered) db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, error=NULL WHERE id=? AND picked_at=?").run(new Date().toISOString(), r.id, pk);
+      else if (tries < MAX_TRIES) db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error=? WHERE id=? AND status='sending' AND picked_at=?").run(new Date(Date.now() + Math.pow(2, tries) * 120000).toISOString(), 'Attempt ' + tries + ' failed, will retry: ' + msg, r.id, pk);
+      else db.prepare("UPDATE mail_replies SET status='failed', error=? WHERE id=? AND status='sending' AND picked_at=?").run(msg, r.id, pk);
+    }
   }
 }
 let busy = false;
@@ -191,7 +223,7 @@ module.exports = (app) => {
     let at = req.body.send_at ? Date.parse(req.body.send_at) : Date.now();
     if (!L.must(res, !isNaN(at), 'Invalid time.')) return;
     at = Math.max(at, Date.now() - 1000);
-    db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error=NULL, created_by=COALESCE(created_by,?) WHERE id=?").run(new Date(at).toISOString(), req.user.id, r.id);
+    db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error=NULL, attempts=0, created_by=COALESCE(created_by,?) WHERE id=?").run(new Date(at).toISOString(), req.user.id, r.id);
     audit(T(req), req.user.id, 'mail_reply_approved', 'mail_reply', r.id, r.to_addr, L.ip(req));
     if (at <= Date.now() + 1000) sendDue(T(req)).catch(() => {});
     res.json({ ok: true });

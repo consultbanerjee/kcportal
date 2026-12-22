@@ -17,6 +17,14 @@ CREATE TABLE IF NOT EXISTS wm_outbox (id INTEGER PRIMARY KEY, tenant_id INTEGER 
   status TEXT NOT NULL DEFAULT 'scheduled', error TEXT, reply_folder TEXT, reply_uid INTEGER, created_by INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP, sent_at TEXT);
 CREATE INDEX IF NOT EXISTS wm_outbox_due ON wm_outbox(status, send_at);
 `);
+// 23.12.2026 (owner: fix e-mail issues): a mail marked sending when the server stopped is picked up again, and a failed send is retried 3 times with a growing wait
+for (const [col, def] of [['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['picked_at', 'TEXT']]) if (!db.prepare('PRAGMA table_info(wm_outbox)').all().some((x) => x.name === col)) db.exec(`ALTER TABLE wm_outbox ADD COLUMN ${col} ${def}`);
+const MAX_TRIES = 3;
+function recoverStuck() {
+  const cut = new Date(Date.now() - 10 * 60000).toISOString();
+  db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error='Interrupted while sending; trying again' WHERE status='sending' AND COALESCE(picked_at,'')<? AND attempts<?").run(new Date().toISOString(), cut, MAX_TRIES);
+  db.prepare("UPDATE wm_outbox SET status='failed', error='Did not finish after 3 attempts. Check the Sent folder, then use Send now if it is not there.' WHERE status='sending' AND COALESCE(picked_at,'')<? AND attempts>=?").run(cut, MAX_TRIES);
+}
 
 const conf = (tid) => AM.conf(tid);
 const ready = (c) => !!(c.imap.host && c.imap.user && c.imap.pass);
@@ -157,7 +165,7 @@ let smtpSend = null; const setSmtp = (f) => { smtpSend = f; };
 async function deliver(tid, env, raw) {
   const c = conf(tid);
   if (smtpSend) return smtpSend(c, env, raw);
-  const tr = require('nodemailer').createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass } });
+  const tr = require('nodemailer').createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
   await tr.sendMail({ envelope: env, raw });
 }
 async function saveToSent(tid, raw) {
@@ -171,16 +179,26 @@ async function markAnswered(tid, folder, uid) {
 
 /* ---------- scheduled sending ---------- */
 async function sendDue() {
+  recoverStuck();
   const due = db.prepare("SELECT * FROM wm_outbox WHERE status='scheduled' AND send_at<=? ORDER BY send_at LIMIT 20").all(new Date().toISOString());
   for (const r of due) {
-    if (db.prepare("UPDATE wm_outbox SET status='sending' WHERE id=? AND status='scheduled'").run(r.id).changes !== 1) continue;
+    const pk = new Date().toISOString(); let delivered = false;
+    if (db.prepare("UPDATE wm_outbox SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled'").run(pk, r.id).changes !== 1) continue;
     try {
       const env = JSON.parse(r.to_list);
       if (!AI.svc(r.tenant_id, 'mailout')) throw new Error('E-mail sending is switched off for this firm.');
       await deliver(r.tenant_id, env, r.raw);
+      delivered = true;
+      require('./register').record(r.tenant_id, 'out', { party: (env.to || []).join(', '), subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from scheduled e-mail', email: (env.to || [])[0], created_by: r.created_by });
       db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=?").run(new Date().toISOString(), r.id);
       await saveToSent(r.tenant_id, r.raw); await markAnswered(r.tenant_id, r.reply_folder, r.reply_uid);
-    } catch (e) { db.prepare("UPDATE wm_outbox SET status='failed', error=? WHERE id=?").run(String(e.message).slice(0, 200), r.id); }
+    } catch (e) {
+      const tries = (r.attempts || 0) + 1, msg = String(e.message).slice(0, 200);
+      // only the run that claimed the row may change it; if the mail was already delivered it is never rescheduled
+      if (delivered) db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=? AND picked_at=?").run(new Date().toISOString(), r.id, pk);
+      else if (tries < MAX_TRIES) db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=? WHERE id=? AND status='sending' AND picked_at=?").run(new Date(Date.now() + Math.pow(2, tries) * 120000).toISOString(), 'Attempt ' + tries + ' failed, will retry: ' + msg, r.id, pk);
+      else db.prepare("UPDATE wm_outbox SET status='failed', error=? WHERE id=? AND status='sending' AND picked_at=?").run(msg, r.id, pk);
+    }
   }
 }
 function warmAll() {
@@ -548,12 +566,13 @@ module.exports = (app) => {
       return res.json({ ok: true, scheduled: new Date(at).toISOString(), id });
     }
     await deliver(tid, env, built.raw);
+    const ref = require('./register').record(tid, 'out', { party: env.to.join(', '), subject: L.str(b.subject, 300), mode: 'E-mail', remarks: 'Auto-entered from sent e-mail', email: env.to[0], created_by: req.user.id });
     audit(tid, req.user.id, 'mail_send', 'mail', null, (L.str(b.subject, 120) + ' → ' + env.to.join(', ')).slice(0, 300), L.ip(req));
     await saveToSent(tid, built.raw);
     await markAnswered(tid, L.str(b.reply_folder, 300), L.int(b.reply_uid));
     if (b.draft_uid) await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', false); if (d) { await inBox(cl, d, () => cl.messageDelete(String(L.int(b.draft_uid)), { uid: true })); dropCache(tid, d); } }).catch(() => {});
     if (b.ai_reply_id) { const r = db.prepare('SELECT * FROM mail_replies WHERE id=? AND tenant_id=?').get(L.int(b.ai_reply_id), tid); if (r) { db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, body=? WHERE id=?").run(new Date().toISOString(), String(b.text || r.body).slice(0, 20000), r.id); if (r.mail_id) db.prepare("UPDATE mail_messages SET status='replied' WHERE id=?").run(r.mail_id); } }
-    res.json({ ok: true });
+    res.json({ ok: true, ref: ref || undefined });
   }));
   app.post('/api/wm/draft', gate, upMw, W(async (req, res) => {
     const tid = T(req), b = req.body || {}; b.to = b.to || '';
@@ -584,7 +603,7 @@ module.exports = (app) => {
   app.post('/api/wm/scheduled/:id/now', gate, W(async (req, res) => {
     if (!composeOk(req, res)) return;
     const r = db.prepare("SELECT id FROM wm_outbox WHERE id=? AND tenant_id=? AND status IN ('scheduled','failed')").get(req.params.id, T(req)); if (!r) return res.status(404).json({ error: 'Not found or already sent.' });
-    db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=NULL WHERE id=?").run(new Date(Date.now() - 1000).toISOString(), r.id); await sendDue();
+    db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=NULL, attempts=0 WHERE id=?").run(new Date(Date.now() - 1000).toISOString(), r.id); await sendDue();
     const s = db.prepare('SELECT status, error FROM wm_outbox WHERE id=?').get(r.id); s.status === 'sent' ? res.json({ ok: true }) : res.status(502).json({ error: s.error || 'Could not send.' });
   }));
 

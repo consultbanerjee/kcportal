@@ -109,3 +109,24 @@ module.exports = (app) => {
     res.json({ ok: true });
   });
 };
+
+// 23.12.2026 (owner: fix e-mail issues): e-mail takes its number in the register by itself. Every mail sent from the portal is entered as Outward with the next number;
+// every human mail that arrives in the firm mailbox is entered as Inward (a row to confirm). Never breaks sending or polling: any error returns null.
+// Switch per firm: setting reg_auto_mail (default on).
+module.exports.record = (t, kind, o = {}) => {
+  try {
+    if (AI.getS(t, 'reg_auto_mail', '1') !== '1') return null;
+    kind = ckind(kind);
+    const f = clean(o); if (!f.entry_date) f.entry_date = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+    if (o.tracking) { const ex = db.prepare('SELECT no FROM register WHERE tenant_id=? AND kind=? AND tracking=?').get(t, kind, L.str(o.tracking, 300)); if (ex) return ex.no; }
+    let clientId = 0; const em = String(o.email || '').toLowerCase().trim();
+    if (em) { const c = db.prepare("SELECT id FROM clients WHERE tenant_id=? AND lower(email)=? LIMIT 1").get(t, em); if (c) clientId = c.id; }
+    return db.transaction(() => {   // the number is taken and the row written together, so a failed insert never burns a number
+      const no = generate(t, kind, f.entry_date);
+      const cols = ['tenant_id', 'kind', 'no', 'client_id', 'created_by', ...Object.keys(f)];
+      db.prepare(`INSERT INTO register(${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(t, kind, no, clientId || null, L.int(o.created_by) || null, ...Object.values(f));
+      return no;
+    })();
+  } catch (e) { console.error('register auto entry', e.message); return null; }
+};
+
