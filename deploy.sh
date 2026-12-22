@@ -78,8 +78,49 @@ if [ -n "$STASHED" ] && ! git stash pop -q; then
 fi
 
 # 3. Build, check, record.
-if ! docker compose up -d --build portal > /tmp/kc-build.txt 2>&1; then
-  tail -20 /tmp/kc-build.txt; echo "$(now) | BUILD FAILED | $MSG" >> "$LOG"; exit 1
+# SAFE MODE (owner design 23.12.2026, UNTESTED on the server: switch on with  touch /var/lib/kcportal/safe_on  after a dry run):
+# build the new image first, test it in a throwaway container (node --check on every .js, boot with a temp DATA_DIR),
+# and only then swap (the must-still-work check still runs after the swap, below); the previous image is kept as kcportal-portal:previous and put back if the
+# live portal does not answer after the swap.
+SAFE=0; { [ "${KC_SAFE_DEPLOY:-0}" = "1" ] || [ -f /var/lib/kcportal/safe_on ]; } && SAFE=1
+if [ "$SAFE" = "1" ]; then
+  # the image that is running right now is the one to go back to, whatever the :latest tag says
+  RUNID=$(docker inspect -f '{{.Image}}' "$(docker compose ps -q portal 2>/dev/null)" 2>/dev/null || true)
+  [ -n "$RUNID" ] && docker tag "$RUNID" kcportal-portal:previous
+  back() { [ -n "$RUNID" ] && docker tag "$RUNID" kcportal-portal; }
+  if ! docker compose build portal > /tmp/kc-build.txt 2>&1; then
+    back; tail -20 /tmp/kc-build.txt; echo "$(now) | BUILD FAILED (not swapped) | $MSG" >> "$LOG"; exit 1
+  fi
+  PRE=$(docker run --rm --network none -u node -e DATA_DIR=/tmp/kcsafe -e PORT=3999 -e COOKIE_SECURE=0 --entrypoint sh kcportal-portal -c '
+    set -e; cd /app; mkdir -p /tmp/kcsafe
+    for f in *.js routes/*.js lib/*.js; do node --check "$f" || { echo "SYNTAX ERROR in $f"; exit 1; }; done
+    node server.js > /tmp/kcsafe/boot.txt 2>&1 & P=$!
+    sleep 8
+    node -e "fetch(\"http://127.0.0.1:3999/api/articles/cats\").then(r=>process.exit(r.status===200?0:2)).catch(()=>process.exit(3))" || { echo "BOOT FAILED"; tail -5 /tmp/kcsafe/boot.txt; kill $P 2>/dev/null; exit 1; }
+    kill $P 2>/dev/null; echo PRECHECK_OK' 2>&1 | tail -6)
+  echo "$PRE"
+  if ! echo "$PRE" | grep -q PRECHECK_OK; then
+    back; echo "NOT SWAPPED: the new build failed its tests, the live portal is unchanged."
+    echo "$(now) | PRECHECK FAILED (not swapped) | $MSG | $(echo "$PRE" | tr '\n' ' ' | cut -c1-80)" >> "$LOG"; exit 1
+  fi
+  if ! docker compose up -d portal > /tmp/kc-up.txt 2>&1; then
+    back; docker compose up -d portal >/dev/null 2>&1; echo "UP FAILED: kept the previous image"; echo "$(now) | UP FAILED (previous image kept) | $MSG" >> "$LOG"; exit 1
+  fi
+  sleep 8
+  if ! docker compose exec -T portal node -e 'fetch("http://127.0.0.1:3000/api/articles/cats").then(r=>process.exit(r.status===200?0:2)).catch(()=>process.exit(3))' >/dev/null 2>&1; then
+    echo "LIVE PORTAL DID NOT ANSWER: rolling back to the previous image"
+    if back && docker compose up -d portal >/dev/null 2>&1; then
+      sleep 8
+      if docker compose exec -T portal node -e 'fetch("http://127.0.0.1:3000/api/articles/cats").then(r=>process.exit(r.status===200?0:2)).catch(()=>process.exit(3))' >/dev/null 2>&1; then echo "$(now) | ROLLED BACK (portal answers again) | $MSG" >> "$LOG"; else echo "$(now) | ROLLBACK DONE BUT PORTAL STILL SILENT | $MSG" >> "$LOG"; fi
+    else
+      echo "$(now) | ROLLBACK FAILED (no previous image) | $MSG" >> "$LOG"
+    fi
+    exit 1
+  fi
+else
+  if ! docker compose up -d --build portal > /tmp/kc-build.txt 2>&1; then
+    tail -20 /tmp/kc-build.txt; echo "$(now) | BUILD FAILED | $MSG" >> "$LOG"; exit 1
+  fi
 fi
 sleep 4
 CHK=$(docker run --rm --network none -v /opt/kcportal:/a -e NODE_PATH=/app/node_modules -w /a --entrypoint node kcportal-portal test/mustwork.js 2>&1 | tail -1)

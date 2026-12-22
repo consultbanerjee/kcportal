@@ -10,11 +10,12 @@ const { db } = L;
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-require("./routes/ingest")(app);require("./routes/ingest-sarthac")(app);
 app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], frameAncestors: ["'none'"], formAction: ["'self'"] } },
 }));
+// 23.12.2026: the token-protected ingest routes now sit behind the security headers (helmet); they stay ahead of the body parsers and the CSRF check because they take raw uploads from other sites
+require("./routes/ingest")(app);require("./routes/ingest-sarthac")(app);
 // Fetch Desk uploads arrive from the source page as raw bytes (JSON text or a PDF), up to 40 MB (owner 11.12.2026)
 app.use('/api/fetchdesk/up', express.raw({ type: () => true, limit: '40mb' }));
 // Super Admin Acts upload: raw PDF bytes, PDF only, up to 60 MB (owner order 18.12.2026)
@@ -148,6 +149,7 @@ require('./routes/aimail')(app);
 require('./routes/webmail')(app);
 require('./routes/landmarks')(app); // LANDMARKS-TAB
 require('./routes/articles')(app); // ARTICLES: public reading section, Super Admin writes (owner 22.12.2026)
+require('./routes/ledger')(app); // DOCUMENT LEDGER (owner design 23.12.2026): stages, tiers, heartbeats, needs-owner list
 require('./routes/centralacts')(app); // Books > Central Acts (statutes database in VLengine)
 require('./routes/lawmap')(app); // Books > Subjects and Acts: subject -> Act -> section notes -> judgments; repeal links both ways
 require('./routes/lawsets')(app); // Books > Law Sets (Act + Rules + notifications, house format)
