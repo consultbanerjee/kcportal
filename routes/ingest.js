@@ -1,12 +1,13 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const S=require('./ssu');
-const DIR='/data/statutes/inbox';
-const TOKF='/data/ingest.token';
+const DD=process.env.DATA_DIR||'/data'; // 23.12.2026: follows DATA_DIR (production sets /data, so nothing changes there)
+const DIR=DD+'/statutes/inbox';
+const TOKF=process.env.INGEST_TOKEN_FILE||DD+'/ingest.token';
 const ORIGINS=['https://www.indiacode.nic.in','https://indiacode.nic.in'];
 function tokOk(req){
   let tok='';try{tok=fs.readFileSync(TOKF,'utf8').trim();}catch(e){}
   const given=String(req.headers['x-ingest-token']||'');
-  return !!tok&&given.length===tok.length&&crypto.timingSafeEqual(Buffer.from(given),Buffer.from(tok));
+  const a=Buffer.from(given),b=Buffer.from(tok);return tok.length>=16&&a.length===b.length&&crypto.timingSafeEqual(a,b);
 }
 module.exports=function(app){
   app.use('/ingest-statute',(req,res,next)=>{

@@ -1,7 +1,9 @@
 const express=require('express');const fs=require('fs');const path=require('path');const crypto=require('crypto');
-const DIR='/data/sarthac-inbox';
+const DD=process.env.DATA_DIR||'/data'; // 23.12.2026: follows DATA_DIR (production sets /data, so nothing changes there)
+const DIR=DD+'/sarthac-inbox';
 const ORIGINS=['https://sarthac.gov.in','https://www.sarthac.gov.in'];
-function tokOk(req){try{const t=fs.readFileSync('/data/ingest.token','utf8').trim();const h=String(req.headers['x-ingest-token']||'');const a=Buffer.from(t),b=Buffer.from(h);return a.length===b.length&&crypto.timingSafeEqual(a,b);}catch(e){return false;}}
+// 23.12.2026: an empty or short token file used to let any empty header in; now at least 16 characters are required, like routes/ingest.js
+function tokOk(req){try{const t=fs.readFileSync(process.env.INGEST_TOKEN_FILE||DD+'/ingest.token','utf8').trim();if(t.length<16)return false;const h=String(req.headers['x-ingest-token']||'');const a=Buffer.from(t),b=Buffer.from(h);return a.length===b.length&&crypto.timingSafeEqual(a,b);}catch(e){return false;}}
 module.exports=function(app){
   try{fs.mkdirSync(DIR,{recursive:true});}catch(e){}
   app.use('/ingest-sarthac',(req,res,next)=>{
@@ -22,7 +24,7 @@ module.exports=function(app){
     fs.writeFileSync(path.join(DIR,name+'.pdf'),b);
     res.json({ok:1,bytes:b.length});
   });
-  const JF='/data/sarthac-jobs.json',HB='/data/sarthac-relay.json';
+  const JF=DD+'/sarthac-jobs.json',HB=DD+'/sarthac-relay.json';
   const rj=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch(e){return d}};
   const wj=(f,o)=>{const t=f+'.tmp';fs.writeFileSync(t,JSON.stringify(o));fs.renameSync(t,f)};
   app.get('/ingest-sarthac/job',(req,res)=>{
