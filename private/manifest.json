@@ -55,6 +55,7 @@
     "sa-master",
     "sa-control",
     "sa-board",
+    "sa-ledger",
     "sa-fetchdesk",
     "sa-actupload",
     "sa-lawmap",
