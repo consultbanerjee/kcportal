@@ -54,8 +54,8 @@ route(/^\/args\/(\d+)$/, async ([id]) => {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-send]'); if (!b) return; e.preventDefault();
   const path = b.dataset.send;
-  ask('Send this document', [{ name: 'channel', label: 'Send by', type: 'select', options: [['email', 'E-mail (attached)'], ['whatsapp', 'WhatsApp (download link)']] }, { name: 'to', label: 'E-mail address or mobile number', required: true, value: b.dataset.to || '' }, { name: 'message', label: 'Message (optional)', type: 'textarea' }], 'Send', async (v) => {
+  ask('Send this document', [{ name: 'channel', label: 'Send by', type: 'select', options: [['email', 'E-mail (attached)'], ['whatsapp', 'WhatsApp (file or link)']] }, { name: 'to', label: 'E-mail address or mobile number', required: true, value: b.dataset.to || '' }, { name: 'message', label: 'Message (optional)', type: 'textarea' }], 'Send', async (v) => {
     const r = await POST('/api/send/doc', { path, channel: v.channel, to: v.to, message: v.message });
-    if (r.wa_link) { window.open(r.wa_link, '_blank', 'noopener'); toast('WhatsApp opened. Press Send there.'); } else toast('Sent by e-mail');
+    if (r.wa_link) { window.open(r.wa_link, '_blank', 'noopener'); toast('WhatsApp opened. Press Send there.'); } else toast(r.sent_as_file ? 'Sent on WhatsApp as a file' : 'Sent by e-mail');
   });
 });
