@@ -29,9 +29,9 @@ async function runJob(j) {
         const r = await WA.sendToClient(j.tenant_id, c.id, j.template ? { template: j.template, vars: fillVars(vars, c) } : { text: String(j.text || '').replace(/\{name\}/gi, c.name || '') }, j.created_by);
         if (r && r.link) { skipped++; manual++; } else sent++;   // without the WhatsApp API only a wa.me link is made: nothing was sent, so it must not be counted as sent
       } catch (e) { failed++; }
-      await new Promise((r) => setTimeout(r, 1100));
     }
-    db.prepare('UPDATE wa_bulk SET pos=?, sent=?, failed=?, skipped=? WHERE id=?').run(i + 1, sent, failed, skipped, j.id);
+    db.prepare('UPDATE wa_bulk SET pos=?, sent=?, failed=?, skipped=? WHERE id=?').run(i + 1, sent, failed, skipped, j.id);   // saved before the pause, so a restart never resends to the same client
+    if (!(!c || c.wa_optout)) await new Promise((r) => setTimeout(r, 1100));
   }
   const status = sent === 0 && manual > 0 && !failed ? 'needs manual send' : failed && !sent ? 'failed' : 'done';
   db.prepare("UPDATE wa_bulk SET status=?, sent=?, failed=?, skipped=?, done_at=? WHERE id=?").run(status, sent, failed, skipped, nowUtc(), j.id);
@@ -54,7 +54,7 @@ module.exports = (app) => {
   });
   app.post('/api/wa/bulk', staffy, async (req, res) => {
     const t = T(req), b = req.body || {};
-    const ids = [...new Set((b.client_ids || []).map(Number).filter(Boolean))].slice(0, 2000);
+    const ids = [...new Set((Array.isArray(b.client_ids) ? b.client_ids : []).map(Number).filter(Boolean))].slice(0, 2000);
     if (!ids.length) return res.status(400).json({ error: 'Choose at least one client.' });
     if (!b.template && !String(b.text || '').trim()) return res.status(400).json({ error: 'Choose a template or write a message.' });
     if (b.template && !WA.templates(t).find((x) => x.name === b.template)) return res.status(400).json({ error: 'Unknown template.' });

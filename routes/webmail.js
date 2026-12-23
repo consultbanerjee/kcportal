@@ -596,8 +596,8 @@ module.exports = (app) => {
   app.post('/api/wm/scheduled/:id/cancel', gate, W(async (req, res) => {   // cancelled scheduled mail goes back to Drafts
     const tid = T(req), r = db.prepare("SELECT * FROM wm_outbox WHERE id=? AND tenant_id=? AND status IN ('scheduled','failed')").get(req.params.id, tid);
     if (!r) return res.status(404).json({ error: 'Not found or already sent.' });
-    db.prepare("UPDATE wm_outbox SET status='cancelled' WHERE id=?").run(r.id);
-    await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', true); await cl.append(d, r.raw, ['\\Draft', '\\Seen']); });
+    await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', true); await cl.append(d, r.raw, ['\\Draft', '\\Seen']); });   // copy to Drafts first: if it fails the mail stays scheduled
+    if (db.prepare("UPDATE wm_outbox SET status='cancelled' WHERE id=? AND status IN ('scheduled','failed')").run(r.id).changes !== 1) return res.status(409).json({ error: 'It was sent meanwhile.' });
     db.prepare("UPDATE wm_outbox SET raw=X'' WHERE id=?").run(r.id); res.json({ ok: true });
   }));
   app.post('/api/wm/scheduled/:id/now', gate, W(async (req, res) => {

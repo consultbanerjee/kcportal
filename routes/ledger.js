@@ -20,7 +20,7 @@ const STAGES = ['FETCHED', 'TEXT', 'VERIFIED', 'CLEAN', 'NUMBERED', 'HEADNOTE', 
 const ALL_STAGES = STAGES.concat(['QUARANTINE']);
 const TIERS = ['', 'A', 'B', 'C', 'D', 'X'];
 const NEED_KINDS = ['captcha', 'login', 'forbidden', 'unresolved_line', 'rate_limit', 'other'];
-const STALE_MIN = 30;
+const STALE_MIN = 90;   // the master loop reports hourly; a program is quiet only after 90 minutes
 
 db.exec(`CREATE TABLE IF NOT EXISTS doc_ledger(
   doc_id TEXT PRIMARY KEY, court TEXT NOT NULL, source_code TEXT NOT NULL DEFAULT '', source_sha256 TEXT NOT NULL DEFAULT '', stored_sha256 TEXT NOT NULL DEFAULT '',
@@ -44,6 +44,8 @@ const rank = (s) => STAGES.indexOf(s);
 
 // one record -> { ok:true } or { error }. Runs inside a transaction.
 function upsert(r) {
+  const tooLong = (v, n) => String(v == null ? '' : v).trim().length > n;
+  if (tooLong(r.doc_id, 80) || tooLong(r.court, 12) || tooLong(r.source_code, 24) || tooLong(r.stage, 20) || tooLong(r.tier, 1)) return { error: 'doc_id, court, source_code, stage or tier is longer than allowed' };
   const doc_id = text(r.doc_id, 80);
   if (!/^[A-Za-z0-9._-]{4,80}$/.test(doc_id)) return { error: 'doc_id must be 4 to 80 letters, digits, dot, underscore or dash' };
   const court = text(r.court, 12);
@@ -150,6 +152,13 @@ module.exports = function (app) {
     res.json({ ok: r.changes === 1 });
   });
 
+  app.get('/api/ledger/quarantine', SA, (req, res) => {
+    res.json({ docs: db.prepare("SELECT doc_id, court, prev_stage, updated_at, (SELECT detail FROM doc_ledger_events e WHERE e.doc_id=doc_ledger.doc_id ORDER BY id DESC LIMIT 1) note FROM doc_ledger WHERE stage='QUARANTINE' ORDER BY updated_at DESC LIMIT 200").all() });
+  });
+  app.post('/api/ledger/worker/forget', SA, (req, res) => {   // a retired or renamed program should stop showing as quiet
+    const w = text(req.body && req.body.worker, 60);
+    res.json({ ok: db.prepare('DELETE FROM ledger_heartbeat WHERE worker=?').run(w).changes === 1 });
+  });
   app.post('/api/ledger/release', SA, (req, res) => {
     const doc_id = text(req.body && req.body.doc_id, 80), stage = text(req.body && req.body.stage, 20);
     const d = db.prepare('SELECT * FROM doc_ledger WHERE doc_id=?').get(doc_id);
@@ -159,7 +168,7 @@ module.exports = function (app) {
     if (rank(stage) > rank(d.prev_stage || 'FETCHED')) return res.status(400).json({ error: 'It can only go back to ' + (d.prev_stage || 'FETCHED') + ' or an earlier stage' });
     const tierKeep = d.tier === 'A' && rank(stage) < rank('VERIFIED') ? '' : d.tier;
     db.prepare('UPDATE doc_ledger SET stage=?, tier=?, updated_at=? WHERE doc_id=?').run(stage, tierKeep, nowSql(), doc_id);
-    db.prepare('INSERT INTO doc_ledger_events(doc_id,stage,tier,detail) VALUES (?,?,?,?)').run(doc_id, stage, d.tier, 'released by Super Admin');
+    db.prepare('INSERT INTO doc_ledger_events(doc_id,stage,tier,detail) VALUES (?,?,?,?)').run(doc_id, stage, tierKeep, 'released by Super Admin');
     res.json({ ok: true });
   });
 };
