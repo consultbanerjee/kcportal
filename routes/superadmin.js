@@ -95,6 +95,8 @@ module.exports = (app) => {
   // 7-tab release (14.12.2026): Super Admin switches for the office menu, the Home search scopes, the AI hook and the Home mic.
   // Default 'sections' = the old menu, so deploying changes nothing until the Super Admin switches it on (and switching back is the rollback).
   const SCOPES = ['mine', 'library', 'web'];
+  // 79k one-time migration (Fable decision 23.12.2026): every firm gets the 7-tab office menu. It runs once, guarded by a marker, so the Super Admin can still switch back to the old sections and it stays that way.
+  if (AI.getS(0, 'mig_shell_79k', '') !== '1') { AI.setS(0, 'ui_shell', 'tabs7'); AI.setS(0, 'mig_shell_79k', '1'); }
   const shellFirms = () => String(AI.getS(0, 'ui_shell_firms', '')).split(',').map((x) => L.int(x)).filter(Boolean);
   const uiFlags = (t) => ({
     shell: AI.getS(0, 'ui_shell', 'sections') === 'tabs7' || shellFirms().includes(t) ? 'tabs7' : 'sections',

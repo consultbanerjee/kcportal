@@ -61,7 +61,7 @@ module.exports = (app) => {
       const like = '%' + q.replace(/[%_]/g, '') + '%';
       const col = { citation: ['citation', 'case_no'], party: ['title', 'case_no'], judge: ['judge'] }[mode];
       const firm = db.prepare(`SELECT id,court,case_no,title,judge,decided_on,citation,subject FROM judgments WHERE tenant_id=? AND (${col.map((c) => c + ' LIKE ?').join(' OR ')}) ORDER BY decided_on DESC LIMIT 10`).all(T(req), ...col.map(() => like));
-      res.json({ kind, q, engine: engineOk, judgments: JN.rankList(hits, { max: 15 }), firm: firm.map((x) => ({ ...x, title: JN.scrub(x.title), citation: JN.cleanCite(x.citation) })) });
+      res.json({ kind, q, engine: engineOk, judgments: JN.rankList(hits, { max: 15, tiers: ((db.prepare("SELECT value FROM firm_settings WHERE tenant_id=0 AND key='rank_tiers'").get() || {}).value) !== '0' }), firm: firm.map((x) => ({ ...x, title: JN.scrub(x.title), citation: JN.cleanCite(x.citation) })) });
     } catch (e) { res.status(e.status && e.status < 600 ? e.status : 500).json({ error: 'The judgment database could not answer. Please try again shortly.' }); }
   });
 };
