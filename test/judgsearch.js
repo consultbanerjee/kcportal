@@ -113,6 +113,7 @@ const eng = http.createServer((req, res) => {
   ok((await ad('GET', Q)).s === 403, 'switch off by default: 403');
   ok((await ad('GET', '/api/modules')).j.judg_search === false, '/api/modules: judg_search false by default');
   // Super Admin turns it on, but the 7-tab shell is still off: still refused
+  await sa('PUT', '/api/platform/settings', { ui_shell: 'sections' });   // 79k: the 7 tabs are now on by default; this step needs them off
   ok((await sa('PUT', '/api/platform/settings', { judg_search: true })).s === 200, 'Super Admin saves the switch');
   ok((await ad('GET', Q)).s === 403 && (await ad('GET', '/api/modules')).j.judg_search === false, 'needs the 7-tab shell too');
   ok((await sa('PUT', '/api/platform/settings', { ui_shell_firms: String(t) })).s === 200, 'shell on for this firm');

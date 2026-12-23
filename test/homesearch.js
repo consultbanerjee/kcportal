@@ -41,7 +41,7 @@ for (const t of T7.TABS) for (const s of t.subs) for (const h of [s.h, ...(s.als
 
 // 2. coverage: every screen in the code and in the route lock is owned by a tab, or is Home / Super Admin / client / public
 const HOME = T7.HOME_PATHS;
-const NOT_OFFICE = ['/dashboard', '/firms', '/fcfg', '/engine', '/vk', '/enquiries', '/journal', '/sarthac', '/modules', '/control', '/board', '/ledger', '/master', '/actamend',          // Super Admin (decision 1)
+const NOT_OFFICE = ['/dashboard', '/firms', '/fcfg', '/engine', '/vk', '/enquiries', '/journal', '/sarthac', '/modules', '/control', '/board', '/ledger', '/master', '/actamend', '/soon/shulk', '/soon/anuvad',          // Super Admin (decision 1)
   '/myfiles', '/consent', '/livechat', '/invoices', '/book',                                                                       // client portal
   '/login', '/contact', '/forgot', '/invite', '/pay', '/inv', '/pack'];                                                            // public pages
 const lock = JSON.parse(rd('test/routes.lock.json')).filter((x) => x.startsWith('SCREEN ')).map((x) => x.slice(7));
@@ -74,7 +74,7 @@ ok(tabsOf(advAll) === ids.join() && subs(advAll, 'sanchalan').join() === 'My ale
 const advDef = build('advocate', []);
 ok(!subs(advDef, 'sampark').includes('Clients') && !subs(advDef, 'dainandini').includes('Calendar') && !subs(advDef, 'lekha').length, 'advocate (default, modules off): no Clients, no Calendar, no Accounts tab');
 const staff = build('staff', ADV);
-ok(subs(staff, 'lekha').join() === 'Time,Collect fees (soon)', 'staff: Accounts tab shows Time, not the Accounts screen they are refused (fix 15)');
+ok(subs(staff, 'lekha').join() === 'Time', 'staff: Accounts tab shows Time, not the Accounts screen they are refused (fix 15)');
 const staffNoTime = build('staff', ADV.filter((k) => k !== 'time'));
 ok(!staffNoTime.some((t) => t.id === 'lekha'), 'staff without Time: Accounts tab hidden (a coming-soon page alone never shows a tab)');
 const acc = build('accounts', ['accounts']);
