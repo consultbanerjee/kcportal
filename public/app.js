@@ -238,6 +238,7 @@ function allNavItems() {
   }
   if (pro) n.push(['#/addressbook', 'Contacts', 'CRM']);
   if (pro && mod('consents')) n.push(['#/consents', 'Consents', 'CRM']);
+  if (pro && mod('compliance')) n.push(['#/compliance', 'परार्थ (Compliance)', 'CRM']);   // 79s: compliance register for clients; the Super Admin switches it per firm
   if (mod('accounts') && ['admin', 'advocate', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
@@ -264,7 +265,7 @@ const SECTIONS = [
   ['kosh', 'Documents', 'कोश', ['#/files']],
   ['vidhi', 'Acts and Books', 'विधि', ['#/books', '#/acts', '#/statutes']],
   ['anuvad', 'Translation', 'अनुवाद', []],
-  ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents']],
+  ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents', '#/compliance']],
   ['samadhan', 'Grievance', 'समाधान', ['#/messages', '#/tickets']],
   ['dwar', 'Links', 'द्वार', []],
   ['sanchalan', 'Settings', 'संचालन', []],
@@ -505,7 +506,7 @@ async function loadMe() { const r = await GET('/api/me'); ME = r.user; if (ME &&
    This helper only reads the heading row and writes a data-label on each cell and one class on the table; the CSS does the rest and only below 900px.
    It runs on the list screens named in CARD_ON. A table it cannot convert safely (merged cells, a nested table, controls in the heading row) is left alone and scrolls sideways as before. */
 (function () {
-  var CARD_ON = /^#\/(matters|clients|invoices|billing|accounts)(\/|\?|$)/, due = false;
+  var CARD_ON = /^#\/(matters|clients|invoices|billing|accounts|compliance)(\/|\?|$)/, due = false;
   function label(t) {
     if (t.className && !/^(tbl|kc-cards)( (tbl|kc-cards))*$/.test(t.className)) return;
     if (t.querySelector('table') || t.querySelector('[rowspan]')) return;
