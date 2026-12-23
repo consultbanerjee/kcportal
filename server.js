@@ -211,7 +211,7 @@ app.get('/chat.js', (req, res, next) => { res.set('Cross-Origin-Resource-Policy'
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 const WEB = require('./routes/shield').webRoot();
 app.get('/privacy', (req, res) => res.sendFile(path.join(WEB, 'public', 'privacy.html')));
-app.use(express.static(path.join(WEB, 'public'), { maxAge: '1h', index: 'index.html' }));
+app.use(express.static(path.join(WEB, 'public'), { maxAge: '1h', index: 'index.html', setHeaders: (res, fp) => { if (/\.html$|sw\.js$/.test(fp)) res.set('Cache-Control', 'no-cache'); } }));   // the page shell and service worker are re-checked on every visit (cheap, ETag) so a release shows at once
 app.use((err, req, res, _next) => {
   if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'File is larger than 25 MB.' });
   console.error(err); res.status(500).json({ error: 'Something went wrong.' });
