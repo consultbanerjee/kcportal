@@ -6,7 +6,8 @@
   var st = document.getElementById('kc-mg-style'); if (!st) { st = document.createElement('style'); st.id = 'kc-mg-style'; document.head.appendChild(st); }
   function apply() {
     var z = SZ[+get('kc-size', '0')] || 1, dark = get('kc-dark', '0') === '1';
-    st.textContent = (z !== 1 ? 'body{zoom:' + z + '}' : '') + (dark ? 'html{filter:invert(1) hue-rotate(180deg);background:#000}html img,html video,html canvas,html iframe,html svg image{filter:invert(1) hue-rotate(180deg)}@media print{html{filter:none!important;background:#fff!important}html img{filter:none!important}}' : '');
+    st.textContent = (z !== 1 ? 'body{zoom:' + z + '}' : '');
+    document.documentElement.classList.toggle('kc-dark', dark);   // 79p: dark is a set of colour tokens in style.css (html.kc-dark), no longer a whole-page colour invert
   }
   apply();
   function ok() { return typeof ME !== 'undefined' && ME && ME.role !== 'client' && ME.role !== 'superadmin'; }
