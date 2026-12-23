@@ -47,7 +47,7 @@ const TABS7 = (function () {
     accounts: (c) => c.mod('accounts') && ['admin', 'advocate', 'accounts'].includes(c.role),
     time: (c) => PRO.includes(c.role) && c.mod('time'),
   };
-  /* The 7 tabs. sub: h = link, l = label, own = paths it owns (path or path/...), need = NEED key, more = under "More", soon = a coming-soon page
+  /* The 7 tabs. sub: g = group heading (79m: Case Diary keeps 5 daily screens and puts the rest under "Court tools"; Communication = People, Messages, Intake), h = link, l = label, own = paths it owns (path or path/...), need = NEED key, more = under "More", soon = a coming-soon page
      (never makes a tab visible), also = pills [h, label, need?], fromAlso = the sub's link is its first visible pill. */
   const TABS = [
     { id: 'nirnay', en: 'Judgment', short: 'Judgment', icon: 'M5 20h14M7 16l5-12 5 12M4 9l8-4 8 4', subs: [
@@ -71,17 +71,17 @@ const TABS7 = (function () {
       { h: '#/workspace', l: 'Diary', own: ['/workspace'], need: 'office' },
       { h: '#/matters', l: 'Cases', own: ['/matters', '/matter', '/cases-by-client', '/new-entry', '/registered', '/deleted-cases', '/args'], need: 'pro' },
       { h: '#/hearings', l: 'Hearings', own: ['/hearings'], need: 'office' },
-      { h: '#/causelist', l: 'Cause list', own: ['/causelist'], need: 'courtdata' },
       { h: '#/calendar', l: 'Calendar', own: ['/calendar'], need: 'calendar' },
       { h: '#/tasks', l: 'Tasks', own: ['/tasks'], need: 'tasks' },
-      { h: '#/ecourts', l: 'Court search', own: ['/ecourts', '/ecourt'], need: 'courtdata', more: 1 },
-      { h: '#/courtdesk', l: 'Court desk', own: ['/courtdesk'], need: 'office', more: 1 },
-      { h: '#/moves', l: 'File movement', own: ['/moves'], need: 'moves', more: 1 },
-      { h: '#/pipeline', l: 'Pipeline', own: ['/pipeline'], need: 'pro', more: 1 },
-      { h: '#/limitation', l: 'Limitation', own: ['/limitation'], need: 'limitation', more: 1 },
-      { h: '#/forums', l: 'Filing forums', own: ['/forums'], need: 'forums', more: 1 },
-      { h: '#/land', l: 'Land Records', own: ['/land'], need: 'land', more: 1 },
-      { h: '#/work-kinds', l: 'Kinds of work', own: ['/work-kinds'], need: 'pro', more: 1 }] },
+      { h: '#/causelist', l: 'Cause list', own: ['/causelist'], need: 'courtdata', more: 1, g: 'Court tools' },
+      { h: '#/ecourts', l: 'Court search', own: ['/ecourts', '/ecourt'], need: 'courtdata', more: 1, g: 'Court tools' },
+      { h: '#/courtdesk', l: 'Court desk', own: ['/courtdesk'], need: 'office', more: 1, g: 'Court tools' },
+      { h: '#/moves', l: 'File movement', own: ['/moves'], need: 'moves', more: 1, g: 'Court tools' },
+      { h: '#/pipeline', l: 'Pipeline', own: ['/pipeline'], need: 'pro', more: 1, g: 'Court tools' },
+      { h: '#/limitation', l: 'Limitation', own: ['/limitation'], need: 'limitation', more: 1, g: 'Court tools' },
+      { h: '#/forums', l: 'Filing forums', own: ['/forums'], need: 'forums', more: 1, g: 'Court tools' },
+      { h: '#/land', l: 'Land Records', own: ['/land'], need: 'land', more: 1, g: 'Court tools' },
+      { h: '#/work-kinds', l: 'Kinds of work', own: ['/work-kinds'], need: 'pro', more: 1, g: 'Court tools' }] },
     { id: 'kosh', en: 'Documents', short: 'Docs', icon: 'M3 7h7l2 2h9v10H3z', subs: [
       { h: '#/files', l: 'Folders', own: ['/files'], need: 'files' },
       { h: '#/draft', l: 'Drafting', own: ['/draft'], need: 'draft' },
@@ -90,14 +90,14 @@ const TABS7 = (function () {
       { h: '#/voicenotes', l: 'Voice', own: ['/voicenotes'], need: 'voice', also: [['#/voicenotes', 'Voice notes']] },
       { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 }] },   // 79k: the Translation (soon) stub is hidden until it is built
     { id: 'sampark', en: 'Communication', short: 'Connect', icon: 'M4 5h16v10H9l-5 4z', subs: [
-      { h: '#/clients', l: 'Clients', own: ['/clients', '/client', '/consents', '/conflicts'], need: 'clients', also: [['#/clients', 'Clients'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']] },
-      { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailai', 'AI replies', 'mailai']] },
-      { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']] },
-      { h: '#/chats', l: 'Website chat', own: ['/chats', '/chat', '/tickets', '/ticket', '/chatfaq'], need: 'office', fromAlso: 1, also: [['#/chats', 'Chats', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/chatfaq', 'Chatbot answers', 'pro']] },
-      { h: '#/messages', l: 'Grievance', own: ['/messages'], need: 'messages' },
-      { h: '#/leads', l: 'Leads', own: ['/leads', '/lead', '/followups'], need: 'leads', more: 1, also: [['#/leads', 'Leads'], ['#/followups', 'Follow-ups']] },
-      { h: '#/addressbook', l: 'Contacts', own: ['/addressbook'], need: 'pro', more: 1 },
-      { h: '#/appointments', l: 'Consultations', own: ['/appointments', '/meeting'], need: 'appointments', more: 1 }] },
+      { h: '#/clients', l: 'Clients', own: ['/clients', '/client', '/consents', '/conflicts'], need: 'clients', also: [['#/clients', 'Clients'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']], g: 'People' },
+      { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailai', 'AI replies', 'mailai']], g: 'Messages' },
+      { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']], g: 'Messages' },
+      { h: '#/chats', l: 'Website chat', own: ['/chats', '/chat', '/tickets', '/ticket', '/chatfaq'], need: 'office', fromAlso: 1, also: [['#/chats', 'Chats', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/chatfaq', 'Chatbot answers', 'pro']], g: 'Messages' },
+      { h: '#/messages', l: 'Grievance', own: ['/messages'], need: 'messages', g: 'Messages' },
+      { h: '#/addressbook', l: 'Contacts', own: ['/addressbook'], need: 'pro', g: 'People' },
+      { h: '#/leads', l: 'Leads', own: ['/leads', '/lead', '/followups'], need: 'leads', more: 1, also: [['#/leads', 'Leads'], ['#/followups', 'Follow-ups']], g: 'Intake' },
+      { h: '#/appointments', l: 'Consultations', own: ['/appointments', '/meeting'], need: 'appointments', more: 1, g: 'Intake' }] },
     { id: 'lekha', en: 'Accounts', short: 'Accounts', icon: 'M4 6h16v12H4zM4 10h16M8 15h3', subs: [
       { h: '#/accounts', l: 'Accounts', own: ['/accounts', '/billing', '/invoice', '/receipt', '/auditpack', '/pay-us'], need: 'accounts' },
       { h: '#/time', l: 'Time', own: ['/time'], need: 'time' }] },   // 79k: the Collect fees (soon) stub is hidden until it is built
@@ -131,7 +131,7 @@ const TABS7 = (function () {
         const also = (s.also || []).filter((a) => ok(a[2]));
         if (!ok(s.need)) continue;
         if (s.fromAlso && !also.length) continue;
-        subs.push({ h: s.fromAlso ? also[0][0] : s.h, l: s.l, own: s.own, more: !!s.more, soon: !!s.soon, also: also.length > 1 ? also.map((a) => [a[0], a[1]]) : [] });
+        subs.push({ h: s.fromAlso ? also[0][0] : s.h, l: s.l, own: s.own, more: !!s.more, soon: !!s.soon, g: s.g || '', also: also.length > 1 ? also.map((a) => [a[0], a[1]]) : [] });
       }
       const real = subs.filter((s) => !s.soon);
       if (!real.length) continue;
@@ -146,7 +146,14 @@ const TABS7 = (function () {
     const sorted = pref.map((id) => tabs.find((t) => t.id === id)).filter(Boolean);
     return { main: sorted.slice(0, 3), rest: tabs.filter((t) => !sorted.slice(0, 3).includes(t)) };
   }
-  return { TABS, NEED, HOME_PATHS, build, ownerTab, pathOf, bottom5 };
+  // rows of the phone "All screens" sheet: [link, label, sub] with ['-', heading] rows. Grouped tabs list each group in order of first appearance; others keep "More".
+  function sheetItems(subs) {
+    if (!subs.some((s) => s.g)) { const prim = subs.filter((s) => !s.more), more = subs.filter((s) => s.more); return [...prim.map((s) => [s.h, s.l, s]), ...(more.length ? [['-', 'More']] : []), ...more.map((s) => [s.h, s.l, s])]; }
+    const gs = []; subs.forEach((s) => { const k = s.g || (s.more ? 'More' : ''); let x = gs.find((y) => y[0] === k); if (!x) gs.push(x = [k, []]); x[1].push(s); });
+    const out = []; gs.forEach(([k, xs]) => { if (k) out.push(['-', k]); xs.forEach((s) => out.push([s.h, s.l, s])); });
+    return out;
+  }
+  return { TABS, NEED, HOME_PATHS, build, ownerTab, pathOf, bottom5, sheetItems };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = TABS7;
 
@@ -200,15 +207,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const prim = ct.subs.filter((s) => !s.more), more = ct.subs.filter((s) => s.more);
       const pillA = (s, i) => `<a href="${s.h}" class="sn-p${s === active ? ' on' : ''}${i >= 3 && s !== active ? ' sn-x' : ''}"${s === active ? ' aria-current="page"' : ''}>${esc(s.l)}</a>`;
       const moreOn = active && active.more;
-      let h = `<div class="sn-row">${prim.map(pillA).join('')}${more.length ? `<button type="button" class="sn-p sn-more${moreOn ? ' on' : ''}" aria-haspopup="menu" aria-expanded="false">${moreOn ? esc(active.l) + ' ' : ''}More ▾</button>` : ''}`
+      const mg = []; more.forEach((s) => { const k = s.g || 'More'; let x = mg.find((y) => y[0] === k); if (!x) mg.push(x = [k, []]); x[1].push(s); });   // 79m: "Court tools ▾", "Intake ▾" (ungrouped ones stay under "More ▾")
+      let h = `<div class="sn-row">${prim.map(pillA).join('')}${mg.map(([k, xs], i) => { const on = moreOn && xs.includes(active); return `<button type="button" class="sn-p sn-more${on ? ' on' : ''}" data-mg="${i}" aria-haspopup="menu" aria-expanded="false">${on ? esc(active.l) + ' · ' : ''}${esc(k)} ▾</button>`; }).join('')}`
         + (prim.length > 3 || more.length ? `<button type="button" class="sn-p sn-all" aria-haspopup="dialog" aria-label="All ${esc(ct.en)} screens (${ct.subs.length})">All (${ct.subs.length})</button>` : '') + '</div>';
       if (active && active.also.length) {
         const p = curPath(); let ai = active.also.findIndex((a, i) => i > 0 && (p === TABS7.pathOf(a[0]) || p.startsWith(TABS7.pathOf(a[0]) + '/'))); if (ai < 0) ai = 0;
         h += `<div class="sn-seg" role="group" aria-label="${esc(active.l)}">${active.also.map((a, i) => `<a href="${a[0]}" class="${i === ai ? 'on' : ''}"${i === ai ? ' aria-current="page"' : ''}>${esc(a[1])}</a>`).join('')}</div>`;
       }
       nav.hidden = false; nav.innerHTML = h;
-      const mb = $('.sn-more', nav); if (mb) mb.onclick = (e) => { e.stopPropagation(); popMenu(mb, more.map((s) => [s.h, s.l, s === active])); };
-      const ab = $('.sn-all', nav); if (ab) ab.onclick = () => sheet(ct.en, [...prim.map((s) => [s.h, s.l, s === active]), ...(more.length ? [['-', 'More']] : []), ...more.map((s) => [s.h, s.l, s === active])]);
+      $$('.sn-more', nav).forEach((mb) => { mb.onclick = (e) => { e.stopPropagation(); popMenu(mb, mg[+mb.dataset.mg][1].map((s) => [s.h, s.l, s === active])); }; });
+      const ab = $('.sn-all', nav); if (ab) ab.onclick = () => sheet(ct.en, TABS7.sheetItems(ct.subs).map((x) => (x[0] === '-' ? x : [x[0], x[1], x[2] === active])));
       // red count badge for the admin's open self-test alerts (S3): on the Settings tab and the sub-tab
       if (TABS7.alertN) TABS7.badge(TABS7.alertN);
     };
@@ -252,7 +260,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=75o'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=79m'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {
@@ -265,7 +273,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         <div class="hs-scope" role="radiogroup" aria-label="Where to search"></div>
         <div id="hhint" class="mute" aria-live="polite"></div><div id="hrecent"></div><div id="htoday"></div><div id="hout" aria-live="polite"></div></section>`);
       const f = $('#hform'); if (f) f.onsubmit = (e) => { e.preventDefault(); const v = $('#hq').value.trim(); if (v) location.hash = '#/find?q=' + encodeURIComponent(v); };  // until the search code has loaded
-      try { const H = await TABS7.loadHome(); if ($('#hform')) H.mount(p); }
+      try { const H = await TABS7.loadHome(); if ($('#hform')) { H.mount(p); if (!q && H.todayRow) H.todayRow($('#htoday')).catch(() => {}); } }
       catch (e) { const o = $('#hout'); if (o) o.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
     };
     /* ---------- Judgment › Ask (step 2): question search with a structured note; same search code as Home (views-home.js) ---------- */

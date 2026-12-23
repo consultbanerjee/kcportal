@@ -494,6 +494,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       };
       (window.requestIdleCallback || ((fn) => setTimeout(fn, 200)))(() => load().catch(() => {}), { timeout: 1500 });
     }
-    return { mount, today, run, SearchAI, mountJudg, runJudg };
+    // 79m: slim count row on Home (hearings today, tasks due, unread messages). Read from the two existing answers the Today card uses; a count whose screen the person cannot open is left out.
+    async function todayRow(host) {
+      if (!host) return;
+      const t0 = todayIso(), [d, tk] = await Promise.all([GET('/api/dashboard').catch(() => null), vis('#/tasks') ? GET('/api/tasks?view=mine').catch(() => null) : Promise.resolve(null)]);
+      const hs = ((d && d.dates) || []).filter((x) => x.date === t0).length, due = (Array.isArray(tk) ? tk : []).filter((x) => x.status !== 'done' && x.due_date && x.due_date <= t0).length;
+      const chip = (n, l, h) => `<a class="hs-tc${n ? '' : ' z'}" href="${h}"><b>${n > 99 ? '99+' : n}</b><span>${l}</span></a>`;
+      const chips = [d ? chip(hs >= 15 ? '15+' : hs, 'Hearings today', vis('#/hearings') ? '#/hearings' : '#/workspace') : '', Array.isArray(tk) ? chip(due, 'Tasks due', '#/tasks') : '', d && vis('#/messages') ? chip(+d.unread_messages || 0, 'Unread messages', '#/messages') : ''].filter(Boolean);
+      if (chips.length && document.body.contains(host)) host.innerHTML = `<nav class="hs-trow" aria-label="Today">${chips.join('')}</nav>`;
+    }
+    return { mount, today, todayRow, run, SearchAI, mountJudg, runJudg };
   })();
 }
