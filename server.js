@@ -194,6 +194,7 @@ require('./routes/causelist')(app);
 require('./routes/scintake')(app);
 require('./routes/fetchdesk')(app);
 require('./routes/actupload')(app);
+require('./routes/actamend')(app);
 require('./routes/hnlocal')(app, { getDoc: (...a) => app.locals.getDoc(...a) });
 require('./routes/textfix')(app);
 require('./routes/masterstatus')(app);
