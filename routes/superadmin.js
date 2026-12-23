@@ -10,6 +10,7 @@ const C = require('../lib/controls');
 const MODULES = [
   ['accounts', 'Accounts and reports'], ['crm', 'CRM (leads, tickets, calls)'], ['calendar', 'Calendar and birthdays'],
   ['repository', 'Repository (court and library links)'], ['judgments', 'Judgments'], ['ai', 'AI drafting, email and chat (Claude)'], ['research', 'Research Desk (law search and AI questions)'], ['land', 'Land Records (Banglar Bhumi records library)'], ['time', 'Time and billing (hours, timer, bill time)'], ['efiling', 'Filing forums (e-filing guide)'],
+  ['compliance', 'परार्थ - Compliance for clients (compliance register)'],   // 79s: on for every firm until the Super Admin unticks it for a firm
 ];
 const PLANS = {
   starter: { label: 'Starter', off: ['ai', 'crm', 'research', 'time'] },
@@ -27,6 +28,7 @@ const GATES = [
   [/^\/land(\/|$)/, 'land'],
   [/^\/(filing-forums|filing-prep)(\/|$)/, 'efiling'],
   [/^\/time(\/|$)/, 'time'],
+  [/^\/compliance(\/|$)/, 'compliance'],
 ];
 const todayStr = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const offList = (tid) => AI.getS(tid, 'sa_off', '').split(',').filter(Boolean);
@@ -201,6 +203,7 @@ module.exports = (app) => {
     const f = db.prepare("SELECT * FROM tenants WHERE id=? AND kind='firm'").get(req.params.id);
     if (!f) return res.status(404).json({ error: 'Not found.' });
     const b = req.body || {}, S = (k, v) => AI.setS(f.id, k, v);
+    const offWas = offList(f.id).slice().sort().join(',');
     if (b.plan && PLANS[b.plan]) { S('sa_plan', b.plan); if (b.apply_preset) S('sa_off', PLANS[b.plan].off.join(',')); }
     if (Array.isArray(b.off)) S('sa_off', b.off.filter((m) => MODULES.some((x) => x[0] === m)).join(','));
     if (b.fee !== undefined) { const n = Math.round(Number(b.fee) * 100); if (!(n >= 0 && n < 1e10)) return res.status(400).json({ error: 'Enter a valid monthly fee.' }); S('sa_fee', String(n)); }
@@ -212,6 +215,8 @@ module.exports = (app) => {
     for (const [k, key] of [['max_users', 'sa_max_users'], ['max_clients', 'sa_max_clients']]) if (b[k] !== undefined) { const n = L.int(b[k], 0); if (!(n >= 0 && n <= 100000)) return res.status(400).json({ error: 'Limits must be 0 (no limit) or a positive number.' }); S(key, String(n)); }
     if (b.powered !== undefined) S('sa_powered', L.str(b.powered, 120));
     audit(null, req.user.id, 'firm_plan_changed', 'tenant', f.id, Object.keys(b).join(','), L.ip(req));
+    const offNow = offList(f.id).slice().sort().join(',');   // 79s: every module switch is written to the audit log with before and after
+    if (offNow !== offWas) audit(null, req.user.id, 'firm_modules_changed', 'tenant', f.id, 'off before: ' + (offWas || 'none') + '; off now: ' + (offNow || 'none'), L.ip(req));
     res.json({ ok: true });
   });
   app.put('/api/platform/settings', SA, async (req, res) => {
