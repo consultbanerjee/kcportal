@@ -64,7 +64,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
     .jp .jtext.t-u,.jp .jtext.t-h{cursor:text}.jp .jtext.t-e{cursor:crosshair}
     .jp .jnote{margin-top:.6rem;padding-top:.6rem;border-top:1px solid var(--line)}.jp .jnote textarea{width:100%;min-height:90px;resize:vertical}
   </style><div class="card jp">
-    <div class="row sp" style="align-items:flex-start;gap:.5rem"><div><b>${esc(d.title || 'Judgment')}</b>${d.kcl ? ` <span class="pill" style="background:#14213d;color:#fff;padding:.1rem .5rem;border-radius:999px;font-size:.8em">${esc(d.kcl)}</span>` : ''}${d.treat || redTr ? ' <span style="color:#b00020;font-weight:700">● Marked</span>' : ''}<div class="mute">${esc(meta)}</div>${redTr}</div>${opt.onClose ? '<button class="btn sm ghost" id="jx">Close</button>' : ''}</div>
+    <div class="row sp" style="align-items:flex-start;gap:.5rem"><div><b>${esc(d.title || 'Judgment')}</b>${r.review_flag ? ' <span class="pill warn" title="This text is being checked again against the court copy.">Under review</span>' : ''}${d.kcl ? ` <span class="pill" style="background:#14213d;color:#fff;padding:.1rem .5rem;border-radius:999px;font-size:.8em">${esc(d.kcl)}</span>` : ''}${d.treat || redTr ? ' <span style="color:#b00020;font-weight:700">● Marked</span>' : ''}<div class="mute">${esc(meta)}</div>${redTr}</div>${opt.onClose ? '<button class="btn sm ghost" id="jx">Close</button>' : ''}</div>
     <div class="jtabs">
       <button class="btn sm" id="jpdf">Download PDF</button><button class="btn sm ghost" id="jprint">Print</button>
       <button class="btn sm" id="jaw" hidden>Marked Word</button><button class="btn sm" id="jap" hidden>Marked PDF</button>
