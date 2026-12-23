@@ -89,6 +89,20 @@ for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], [
   for (const t of b) ok(t.subs.some((s) => !s.soon), nm + ': tab ' + t.id + ' has a real screen');
   const b5 = T7.bottom5(b); ok(b5.main.length <= 3 && b5.main.length + b5.rest.length === b.length, nm + ': 5-slot phone bar = Home + 3 tabs + More');
 }
+// 79m regrouping: Case Diary keeps 5 daily screens and puts the other 9 under "Court tools"; Communication = People, Messages, Intake. No screen is lost.
+const rawSubs = (id) => T7.TABS.find((t) => t.id === id).subs;
+ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 8, 'Case Diary still has 14 screens and Communication 8');
+ok(rawSubs('dainandini').filter((s) => !s.more).map((s) => s.l).join() === 'Diary,Cases,Hearings,Calendar,Tasks', 'Case Diary strip: Diary, Cases, Hearings, Calendar, Tasks');
+ok(rawSubs('dainandini').filter((s) => s.more).length === 9 && rawSubs('dainandini').filter((s) => s.more).every((s) => s.g === 'Court tools'), 'the other 9 Case Diary screens are under Court tools');
+ok(rawSubs('sampark').filter((s) => s.g === 'Intake').map((s) => s.l).join() === 'Leads,Consultations', 'Leads and Consultations are under Intake');
+ok(rawSubs('sampark').every((s) => ['People', 'Messages', 'Intake'].includes(s.g)), 'every Communication screen has a group');
+for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], ['accounts', acc], ['telecaller', tc]]) for (const t of b) {
+  const rows = T7.sheetItems(t.subs).filter((x) => x[0] !== '-');
+  ok(rows.length === t.subs.length && t.subs.every((s) => rows.some((x) => x[2] === s)), nm + ': the phone sheet of ' + t.id + ' lists every visible screen once');
+}
+ok(T7.sheetItems(adm.find((t) => t.id === 'sampark').subs).filter((x) => x[0] === '-').map((x) => x[1]).join() === 'People,Messages,Intake', 'Communication sheet headings: People, Messages, Intake');
+ok(T7.sheetItems(adm.find((t) => t.id === 'dainandini').subs).filter((x) => x[0] === '-').map((x) => x[1]).join() === 'Court tools', 'Case Diary sheet heading: Court tools');
+ok(T7.sheetItems(adm.find((t) => t.id === 'sanchalan').subs).filter((x) => x[0] === '-').map((x) => x[1]).join() === 'More', 'ungrouped tabs keep the More heading');
 // gating of Home intents mirrors the screens (B3)
 const vis = (b) => (h) => b.some((t) => t.subs.some((s) => s.h === h || s.also.some((a) => a[0] === h)));
 const cx = (role, b, on) => ({ role, mod: (k) => (on === 'all' ? true : !ADV.includes(k) || on.includes(k)), vis: vis(b) });
