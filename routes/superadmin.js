@@ -214,8 +214,10 @@ module.exports = (app) => {
     audit(null, req.user.id, 'firm_plan_changed', 'tenant', f.id, Object.keys(b).join(','), L.ip(req));
     res.json({ ok: true });
   });
-  app.put('/api/platform/settings', SA, (req, res) => {
+  app.put('/api/platform/settings', SA, async (req, res) => {
     const b = req.body || {};
+    // 79r: the Judgment "Ask" switch goes from off to on only when the engine token is set and a probe of the engine succeeds now (checked first, so nothing is half saved)
+    if (b.judg_search && AI.getS(0, 'judg_search', '0') !== '1') { let good = false; try { good = await require('./judgsearch').probe(); } catch (e) { good = false; } if (!good) return res.status(409).json({ error: 'The search engine is not ready, so "Ask" was left off. ' + (AI.getS(0, 'judg_probe_note', '') || '') }); }
     if (b.claude_all !== undefined) AI.setS(0, 'sa_claude_all', b.claude_all ? '1' : '0');
     if (b.ecourts_all !== undefined) AI.setS(0, 'sa_ecourts_all', b.ecourts_all ? '1' : '0');
     if (b.courtdata_mode !== undefined) { if (!['free', 'paid', 'both'].includes(b.courtdata_mode)) return res.status(400).json({ error: 'Choose free, paid or both.' }); AI.setS(0, 'courtdata_mode', b.courtdata_mode); }

@@ -18,12 +18,22 @@ CREATE TABLE IF NOT EXISTS wm_outbox (id INTEGER PRIMARY KEY, tenant_id INTEGER 
 CREATE INDEX IF NOT EXISTS wm_outbox_due ON wm_outbox(status, send_at);
 `);
 // 23.12.2026 (owner: fix e-mail issues): a mail marked sending when the server stopped is picked up again, and a failed send is retried 3 times with a growing wait
-for (const [col, def] of [['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['picked_at', 'TEXT']]) if (!db.prepare('PRAGMA table_info(wm_outbox)').all().some((x) => x.name === col)) db.exec(`ALTER TABLE wm_outbox ADD COLUMN ${col} ${def}`);
+// 79r: sent_mark is written the moment the mail server accepts a mail. A row that carries it is never sent again by any retry, recovery or "Send now".
+for (const [col, def] of [['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['picked_at', 'TEXT'], ['sent_mark', 'TEXT']]) if (!db.prepare('PRAGMA table_info(wm_outbox)').all().some((x) => x.name === col)) db.exec(`ALTER TABLE wm_outbox ADD COLUMN ${col} ${def}`);
+// 79r: Bcc addresses are kept apart from the mail, with the person who wrote it. Only that person and the firm administrator are shown them; they never go to the register, the audit line or other users' lists.
+db.exec('CREATE TABLE IF NOT EXISTS wm_bcc (tenant_id INTEGER NOT NULL, message_id TEXT NOT NULL, user_id INTEGER, bcc TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (tenant_id, message_id))');
 const MAX_TRIES = 3;
+const flying = new Set();   // outbox rows this process is sending right now: recovery never hands one of these to a second run
+const notFlying = () => (flying.size ? ' AND id NOT IN (' + [...flying].map(Number).join(',') + ')' : '');
 function recoverStuck() {
   const cut = new Date(Date.now() - 10 * 60000).toISOString();
-  db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error='Interrupted while sending; trying again' WHERE status='sending' AND COALESCE(picked_at,'')<? AND attempts<?").run(new Date().toISOString(), cut, MAX_TRIES);
-  db.prepare("UPDATE wm_outbox SET status='failed', error='Did not finish after 3 attempts. Check the Sent folder, then use Send now if it is not there.' WHERE status='sending' AND COALESCE(picked_at,'')<? AND attempts>=?").run(cut, MAX_TRIES);
+  // delivered, only the last step was interrupted: close it as sent (and file the Sent copy), never send it again
+  for (const r of db.prepare("SELECT id, tenant_id, raw FROM wm_outbox WHERE status IN ('sending','scheduled','failed') AND sent_mark IS NOT NULL" + notFlying()).all()) {
+    db.prepare("UPDATE wm_outbox SET status='sent', sent_at=COALESCE(sent_at,sent_mark), error=NULL, raw=X'' WHERE id=?").run(r.id);
+    if (r.raw && r.raw.length) saveToSent(r.tenant_id, Buffer.from(r.raw)).catch(() => {});
+  }
+  db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error='Interrupted while sending; trying again' WHERE status='sending' AND sent_mark IS NULL AND COALESCE(picked_at,'')<? AND attempts<?" + notFlying()).run(new Date().toISOString(), cut, MAX_TRIES);
+  db.prepare("UPDATE wm_outbox SET status='failed', error='Did not finish after 3 attempts. Check the Sent folder, then use Send now if it is not there.' WHERE status='sending' AND sent_mark IS NULL AND COALESCE(picked_at,'')<? AND attempts>=?" + notFlying()).run(cut, MAX_TRIES);
 }
 
 const conf = (tid) => AM.conf(tid);
@@ -128,6 +138,22 @@ async function parsed(tid, cl, folder, uid) {
 const dropCache = (tid, folder) => { for (const k of cache.keys()) if (k.startsWith(tid + '|' + folder + '|')) cache.delete(k); };
 
 function blockedList(tid) { return db.prepare('SELECT email FROM wm_blocked WHERE tenant_id=?').all(tid).map((r) => r.email); }
+// 79r: a blocked entry is one whole address (name@firm.com) or one whole domain (@firm.com). It is compared exactly, after tidying both sides
+// (capitals, spaces, angle brackets, a trailing dot): never by "contains", so blocking a@b.com does not catch xa@b.com, a@b.com.other.org or a sender whose name mentions it.
+const normAddr = (s) => { let v = String(s == null ? '' : s).normalize('NFKC').trim().toLowerCase(); const m = /<([^<>]*)>\s*$/.exec(v); if (m) v = m[1].trim(); return v.replace(/^mailto:/, '').replace(/\s+/g, '').replace(/\.+$/, ''); };
+const DOMAIN = /^@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+function blockMatch(entries, addr) {
+  const a = normAddr(addr), at = a.lastIndexOf('@'); if (at < 1) return false;
+  const dom = a.slice(at);
+  return (entries || []).some((e) => { const x = normAddr(e); return x && (x[0] === '@' ? x === dom : x === a); });
+}
+// the mail server's own "from" search is a "contains" search, so it is used only to shortlist; each shortlisted mail is then checked exactly on its sender address
+async function exactBlockedUids(cl, entries) {
+  const cand = new Set(), hits = [];
+  for (const e of entries) { const x = normAddr(e); if (x) for (const u of (await cl.search({ from: x }, { uid: true })) || []) cand.add(u); }
+  if (cand.size) for await (const m of cl.fetch([...cand].join(','), { uid: true, envelope: true }, { uid: true })) { const f = m.envelope && m.envelope.from && m.envelope.from[0]; if (f && blockMatch(entries, f.address)) hits.push(m.uid); }
+  return hits;
+}
 function rememberAddr(tid, list) {
   const up = db.prepare("INSERT INTO wm_addr(tenant_id,email,name) VALUES (?,?,?) ON CONFLICT(tenant_id,email) DO UPDATE SET used=used+1, last_at=CURRENT_TIMESTAMP, name=COALESCE(NULLIF(excluded.name,''),wm_addr.name)");
   for (const a of list) if (a && a.address && EMAIL.test(a.address)) up.run(tid, a.address.toLowerCase(), L.str(a.name, 120));
@@ -159,14 +185,38 @@ async function buildRaw(tid, user, b, files, cl) {
   const mail = new MailComposer({ from, to, cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined, subject: L.str(b.subject, 400), html: html || undefined, text: text || undefined,
     inReplyTo: L.str(b.in_reply_to, 500) || undefined, references: L.str(b.references, 4000) || undefined, attachments, keepBcc: true, headers: { 'X-Mailer': 'Portal Webmail' } });
   const raw = await new Promise((ok, no) => mail.compile().build((e, m) => (e ? no(e) : ok(m))));
-  return { raw, to, cc, bcc, from: c.smtp.user || c.imap.user };
+  const mm = /^message-id:[ \t]*(<[^<>\r\n]+>)/im.exec(headOf(raw));
+  return { raw, to, cc, bcc, from: c.smtp.user || c.imap.user, msgId: mm ? mm[1] : '' };
+}
+const headOf = (raw) => { const s = Buffer.from(raw).subarray(0, 65536).toString('latin1'), i = s.indexOf('\r\n\r\n'); return i < 0 ? s : s.slice(0, i + 2); };
+// what goes to the mail server never carries a Bcc line, whatever built the message
+function stripBcc(raw) {
+  const b = Buffer.from(raw), s = b.subarray(0, 65536).toString('latin1'), i = s.indexOf('\r\n\r\n'); if (i < 0) return raw;
+  const head = s.slice(0, i + 2); if (!/^bcc:/im.test(head)) return raw;
+  return Buffer.concat([Buffer.from(head.replace(/^bcc:.*\r\n(?:[ \t].*\r\n)*/gim, ''), 'latin1'), b.subarray(i + 2)]);
+}
+const saveBcc = (tid, msgId, userId, list) => { if (msgId && list && list.length) db.prepare('INSERT OR REPLACE INTO wm_bcc(tenant_id,message_id,user_id,bcc) VALUES (?,?,?,?)').run(tid, msgId, userId || null, JSON.stringify(list.map((x) => ({ name: x.name || '', address: x.address })))); };
+// may this person be shown the Bcc addresses of a mail? only its writer and the firm administrator
+const bccOwner = (user, ownerId) => !!user && (user.role === 'admin' || (!!ownerId && ownerId === user.id));
+// an outbox row's addresses: to = everyone the mail server must deliver to; vis = To and Cc only (what may be shown and entered); bcc = hidden copies.
+// A row queued before 79r has no split, so To and Cc are read from the stored mail itself.
+function envOf(r) {
+  let e = {}; try { e = JSON.parse(r.to_list) || {}; } catch (x) {}
+  const all = Array.isArray(e.to) ? e.to : [];
+  if (!Array.isArray(e.vis)) {
+    const h = r.raw && r.raw.length ? headOf(r.raw).replace(/\r\n[ \t]+/g, ' ') : '', shown = new Set();
+    for (const line of h.split('\r\n')) if (/^(to|cc):/i.test(line)) for (const a of line.match(/[^\s<>,;:"]+@[^\s<>,;:"]+/g) || []) shown.add(a.toLowerCase());
+    e.vis = h ? all.filter((a) => shown.has(String(a).toLowerCase())) : []; e.bcc = all.filter((a) => !e.vis.includes(a));
+    if (!h) { e.vis = all.slice(0, 1); e.bcc = []; }   // nothing left to read from: show the first address only
+  }
+  return { from: e.from, to: all, vis: e.vis, bcc: Array.isArray(e.bcc) ? e.bcc : [] };
 }
 let smtpSend = null; const setSmtp = (f) => { smtpSend = f; };
 async function deliver(tid, env, raw) {
   const c = conf(tid);
   if (smtpSend) return smtpSend(c, env, raw);
   const tr = require('nodemailer').createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
-  await tr.sendMail({ envelope: env, raw });
+  await tr.sendMail({ envelope: { from: env.from, to: env.to }, raw: stripBcc(raw) });
 }
 async function saveToSent(tid, raw) {
   if (AI.getS(tid, 'wm_save_sent', '1') !== '1') return;
@@ -183,22 +233,25 @@ async function sendDue() {
   const due = db.prepare("SELECT * FROM wm_outbox WHERE status='scheduled' AND send_at<=? ORDER BY send_at LIMIT 20").all(new Date().toISOString());
   for (const r of due) {
     const pk = new Date().toISOString(); let delivered = false;
-    if (db.prepare("UPDATE wm_outbox SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled'").run(pk, r.id).changes !== 1) continue;
+    if (flying.has(r.id) || db.prepare("UPDATE wm_outbox SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled' AND sent_mark IS NULL").run(pk, r.id).changes !== 1) continue;
+    flying.add(r.id);
     try {
-      const env = JSON.parse(r.to_list);
+      const env = envOf(r);
       if (!AI.svc(r.tenant_id, 'mailout')) throw new Error('E-mail sending is switched off for this firm.');
-      await deliver(r.tenant_id, env, r.raw);
+      await deliver(r.tenant_id, { from: env.from, to: env.to }, r.raw);
       delivered = true;
-      require('./register').record(r.tenant_id, 'out', { party: (env.to || []).join(', '), subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from scheduled e-mail', email: (env.to || [])[0], created_by: r.created_by });
-      db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=?").run(new Date().toISOString(), r.id);
+      const at = new Date().toISOString();
+      db.prepare('UPDATE wm_outbox SET sent_mark=? WHERE id=?').run(at, r.id);   // the sent marker comes first and on its own, so nothing after it can cause a second send
+      require('./register').record(r.tenant_id, 'out', { party: env.vis.join(', '), subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from scheduled e-mail', email: env.vis[0], created_by: r.created_by, tracking: 'outbox-' + r.id });   // To and Cc only, never Bcc; one number per mail
+      db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=?").run(at, r.id);
       await saveToSent(r.tenant_id, r.raw); await markAnswered(r.tenant_id, r.reply_folder, r.reply_uid);
     } catch (e) {
       const tries = (r.attempts || 0) + 1, msg = String(e.message).slice(0, 200);
       // only the run that claimed the row may change it; if the mail was already delivered it is never rescheduled
-      if (delivered) db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=? AND picked_at=?").run(new Date().toISOString(), r.id, pk);
+      if (delivered) db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, sent_mark=COALESCE(sent_mark,?), error=NULL, raw=X'' WHERE id=?").run(new Date().toISOString(), new Date().toISOString(), r.id);
       else if (tries < MAX_TRIES) db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=? WHERE id=? AND status='sending' AND picked_at=?").run(new Date(Date.now() + Math.pow(2, tries) * 120000).toISOString(), 'Attempt ' + tries + ' failed, will retry: ' + msg, r.id, pk);
       else db.prepare("UPDATE wm_outbox SET status='failed', error=? WHERE id=? AND status='sending' AND picked_at=?").run(msg, r.id, pk);
-    }
+    } finally { flying.delete(r.id); }
   }
 }
 function warmAll() {
@@ -317,9 +370,8 @@ module.exports = (app) => {
       if (folder.toUpperCase() === 'INBOX' && page === 1 && !q) {
         const sw = (global.__wmSweep = global.__wmSweep || {}); const bl = (Date.now() - (sw[tid] || 0) < 60000) ? [] : (sw[tid] = Date.now(), blockedList(tid));
         if (bl.length) {
-          const hits = new Set();
-          await inBox(cl, 'INBOX', async () => { for (const e of bl) for (const u of (await cl.search({ from: e }, { uid: true })) || []) hits.add(u); });
-          if (hits.size) { const sp = await specialPath(cl, 'spam', true); await inBox(cl, 'INBOX', () => cl.messageMove([...hits].join(','), sp, { uid: true })); }
+          const hits = await inBox(cl, 'INBOX', () => exactBlockedUids(cl, bl));
+          if (hits.length) { const sp = await specialPath(cl, 'spam', true); await inBox(cl, 'INBOX', () => cl.messageMove(hits.join(','), sp, { uid: true })); }
         }
       }
       return inBox(cl, folder, async () => {
@@ -358,15 +410,18 @@ module.exports = (app) => {
     const mid = p.messageId || '', ai = mid ? db.prepare('SELECT id, summary, needs_human, urgency, category FROM mail_messages WHERE tenant_id=? AND message_id=?').get(tid, mid) : null;
     const aiDraft = ai ? db.prepare("SELECT id, subject, body, status FROM mail_replies WHERE mail_id=? AND status IN ('draft','scheduled') ORDER BY id DESC LIMIT 1").get(ai.id) : null;
     const hv = (h) => { const v = p.headers.get(h); return v ? (v.text || v.value || String(v)) : ''; };
+    // 79r: Bcc is shown only to the person who wrote the mail and to the firm administrator
+    const kept = mid ? db.prepare('SELECT user_id, bcc FROM wm_bcc WHERE tenant_id=? AND message_id=?').get(tid, mid) : null; let bccOut = [];
+    if (bccOwner(req.user, kept && kept.user_id)) { bccOut = addrs(p.bcc && p.bcc.value); if (!bccOut.length && kept) { try { bccOut = addrs(JSON.parse(kept.bcc)); } catch (e) { bccOut = []; } } }
     res.json({
       saved: db.prepare('SELECT s.client_id, s.files, s.created_at, c.name client_name FROM wm_saved s LEFT JOIN clients c ON c.id=s.client_id WHERE s.tenant_id=? AND s.message_id=? ORDER BY s.id DESC').all(tid, mid || (folder + '|' + uid)),
       folder, uid, subject: p.subject || '(no subject)', date: p.date || null, message_id: mid, references: [].concat(p.references || []).join(' '),
-      from: addrs(p.from && p.from.value), to: addrs(p.to && p.to.value), cc: addrs(p.cc && p.cc.value), bcc: addrs(p.bcc && p.bcc.value), reply_to: addrs(p.replyTo && p.replyTo.value),
+      from: addrs(p.from && p.from.value), to: addrs(p.to && p.to.value), cc: addrs(p.cc && p.cc.value), bcc: bccOut, reply_to: addrs(p.replyTo && p.replyTo.value),
       text: String(textOf(p) || '').slice(0, 300000), hasHtml: !!p.html, remote: /<img[^>]+src=["']https?:/i.test(String(p.html || '')),
       flags: p._flags, seen: p._flags.includes('\\Seen'), flagged: p._flags.includes('\\Flagged'), draft: p._flags.includes('\\Draft'),
       attachments: (p.attachments || []).map((a, i) => ({ i, name: a.filename || (a.contentType || 'file').replace('/', '.'), size: a.size || (a.content ? a.content.length : 0), type: a.contentType || '', inline: a.contentDisposition === 'inline' && !!a.cid && /^image\//.test(a.contentType || '') })),
       labels: mid ? db.prepare('SELECT label_id FROM wm_msg_labels WHERE tenant_id=? AND message_id=?').all(tid, mid).map((r) => r.label_id) : [],
-      unsubscribe: hv('list-unsubscribe').slice(0, 500), blocked: !!(p.from && p.from.value[0] && blockedList(tid).includes(String(p.from.value[0].address || '').toLowerCase())),
+      unsubscribe: hv('list-unsubscribe').slice(0, 500), blocked: !!(p.from && p.from.value[0] && blockMatch(blockedList(tid), p.from.value[0].address)),
       ai: ai ? { id: ai.id, summary: ai.summary, needs_human: !!ai.needs_human, urgent: ai.urgency === 'high', category: ai.category, draft: aiDraft } : null,
     });
   }));
@@ -519,10 +574,10 @@ module.exports = (app) => {
   /* blocked senders */
   app.get('/api/wm/blocked', gate, (req, res) => res.json(db.prepare('SELECT id,email,created_at FROM wm_blocked WHERE tenant_id=? ORDER BY email').all(T(req))));
   app.post('/api/wm/block', gate, W(async (req, res) => {
-    const tid = T(req), email = L.str(req.body.email, 200).toLowerCase(); if (!L.must(res, EMAIL.test(email), 'Not a valid e-mail address.')) return;
-    if (!L.must(res, email !== String(conf(tid).imap.user).toLowerCase(), 'You cannot block your own address.')) return;
+    const tid = T(req), email = normAddr(L.str(req.body.email, 200)); if (!L.must(res, EMAIL.test(email) || DOMAIN.test(email), 'Enter one e-mail address (name@firm.com) or one domain (@firm.com).')) return;
+    if (!L.must(res, !blockMatch([email], conf(tid).imap.user) && !blockMatch([email], conf(tid).smtp.user), 'You cannot block your own address.')) return;
     db.prepare('INSERT OR IGNORE INTO wm_blocked(tenant_id,email,created_by) VALUES (?,?,?)').run(tid, email, req.user.id);
-    await withImap(tid, async (cl) => { const sp = await specialPath(cl, 'spam', true); await inBox(cl, 'INBOX', async () => { const u = (await cl.search({ from: email }, { uid: true })) || []; if (u.length) await cl.messageMove(u.join(','), sp, { uid: true }); }); });
+    await withImap(tid, async (cl) => { const sp = await specialPath(cl, 'spam', true); await inBox(cl, 'INBOX', async () => { const u = await exactBlockedUids(cl, [email]); if (u.length) await cl.messageMove(u.join(','), sp, { uid: true }); }); });
     dropCache(tid, 'INBOX'); audit(tid, req.user.id, 'mail_block', 'mail', null, email, L.ip(req)); res.json({ ok: true });
   }));
   app.delete('/api/wm/blocked/:id', gate, (req, res) => { db.prepare('DELETE FROM wm_blocked WHERE id=? AND tenant_id=?').run(req.params.id, T(req)); res.json({ ok: true }); });
@@ -556,18 +611,21 @@ module.exports = (app) => {
     const tid = T(req), b = req.body || {};
     if (!L.must(res, String(b.to || '').trim(), 'Add at least one recipient.')) return;
     const built = b.fwd_folder ? await withImap(tid, (cl) => buildRaw(tid, req.user, b, req.files, cl)) : await buildRaw(tid, req.user, b, req.files, null);
-    const env = { from: built.from, to: [...built.to, ...built.cc, ...built.bcc].map((x) => x.address) };
+    // 79r: vis = To and Cc (may be shown, entered in the register and logged); hidden = Bcc (delivered to, kept only for the writer and the administrator)
+    const vis = [...built.to, ...built.cc].map((x) => x.address), hidden = built.bcc.map((x) => x.address), nb = hidden.length ? ' (+' + hidden.length + ' Bcc)' : '';
+    const env = { from: built.from, to: [...vis, ...hidden] };
     const at = b.send_at ? Date.parse(b.send_at) : 0;
-    rememberAddr(tid, [...built.to, ...built.cc, ...built.bcc]);
+    rememberAddr(tid, [...built.to, ...built.cc]);
+    saveBcc(tid, built.msgId, req.user.id, built.bcc);
     if (at && at > Date.now() + 30000) {
-      const id = db.prepare('INSERT INTO wm_outbox(tenant_id,to_list,subject,raw,send_at,reply_folder,reply_uid,created_by) VALUES (?,?,?,?,?,?,?,?)').run(tid, JSON.stringify(env), L.str(b.subject, 300), built.raw, new Date(at).toISOString(), L.str(b.reply_folder, 300) || null, L.int(b.reply_uid) || null, req.user.id).lastInsertRowid;
-      audit(tid, req.user.id, 'mail_schedule', 'mail', id, env.to.join(', ').slice(0, 300), L.ip(req));
+      const id = db.prepare('INSERT INTO wm_outbox(tenant_id,to_list,subject,raw,send_at,reply_folder,reply_uid,created_by) VALUES (?,?,?,?,?,?,?,?)').run(tid, JSON.stringify({ from: env.from, to: env.to, vis, bcc: hidden }), L.str(b.subject, 300), built.raw, new Date(at).toISOString(), L.str(b.reply_folder, 300) || null, L.int(b.reply_uid) || null, req.user.id).lastInsertRowid;
+      audit(tid, req.user.id, 'mail_schedule', 'mail', id, (vis.join(', ') + nb).slice(0, 300), L.ip(req));
       if (b.draft_uid) await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', false); if (d) await inBox(cl, d, () => cl.messageDelete(String(L.int(b.draft_uid)), { uid: true })); }).catch(() => {});
       return res.json({ ok: true, scheduled: new Date(at).toISOString(), id });
     }
     await deliver(tid, env, built.raw);
-    const ref = require('./register').record(tid, 'out', { party: env.to.join(', '), subject: L.str(b.subject, 300), mode: 'E-mail', remarks: 'Auto-entered from sent e-mail', email: env.to[0], created_by: req.user.id });
-    audit(tid, req.user.id, 'mail_send', 'mail', null, (L.str(b.subject, 120) + ' → ' + env.to.join(', ')).slice(0, 300), L.ip(req));
+    const ref = require('./register').record(tid, 'out', { party: vis.join(', '), subject: L.str(b.subject, 300), mode: 'E-mail', remarks: 'Auto-entered from sent e-mail', email: vis[0], created_by: req.user.id });
+    audit(tid, req.user.id, 'mail_send', 'mail', null, (L.str(b.subject, 120) + ' → ' + vis.join(', ') + nb).slice(0, 300), L.ip(req));
     await saveToSent(tid, built.raw);
     await markAnswered(tid, L.str(b.reply_folder, 300), L.int(b.reply_uid));
     if (b.draft_uid) await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', false); if (d) { await inBox(cl, d, () => cl.messageDelete(String(L.int(b.draft_uid)), { uid: true })); dropCache(tid, d); } }).catch(() => {});
@@ -581,6 +639,7 @@ module.exports = (app) => {
       const built = await buildRaw(tid, req.user, safe, req.files, b.fwd_folder ? cl : null);
       const d = await specialPath(cl, 'drafts', true);
       const r = await cl.append(d, built.raw, ['\\Draft', '\\Seen']);
+      saveBcc(tid, built.msgId, req.user.id, built.bcc);   // a draft's Bcc line comes back only for the person who wrote it
       if (b.draft_uid) await inBox(cl, d, () => cl.messageDelete(String(L.int(b.draft_uid)), { uid: true })).catch(() => {});
       dropCache(tid, d);
       return r && r.uid;
@@ -589,21 +648,26 @@ module.exports = (app) => {
   }));
   app.get('/api/wm/scheduled', gate, (req, res) => {
     const tid = T(req);
-    const a = db.prepare("SELECT id, subject, to_list, send_at, status, error FROM wm_outbox WHERE tenant_id=? AND status IN ('scheduled','failed') ORDER BY send_at").all(tid).map((r) => ({ kind: 'mail', id: r.id, subject: r.subject, to: (JSON.parse(r.to_list).to || []).join(', '), send_at: r.send_at, status: r.status, error: r.error }));
+    const a = db.prepare("SELECT id, subject, to_list, raw, created_by, send_at, status, error FROM wm_outbox WHERE tenant_id=? AND status IN ('scheduled','failed') ORDER BY send_at").all(tid).map((r) => {
+      const e = envOf(r), o = { kind: 'mail', id: r.id, subject: r.subject, to: e.vis.join(', '), send_at: r.send_at, status: r.status, error: r.error };
+      if (e.bcc.length && bccOwner(req.user, r.created_by)) o.bcc = e.bcc.join(', ');   // 79r: Bcc only for the writer and the administrator
+      return o;
+    });
     const b = db.prepare("SELECT id, subject, to_addr, send_at, status, auto FROM mail_replies WHERE tenant_id=? AND status='scheduled' ORDER BY send_at").all(tid).map((r) => ({ kind: 'ai', id: r.id, subject: r.subject, to: r.to_addr, send_at: r.send_at, status: r.status, auto: !!r.auto }));
     res.json([...a, ...b].sort((x, y) => String(x.send_at).localeCompare(String(y.send_at))));
   });
   app.post('/api/wm/scheduled/:id/cancel', gate, W(async (req, res) => {   // cancelled scheduled mail goes back to Drafts
-    const tid = T(req), r = db.prepare("SELECT * FROM wm_outbox WHERE id=? AND tenant_id=? AND status IN ('scheduled','failed')").get(req.params.id, tid);
+    const tid = T(req), r = db.prepare("SELECT * FROM wm_outbox WHERE id=? AND tenant_id=? AND status IN ('scheduled','failed') AND sent_mark IS NULL").get(req.params.id, tid);
     if (!r) return res.status(404).json({ error: 'Not found or already sent.' });
     await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', true); await cl.append(d, r.raw, ['\\Draft', '\\Seen']); });   // copy to Drafts first: if it fails the mail stays scheduled
-    if (db.prepare("UPDATE wm_outbox SET status='cancelled' WHERE id=? AND status IN ('scheduled','failed')").run(r.id).changes !== 1) return res.status(409).json({ error: 'It was sent meanwhile.' });
+    if (db.prepare("UPDATE wm_outbox SET status='cancelled' WHERE id=? AND status IN ('scheduled','failed') AND sent_mark IS NULL").run(r.id).changes !== 1) return res.status(409).json({ error: 'It was sent meanwhile.' });
     db.prepare("UPDATE wm_outbox SET raw=X'' WHERE id=?").run(r.id); res.json({ ok: true });
   }));
   app.post('/api/wm/scheduled/:id/now', gate, W(async (req, res) => {
     if (!composeOk(req, res)) return;
-    const r = db.prepare("SELECT id FROM wm_outbox WHERE id=? AND tenant_id=? AND status IN ('scheduled','failed')").get(req.params.id, T(req)); if (!r) return res.status(404).json({ error: 'Not found or already sent.' });
-    db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=NULL, attempts=0 WHERE id=?").run(new Date(Date.now() - 1000).toISOString(), r.id); await sendDue();
+    const r = db.prepare("SELECT id, sent_mark FROM wm_outbox WHERE id=? AND tenant_id=? AND status IN ('scheduled','failed')").get(req.params.id, T(req)); if (!r) return res.status(404).json({ error: 'Not found or already sent.' });
+    if (r.sent_mark) { recoverStuck(); return res.json({ ok: true, already_sent: true }); }   // 79r: it did go out; "Send now" never sends a second copy
+    db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=NULL, attempts=0 WHERE id=? AND sent_mark IS NULL").run(new Date(Date.now() - 1000).toISOString(), r.id); await sendDue();
     const s = db.prepare('SELECT status, error FROM wm_outbox WHERE id=?').get(r.id); s.status === 'sent' ? res.json({ ok: true }) : res.status(502).json({ error: s.error || 'Could not send.' });
   }));
 
@@ -625,4 +689,4 @@ module.exports = (app) => {
     res.json({ body: AI.textOf(r) });
   }));
 };
-Object.assign(module.exports, { startWorker, sendDue, setImap, setSmtp, withImap, folders });
+Object.assign(module.exports, { startWorker, sendDue, setImap, setSmtp, withImap, folders, normAddr, blockMatch, exactBlockedUids, stripBcc, envOf, bccOwner, saveBcc, buildRaw, recoverStuck });

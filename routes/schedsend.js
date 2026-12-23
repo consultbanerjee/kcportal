@@ -43,7 +43,7 @@ async function perform(r) {
         const M = require('./aimail'), to = r.to_email || (cl && cl.email) || '';
         if (!to) throw new Error('no e-mail address'); if (!M.mailReady(t)) throw new Error('e-mail sending is not set up');
         const who = cl && (!r.to_email || r.to_email.toLowerCase() === String(cl.email || '').toLowerCase()) ? cl.name : 'Sir/Madam';
-        await M.sendMail(t, { to, subject: r.subject || ('Message from ' + firm), text: `Dear ${who},\n\n${r.message}\n\nRegards,\n${firm}` }); out.push('email');
+        await M.sendMail(t, { to, subject: r.subject || ('Message from ' + firm), text: `Dear ${who},\n\n${r.message}\n\nRegards,\n${firm}`, reg: { remarks: 'Auto-entered from a scheduled message sent by e-mail', created_by: r.created_by } }); out.push('email');
       } catch (e) { bad.push('email: ' + e.message); }
     }
     if (r.whatsapp) {

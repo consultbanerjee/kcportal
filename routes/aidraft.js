@@ -325,7 +325,7 @@ module.exports = (app) => {
       const M = require('./aimail'); if (!M.mailReady(t)) return res.status(400).json({ error: 'E-mail sending is not set up for your firm. You can still send the link on WhatsApp.' });
       let total = 0; const atts = [];
       for (const n of pick) { const x = fileOf(d, n); if (x && total + x.f.size <= 18 * 1024 * 1024) { total += x.f.size; atts.push({ filename: x.f.name, content: fs.readFileSync(x.p) }); } }
-      try { await M.sendMail(t, { to, subject: L.str(req.body.subject, 200) || d.title, text: `${msg ? msg + '\n\n' : ''}${atts.length < pick.length ? 'Some files were too large to attach; download all files here (valid 30 days):\n' : 'The documents are attached. You can also download them here (valid 30 days):\n'}${link}\n\nRegards,\n${firm}`, attachments: atts }); out.emailed = to; out.attached = atts.length; }
+      try { const sm = await M.sendMail(t, { to, subject: L.str(req.body.subject, 200) || d.title, text: `${msg ? msg + '\n\n' : ''}${atts.length < pick.length ? 'Some files were too large to attach; download all files here (valid 30 days):\n' : 'The documents are attached. You can also download them here (valid 30 days):\n'}${link}\n\nRegards,\n${firm}`, attachments: atts, reg: { remarks: 'Auto-entered from drafted documents sent by e-mail', created_by: req.user.id } }); out.emailed = to; out.attached = atts.length; if (sm && sm.ref) out.ref = sm.ref; }
       catch (e) { return res.status(502).json({ error: 'Could not send the e-mail: ' + String(e.message).slice(0, 140) }); }
     }
     if (req.body.whatsapp) {

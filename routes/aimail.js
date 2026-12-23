@@ -46,7 +46,7 @@ async function realFetch(c, sinceUid, firstRun) {
 async function realSend(c, m) {
   const nm = require('nodemailer');
   const tr = nm.createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
-  await tr.sendMail({ from: c.fromName ? `"${c.fromName.replace(/"/g, '')}" <${c.smtp.user}>` : c.smtp.user, to: m.to, subject: m.subject, text: m.text, attachments: m.attachments || undefined, inReplyTo: m.inReplyTo || undefined, references: m.references || undefined });
+  await tr.sendMail({ from: c.fromName ? `"${c.fromName.replace(/"/g, '')}" <${c.smtp.user}>` : c.smtp.user, to: m.to, subject: m.subject, text: m.text, attachments: m.attachments || undefined, inReplyTo: m.inReplyTo || undefined, references: m.references || undefined, messageId: m.messageId || undefined });
 }
 async function realVerify(c) {
   const out = {};
@@ -128,34 +128,43 @@ async function poll(tid) {
   return { fetched: n };
 }
 // 23.12.2026 (owner: fix e-mail issues): replies stuck in sending after a restart are picked up again; a failed send is retried 3 times with a growing wait
-for (const [col, def] of [['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['picked_at', 'TEXT']]) if (!db.prepare('PRAGMA table_info(mail_replies)').all().some((x) => x.name === col)) db.exec(`ALTER TABLE mail_replies ADD COLUMN ${col} ${def}`);
+// 79r: sent_mark is written the moment the mail server accepts a reply. A reply that carries it is never sent again by any retry, recovery or second approval.
+for (const [col, def] of [['attempts', 'INTEGER NOT NULL DEFAULT 0'], ['picked_at', 'TEXT'], ['sent_mark', 'TEXT']]) if (!db.prepare('PRAGMA table_info(mail_replies)').all().some((x) => x.name === col)) db.exec(`ALTER TABLE mail_replies ADD COLUMN ${col} ${def}`);
 const MAX_TRIES = 3;
+const flying = new Set();   // replies this process is sending right now: recovery never hands one of these to a second run
+const notFlying = () => (flying.size ? ' AND id NOT IN (' + [...flying].map(Number).join(',') + ')' : '');
+// the same reply always goes out under the same Message-ID, so a mail server that did receive an earlier attempt can recognise the repeat
+const replyMsgId = (c, r) => '<reply-' + r.id + '-' + require('crypto').createHash('sha256').update(String(r.to_addr) + '\n' + String(r.subject) + '\n' + String(r.body)).digest('hex').slice(0, 16) + '@' + (String(c.smtp.user || '').split('@')[1] || 'portal.invalid').replace(/[^A-Za-z0-9.-]/g, '') + '>';
 function recoverStuck(tid) {
   const cut = new Date(Date.now() - 10 * 60000).toISOString();
-  db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error='Interrupted while sending; trying again' WHERE tenant_id=? AND status='sending' AND COALESCE(picked_at,'')<? AND attempts<?").run(new Date().toISOString(), tid, cut, MAX_TRIES);
-  db.prepare("UPDATE mail_replies SET status='failed', error='Did not finish after 3 attempts. Check the Sent folder before sending again.' WHERE tenant_id=? AND status='sending' AND COALESCE(picked_at,'')<? AND attempts>=?").run(tid, cut, MAX_TRIES);
+  db.prepare("UPDATE mail_replies SET status='sent', sent_at=COALESCE(sent_at,sent_mark), error=NULL WHERE tenant_id=? AND status IN ('sending','scheduled','failed') AND sent_mark IS NOT NULL" + notFlying()).run(tid);   // delivered, only the last step was interrupted
+  db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error='Interrupted while sending; trying again' WHERE tenant_id=? AND status='sending' AND sent_mark IS NULL AND COALESCE(picked_at,'')<? AND attempts<?" + notFlying()).run(new Date().toISOString(), tid, cut, MAX_TRIES);
+  db.prepare("UPDATE mail_replies SET status='failed', error='Did not finish after 3 attempts. Check the Sent folder before sending again.' WHERE tenant_id=? AND status='sending' AND sent_mark IS NULL AND COALESCE(picked_at,'')<? AND attempts>=?" + notFlying()).run(tid, cut, MAX_TRIES);
 }
 async function sendDue(tid) {
   recoverStuck(tid);
   const due = db.prepare("SELECT * FROM mail_replies WHERE tenant_id=? AND status='scheduled' AND send_at<=? LIMIT 20").all(tid, new Date().toISOString());
   for (const r0 of due) {
     const pk = new Date().toISOString(); let delivered = false;
-    if (db.prepare("UPDATE mail_replies SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled'").run(pk, r0.id).changes !== 1) continue;
+    if (flying.has(r0.id) || db.prepare("UPDATE mail_replies SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled' AND sent_mark IS NULL").run(pk, r0.id).changes !== 1) continue;
     const r = db.prepare('SELECT * FROM mail_replies WHERE id=?').get(r0.id) || r0;   // the text as it is now, not as it was when the list was read
+    flying.add(r.id);
     try {
-      const m = r.mail_id ? db.prepare('SELECT * FROM mail_messages WHERE id=?').get(r.mail_id) : null;
-      await M().send(conf(tid), { to: r.to_addr, subject: r.subject, text: r.body, inReplyTo: m && m.message_id, references: m && m.refs });
+      const m = r.mail_id ? db.prepare('SELECT * FROM mail_messages WHERE id=?').get(r.mail_id) : null, c = conf(tid);
+      await M().send(c, { to: r.to_addr, subject: r.subject, text: r.body, inReplyTo: m && m.message_id, references: m && m.refs, messageId: replyMsgId(c, r) });
       delivered = true;
-      db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, error=NULL WHERE id=?").run(new Date().toISOString(), r.id);
+      const at = new Date().toISOString();
+      db.prepare('UPDATE mail_replies SET sent_mark=? WHERE id=?').run(at, r.id);   // the sent marker comes first and on its own, so nothing after it can cause a second send
+      db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, error=NULL WHERE id=?").run(at, r.id);
       require('./register').record(tid, 'out', { party: r.to_addr, subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from an assistant reply', email: r.to_addr });
       if (m) db.prepare("UPDATE mail_messages SET status='replied' WHERE id=?").run(m.id);
     } catch (e) {
       const tries = (r.attempts || 0) + 1, msg = String(e.message).slice(0, 200);
       // only the run that claimed the row may change it; if the mail was already delivered it is never rescheduled
-      if (delivered) db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, error=NULL WHERE id=? AND picked_at=?").run(new Date().toISOString(), r.id, pk);
+      if (delivered) db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, sent_mark=COALESCE(sent_mark,?), error=NULL WHERE id=?").run(new Date().toISOString(), new Date().toISOString(), r.id);
       else if (tries < MAX_TRIES) db.prepare("UPDATE mail_replies SET status='scheduled', send_at=?, error=? WHERE id=? AND status='sending' AND picked_at=?").run(new Date(Date.now() + Math.pow(2, tries) * 120000).toISOString(), 'Attempt ' + tries + ' failed, will retry: ' + msg, r.id, pk);
       else db.prepare("UPDATE mail_replies SET status='failed', error=? WHERE id=? AND status='sending' AND picked_at=?").run(msg, r.id, pk);
-    }
+    } finally { flying.delete(r.id); }
   }
 }
 let busy = false;
@@ -213,12 +222,13 @@ module.exports = (app) => {
   });
   app.post('/api/mail/:id/ignore', gate, (req, res) => { const m = mailOf(req, req.params.id); if (!m) return res.status(404).json({ error: 'Not found.' }); db.prepare("UPDATE mail_messages SET status='ignored' WHERE id=?").run(m.id); db.prepare("UPDATE mail_replies SET status='discarded' WHERE mail_id=? AND status IN ('draft','scheduled')").run(m.id); res.json({ ok: true }); });
   app.patch('/api/mail/replies/:rid', gate, (req, res) => {
-    const r = repOf(req, req.params.rid); if (!r || !['draft', 'scheduled'].includes(r.status)) return res.status(404).json({ error: 'Not found or already sent.' });
+    const r = repOf(req, req.params.rid); if (!r || r.sent_mark || !['draft', 'scheduled'].includes(r.status)) return res.status(404).json({ error: 'Not found or already sent.' });
     db.prepare("UPDATE mail_replies SET subject=?, body=?, to_addr=?, status='draft', send_at=NULL WHERE id=?").run(L.str(req.body.subject, 200) || r.subject, String(req.body.body != null ? req.body.body : r.body).slice(0, 20000), L.str(req.body.to, 200) || r.to_addr, r.id);
     res.json({ ok: true });
   });
   app.post('/api/mail/replies/:rid/schedule', gate, (req, res) => {
     const r = repOf(req, req.params.rid); if (!r || !['draft', 'scheduled', 'failed'].includes(r.status)) return res.status(404).json({ error: 'Not found or already sent.' });
+    if (r.sent_mark) { db.prepare("UPDATE mail_replies SET status='sent', sent_at=COALESCE(sent_at,sent_mark), error=NULL WHERE id=?").run(r.id); return res.json({ ok: true, already_sent: true }); }   // 79r: it did go out; approving again never sends a second copy
     if (!L.must(res, sendReady(conf(T(req))), 'E-mail sending is not set up for your firm. Please contact the portal provider.')) return;
     if (!L.must(res, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.to_addr), 'Recipient email is not valid.')) return;
     let at = req.body.send_at ? Date.parse(req.body.send_at) : Date.now();
@@ -235,5 +245,9 @@ module.exports.setMailer = setMailer; module.exports.startWorker = startWorker; 
 module.exports.conf = conf;
 
 module.exports.mailReady = (tid) => !!AI.svc(tid, 'mailout') && !!sendReady(conf(tid));
-module.exports.sendMail = async (tid, m) => { const c = conf(tid); if (!m.system && !AI.svc(tid, 'mailout')) throw new Error('E-mail sending is not active for your firm. Please contact the portal provider.'); if (!sendReady(c)) throw new Error('E-mail sending is not set up for your firm. Please contact the portal provider.'); await M().send(c, m); };
+module.exports.sendMail = async (tid, m) => { const c = conf(tid); if (!m.system && !AI.svc(tid, 'mailout')) throw new Error('E-mail sending is not active for your firm. Please contact the portal provider.'); if (!sendReady(c)) throw new Error('E-mail sending is not set up for your firm. Please contact the portal provider.'); await M().send(c, m);
+  // 79r: a letter, bill, memo, report or document that leaves the firm by e-mail takes the next Outward number from the register's own numbering (register.record).
+  // The caller asks for it with reg: { remarks, created_by }. Internal notices and system mail (password links, agenda, alerts to staff) pass no reg and take no number.
+  let ref = null; if (m.reg && !m.system) { const to = String(m.to || ''); ref = require('./register').record(tid, 'out', { party: to, subject: L.str(m.subject, 300), mode: 'E-mail', remarks: L.str(m.reg.remarks, 200) || 'Auto-entered from sent e-mail', email: to.split(/[,;\s]+/).filter(Boolean)[0] || '', created_by: m.reg.created_by }); }
+  return { ref }; };
 module.exports.triage = triage;

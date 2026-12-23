@@ -145,8 +145,8 @@ module.exports = (app) => {
         const M = require('./aimail'), to = String(b.to || '').trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid e-mail address.' });
         if (!M.mailReady(t)) return res.status(409).json({ error: 'E-mail sending is not set up for your firm.' });
         const buf = await X.build(spec(t, type, r.from, r.to, {}), f);
-        await M.sendMail(t, { to, subject: `${name} — ${firm}`, text: `${note ? note + '\n\n' : ''}Please find attached: ${name}.\n\n${firm}`, attachments: [{ filename: name + '.' + f, content: buf }] });
-        audit(t, req.user.id, 'acc_report_emailed', 'report', 0, type + ' to ' + to, L.ip(req)); return res.json({ ok: true, sent: 'email' });
+        const sm = await M.sendMail(t, { to, subject: `${name} — ${firm}`, text: `${note ? note + '\n\n' : ''}Please find attached: ${name}.\n\n${firm}`, attachments: [{ filename: name + '.' + f, content: buf }], reg: { remarks: 'Auto-entered from an accounts report sent by e-mail', created_by: req.user.id } });
+        audit(t, req.user.id, 'acc_report_emailed', 'report', 0, type + ' to ' + to + (sm && sm.ref ? ' [' + sm.ref + ']' : ''), L.ip(req)); return res.json({ ok: true, sent: 'email', ref: (sm && sm.ref) || undefined });
       }
       if (b.channel === 'whatsapp') {
         const to = WA.normPhone(b.to); if (!to) return res.status(400).json({ error: 'Enter a valid mobile number.' });
