@@ -122,8 +122,17 @@ const eng = http.createServer((req, res) => {
 
   // the note (admin)
   HN.save('SC', 11, { headnote: 'Criminal Procedure - Bail - Section 437 - Held: Bail is the rule; the conditions under section 437 must be satisfied before bail is refused [2-3].' }, 'manual', 'test');
+  // 79q: Ask opens QUOTES-ONLY by default: passages with case name and paragraph number, nothing written about them
   outbound.length = 0; aiCalls = 0;
   let r = await ad('GET', Q);
+  ok(r.s === 200 && r.j.mode === 'quotes' && r.j.quotes.length >= 1, 'default mode is quotes ' + JSON.stringify(r.j).slice(0, 300));
+  ok(r.j.quotes.every((x) => x.title && x.para > 0 && x.text && /^#\/judgment\/\d+\?p=\d+$/.test(x.view)), 'every passage has its case name, paragraph number and link');
+  ok(r.j.quotes.every((x) => Object.values(DOCS).some((d) => d.body.replace(/\s+/g, ' ').includes(x.text.replace(/\s+/g, ' ').slice(0, 80)))), 'every passage is in the words of the judgment');
+  ok(!('rule' in r.j) && !('conditions' in r.j) && !('practical' in r.j) && !('groups' in r.j) && !('warnings' in r.j) && !/headnote/i.test(JSON.stringify(r.j)) && !/Lead with|Do not rely/.test(JSON.stringify(r.j)), 'quotes mode: no rule, conditions, steps, opinion or headnote');
+  ok(r.j.quotes.some((x) => x.id === 12 && x.overruled) || r.j.more.some((x) => x.id === 12 && x.overruled), 'an overruled judgment keeps its mark in quotes mode');
+  ok((await a1('PUT', '/api/platform/review/ask-mode', { ask_mode: 'full' })).s === 403 && (await sa('PUT', '/api/platform/review/ask-mode', { ask_mode: 'x' })).s === 400, 'only the Super Admin sets the Ask mode; only quotes or full');
+  ok((await sa('PUT', '/api/platform/review/ask-mode', { ask_mode: 'full' })).j.ask_mode === 'full', 'Super Admin switches the full note on');
+  r = await ad('GET', Q);   // the engine answers are kept for a short while, so the outbound and AI counts cover both modes
   ok(r.s === 200 && r.j.kind === 'question', 'note 200 ' + JSON.stringify(r.j).slice(0, 400));
   if (!r.j || !r.j.judgments || !r.j.judgments.length) console.log(JSON.stringify(r.j).slice(0, 1500), seen);
   ok(r.j.issue && /Bail/.test(r.j.issue.label) && /437/.test(r.j.issue.label), 'issue detected: ' + (r.j.issue && r.j.issue.label));
