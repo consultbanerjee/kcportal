@@ -58,6 +58,7 @@
     "sa-ledger",
     "sa-fetchdesk",
     "sa-actupload",
+    "sa-actamend",
     "sa-lawmap",
     "sa-judgments"
   ]

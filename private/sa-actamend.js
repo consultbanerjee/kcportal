@@ -1,0 +1,31 @@
+/* Super Admin: Acts keep-updated. The portal checks the official listings once a week by itself and lists the Acts that have a newer amendment waiting (owner order 18.12.2026). */
+route(/^\/actamend$/, async () => {
+  if (!ME || ME.role !== 'superadmin') { location.hash = '#/'; return; }
+  view('<div class="row sp"><h1>Acts keep-updated</h1><a class="btn ghost" href="#/actupload">Add Acts</a></div><div id="amw"><span class="mute">Loading...</span></div>');
+  const KL = { amendment: 'Amendment Act', ordinance: 'Ordinance', repeal: 'Repeal' };
+  const run = async (fn) => { try { await fn(); } catch (e) { alert(e.message); } draw(); };
+  const item = (i) => '<li style="margin:.25rem 0"><b>' + esc(i.title) + '</b> <span class="mute">' + esc(KL[i.kind] || i.kind) + (i.date ? ', ' + esc(i.date) : '') + '</span>'
+    + '<div class="mute">Check by hand: this may come into force section by section through a separate notification.</div>'
+    + '<label class="mute"><input type="checkbox" data-cm="' + esc(i.key) + '"' + (i.comm_checked ? ' checked' : '') + '> commencement checked</label> <button class="btn sm ghost" data-dm="' + esc(i.key) + '">Dismiss</button></li>';
+  const draw = async () => {
+    let r; try { r = await GET('/api/actamend/watch'); } catch (e) { $('#amw').innerHTML = '<p>' + esc(e.message) + '</p>'; return; }
+    const last = r.last ? new Date(Date.parse(r.last) + 19800000).toISOString().replace('T', ' ').slice(0, 16) + ' IST' : 'never';
+    const res = r.result ? (r.result.ok ? 'last check read ' + r.result.sources + ' listing(s), ' + r.result.found + ' instrument(s), ' + r.result.new + ' new' : (r.result.note || 'last check had a problem')) : '';
+    $('#amw').innerHTML = '<div class="card"><p class="mute" style="margin-top:0">Once a week the portal reads the official government listings for Amendment Acts, ordinances and repeals, matches each to the Act it amends and lists here the Acts in the library that have a newer amendment waiting. It does not change any Act text by itself. To apply an amendment, upload its PDF in Add Acts; you approve once and the earlier text is kept as a backup.</p>'
+      + '<div class="row sp"><span>Last check: <b>' + esc(last) + '</b> <span class="mute">' + esc(res) + '</span></span><button class="btn" id="amc">Check now</button></div>'
+      + '<details style="margin-top:.5rem"' + (r.sources ? '' : ' open') + '><summary>Official listing addresses (' + r.sources + ' saved)</summary><textarea id="ams" rows="3" style="width:100%" placeholder="One https address per line. Saving replaces the saved list; saved addresses are not shown again."></textarea> <button class="btn sm" id="amsv">Save addresses</button></details></div>'
+      + '<div class="card"><h3 style="margin-top:0">Acts with a newer amendment waiting (' + r.waiting.length + ')</h3>' + (r.waiting.length ? r.waiting.map((a) => '<div style="margin-bottom:.7rem"><b>' + esc(a.name) + '</b> <span class="mute">in the library as on ' + esc(a.as_on || 'a date not stated') + '</span><ul style="margin:.2rem 0;padding-left:1.1rem">' + a.items.map(item).join('') + '</ul></div>').join('') : '<span class="mute">None right now.</span>') + '</div>'
+      + '<div class="card"><h3 style="margin-top:0">Needs a person to pick the Act (' + r.other.length + ')</h3>' + (r.other.length ? '<ul style="padding-left:1.1rem">' + r.other.map((i) => '<li style="margin:.25rem 0"><b>' + esc(i.title) + '</b> <span class="mute">' + esc(KL[i.kind] || i.kind) + (i.date ? ', ' + esc(i.date) : '') + ' &mdash; ' + esc(i.why) + (i.targets.length ? ': ' + esc(i.targets.join('; ')) : '') + '</span> <button class="btn sm ghost" data-dm="' + esc(i.key) + '">Dismiss</button></li>').join('') + '</ul>' : '<span class="mute">Nothing.</span>') + '</div>'
+      + '<div class="card"><h3 style="margin-top:0">Court judgments (flag only)</h3><p class="mute" style="margin-top:0">A judgment that strikes down or reads down a provision does not change the Act text. Note it here against the Act so it is not forgotten; it is never edited into the Act.</p>'
+      + (r.judg.length ? '<ul style="padding-left:1.1rem">' + r.judg.map((j) => '<li><b>' + esc(j.act_id) + '</b>' + (j.section ? ' section ' + esc(j.section) : '') + ': ' + esc(j.note) + (j.ref ? ' <span class="mute">(' + esc(j.ref) + ')</span>' : '') + ' <button class="btn sm ghost" data-dj="' + j.id + '">Remove</button></li>').join('') + '</ul>' : '')
+      + '<div class="row"><input id="jaa" placeholder="Register id, e.g. c1860-45" style="width:11rem"> <input id="jas" placeholder="Section" style="width:5rem"> <input id="jar" placeholder="Case" style="width:12rem"> <input id="jan" placeholder="What the court held" style="flex:1;min-width:12rem"> <button class="btn sm" id="jab">Add flag</button></div></div>'
+      + '<div class="card"><h3 style="margin-top:0">Not done yet</h3><p class="mute" style="margin:0">Rules and notifications under each Act are a second pass after the Acts themselves and are not covered here.</p></div>';
+    $('#amc').onclick = () => { $('#amc').disabled = true; $('#amc').textContent = 'Checking...'; run(async () => { const x = await POST('/api/actamend/check', {}); if (x.result && !x.result.ok) alert(x.result.note || 'The check had a problem.'); }); };
+    $('#amsv').onclick = () => run(() => POST('/api/actamend/sources', { urls: $('#ams').value }));
+    $('#jab').onclick = () => run(() => POST('/api/actamend/judg', { act_id: $('#jaa').value.trim(), section: $('#jas').value, ref: $('#jar').value, note: $('#jan').value }));
+    document.querySelectorAll('#amw [data-dm]').forEach((b) => { b.onclick = () => run(() => POST('/api/actamend/item/' + encodeURIComponent(b.dataset.dm) + '/dismiss', {})); });
+    document.querySelectorAll('#amw [data-cm]').forEach((b) => { b.onchange = () => run(() => POST('/api/actamend/item/' + encodeURIComponent(b.dataset.cm) + '/comm', {})); });
+    document.querySelectorAll('#amw [data-dj]').forEach((b) => { b.onclick = () => run(async () => { const x = await fetch('/api/actamend/judg/' + b.dataset.dj, { method: 'DELETE', credentials: 'same-origin', headers: { 'X-Requested-With': 'kcportal' } }); if (!x.ok) throw new Error('Not removed.'); }); });
+  };
+  draw();
+});
