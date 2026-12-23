@@ -41,7 +41,7 @@ for (const t of T7.TABS) for (const s of t.subs) for (const h of [s.h, ...(s.als
 
 // 2. coverage: every screen in the code and in the route lock is owned by a tab, or is Home / Super Admin / client / public
 const HOME = T7.HOME_PATHS;
-const NOT_OFFICE = ['/dashboard', '/firms', '/fcfg', '/engine', '/vk', '/enquiries', '/journal', '/sarthac', '/modules', '/control', '/board', '/ledger', '/master',          // Super Admin (decision 1)
+const NOT_OFFICE = ['/dashboard', '/firms', '/fcfg', '/engine', '/vk', '/enquiries', '/journal', '/sarthac', '/modules', '/control', '/board', '/ledger', '/master', '/actamend',          // Super Admin (decision 1)
   '/myfiles', '/consent', '/livechat', '/invoices', '/book',                                                                       // client portal
   '/login', '/contact', '/forgot', '/invite', '/pay', '/inv', '/pack'];                                                            // public pages
 const lock = JSON.parse(rd('test/routes.lock.json')).filter((x) => x.startsWith('SCREEN ')).map((x) => x.slice(7));
