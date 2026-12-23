@@ -14,10 +14,10 @@
       "title": "Practice",
       "does": "Clients, cases, case diary, cause lists, eCourts, calendar, file movement, registers, contacts, land records",
       "root": ["ecourtpdf.js", "landparse.js"],
-      "routes": ["core", "team", "casedel", "casehistory", "diary", "notes2", "calendar", "causelist", "hearboard", "ecourts", "efiling", "moves", "register", "labels", "land", "practice", "mgap", "mgap2", "wsextra", "taskrem", "vclinks", "files", "contacts", "contacts2", "addressbook", "finder", "extras", "caseflow"],
-      "views": ["views-tabs", "views-home", "views-office", "views-addressbook", "views-files", "views-cal", "views-ecourts", "views-land", "views-forums", "views-find", "views-taskrem", "views-hearboard", "views-workspace", "views-mgap", "views-mgap2", "views-v6", "views-caseflow"],
+      "routes": ["core", "team", "casedel", "casehistory", "diary", "notes2", "calendar", "causelist", "hearboard", "ecourts", "efiling", "moves", "register", "labels", "land", "practice", "mgap", "mgap2", "wsextra", "taskrem", "compliance", "vclinks", "files", "contacts", "contacts2", "addressbook", "finder", "extras", "caseflow"],
+      "views": ["views-tabs", "views-home", "views-office", "views-addressbook", "views-files", "views-cal", "views-ecourts", "views-land", "views-forums", "views-find", "views-taskrem", "views-compliance", "views-hearboard", "views-workspace", "views-mgap", "views-mgap2", "views-v6", "views-caseflow"],
       "lib": ["vclinks", "vclinks-parse", "watches"],
-      "tables": ["clients", "matters", "hearings", "documents", "tasks", "task_notes", "work_kinds", "matter_work", "dak", "notings", "register", "tickets", "cal_holidays", "cal_hide", "cal_birthdays", "cal_greet_log", "repo_links", "repo_hide"]
+      "tables": ["clients", "matters", "hearings", "documents", "tasks", "task_notes", "comp_templates", "comp_items", "comp_log", "work_kinds", "matter_work", "dak", "notings", "register", "tickets", "cal_holidays", "cal_hide", "cal_birthdays", "cal_greet_log", "repo_links", "repo_hide"]
     },
     "research": {
       "title": "Research",
