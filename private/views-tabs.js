@@ -201,7 +201,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const pillA = (s, i) => `<a href="${s.h}" class="sn-p${s === active ? ' on' : ''}${i >= 3 && s !== active ? ' sn-x' : ''}"${s === active ? ' aria-current="page"' : ''}>${esc(s.l)}</a>`;
       const moreOn = active && active.more;
       let h = `<div class="sn-row">${prim.map(pillA).join('')}${more.length ? `<button type="button" class="sn-p sn-more${moreOn ? ' on' : ''}" aria-haspopup="menu" aria-expanded="false">${moreOn ? esc(active.l) + ' ' : ''}More ▾</button>` : ''}`
-        + (prim.length > 3 || more.length ? `<button type="button" class="sn-p sn-all" aria-haspopup="dialog">All ${esc(ct.en)} screens (${ct.subs.length})</button>` : '') + '</div>';
+        + (prim.length > 3 || more.length ? `<button type="button" class="sn-p sn-all" aria-haspopup="dialog" aria-label="All ${esc(ct.en)} screens (${ct.subs.length})">All (${ct.subs.length})</button>` : '') + '</div>';
       if (active && active.also.length) {
         const p = curPath(); let ai = active.also.findIndex((a, i) => i > 0 && (p === TABS7.pathOf(a[0]) || p.startsWith(TABS7.pathOf(a[0]) + '/'))); if (ai < 0) ai = 0;
         h += `<div class="sn-seg" role="group" aria-label="${esc(active.l)}">${active.also.map((a, i) => `<a href="${a[0]}" class="${i === ai ? 'on' : ''}"${i === ai ? ' aria-current="page"' : ''}>${esc(a[1])}</a>`).join('')}</div>`;
