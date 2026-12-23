@@ -42,6 +42,15 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 const tokOk = (req) => { const t = token(); return t.length >= 16 && same(req.headers['x-ledger-token'] || '', t); };
 const rank = (s) => STAGES.indexOf(s);
 
+// 79q (owner 23.12.2026): a record flagged verify_fail or verify_fail:<check> is filed in the held-for-review list. It is only flagged:
+// the document keeps moving through its stages and its text stays visible to readers until the owner confirms it.
+function heldIfFailed(r) {
+  if (!r || !Array.isArray(r.flags)) return;
+  const row = db.prepare('SELECT doc_id, court, flags, note FROM doc_ledger WHERE doc_id=?').get(text(r.doc_id, 80));
+  const failed = row ? row.flags.split(',').filter((f) => /^verify_fail(:|$)/.test(f)) : [];
+  if (failed.length) require('./judgreview').hold({ doc_id: row.doc_id, court: row.court, ref: r.ref, title: r.title, checks: failed, note: row.note });
+}
+
 // one record -> { ok:true } or { error }. Runs inside a transaction.
 function upsert(r) {
   const tooLong = (v, n) => String(v == null ? '' : v).trim().length > n;
@@ -98,7 +107,7 @@ module.exports = function (app) {
     if (recs.length > 500) return res.status(413).json({ error: 'At most 500 records in one post.' });
     const rejected = []; let accepted = 0, created = 0;
     const run = db.transaction(() => {
-      recs.forEach((r, i) => { const x = upsert(r || {}); if (x.error) rejected.push({ i, doc_id: text(r && r.doc_id, 80), reason: x.error }); else { accepted++; if (x.created) created++; } });
+      recs.forEach((r, i) => { const x = upsert(r || {}); if (x.error) rejected.push({ i, doc_id: text(r && r.doc_id, 80), reason: x.error }); else { accepted++; if (x.created) created++; heldIfFailed(r); } });
       for (const n of (Array.isArray(b.needs) ? b.needs.slice(0, 50) : [])) {
         const kind = NEED_KINDS.includes(n && n.kind) ? n.kind : 'other', ref = text(n && n.ref, 120), detail = text(n && n.detail, 300);
         if (!/^[A-Za-z0-9._:-]{2,120}$/.test(ref) || /https?:|www\./i.test(detail)) continue;

@@ -10,6 +10,8 @@ const L = require('../lib'); const D = require('../db'); const db = D.db;
 const JN = require('../lib/judgnote');
 const LA = require('./legalai');
 const HN = require('../lib/headnote');
+const JQ = require('../lib/judgquotes');
+const JR = require('./judgreview');   // 79q: Ask mode (quotes only by default) and the held-for-review mark
 
 const T = (req) => req.user.tenant_id;
 const BASE = () => String(process.env.KC_ENGINE_URL || process.env.ENGINE_URL || 'http://vlengine:3210').replace(/\/+$/, '');
@@ -52,7 +54,12 @@ module.exports = (app) => {
         let widened = false;
         if (!R.sources.length && issue.topics[0]) { R = await DL(LA.research([issue.topics[0].q + ' ' + issue.terms.slice(0, 4).join(' ')], { maxDocs: 8, perDoc: 3, maxSrc: 24 })); widened = true; }
         const note = JN.build(q, issue, R.sources, headsFor(R.sources), R.hits || [], { max: 10 });
-        return res.json({ kind, engine: R.engineOk, widened, ...note });
+        // 79q: a judgment held for review is still shown, with a small mark; it is never left out
+        const code = new Map(note.judgments.map((j) => [String(j.id), String(j.court || '').replace(/^kn/, '')]));
+        const mark = (x) => (JR.flagged({ id: x.id, court: code.get(String(x.id)) }) ? { ...x, flagged: true } : x);
+        // owner decision 23.12.2026: Ask opens QUOTES-ONLY (passages with case name and paragraph number; no rule line, no conditions, no steps, no headnote)
+        if (JR.askMode() !== 'full') { const qo = JQ.quotes(note, { max: 20 }); return res.json({ kind, engine: R.engineOk, widened, ...qo, quotes: qo.quotes.map(mark), more: qo.more.map(mark) }); }
+        return res.json({ kind, engine: R.engineOk, widened, mode: 'full', ...note, judgments: note.judgments.map(mark) });
       }
       // lists: Case no., Citation, Party, Judge (party uses the engine's party: filter, as the report's "other proceedings" does)
       const eq = kind === 'party' ? `party:"${q.replace(/"/g, '')}"` : q;

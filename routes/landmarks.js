@@ -69,7 +69,7 @@ module.exports = (app) => {
   });
   app.get('/api/landmarks/:id', gate, W(async (req, res) => {
     const id = parseInt(req.params.id, 10); if (!(id > 0)) return res.status(400).json({ error: 'Bad judgment number.' });
-    const d = await engine('/v1/doc/' + id); res.json({ doc: d });
+    const d = await engine('/v1/doc/' + id); res.json({ doc: d, review_flag: require('./judgreview').flagged({ id, court: d && (d.court || (d.header && d.header.court)) }) });   // 79q: flagged, never hidden
   }));
 };
 Object.assign(module.exports, { subjectOf, subjects, row, isForeign, FOREIGN });

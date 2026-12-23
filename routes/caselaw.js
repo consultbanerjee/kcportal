@@ -69,7 +69,7 @@ module.exports = (app) => {
     if (!okFolder(req.params.folder) || !okId(req.params.id)) return res.status(400).json({ error: 'Not found.' });
     try { const d = await getDoc(req.params.folder, req.params.id); if (!d) return res.status(404).json({ error: 'Not found.' });
       try { const HN = require('../lib/headnote'); if (d.body && !HN.get(req.params.folder, req.params.id)) HN.make(T(req), d, req.params.folder, req.params.id, require('../lib/lawreport').parse(d).headnote, 15).catch(() => {}); } catch (e) { /* the view never waits for the headnote */ }
-      res.json({ credit: CREDIT, doc: { ...d, body: String(d.body || '').slice(0, 300000), raw_html: undefined } }); } catch (e) { fail(res, e); }
+      res.json({ credit: CREDIT, review_flag: require('./judgreview').flagged({ id: req.params.id, folder: req.params.folder, court: String(req.params.folder).replace(/^kn/, '') }), doc: { ...d, body: String(d.body || '').slice(0, 300000), raw_html: undefined } }); } catch (e) { fail(res, e); }
   });
   const specOf = (d) => ({ firm: '', title: d.title || 'Judgment', subtitle: [d.court, d.citation, d.decision_date].filter(Boolean).join(' · '), sections: [
     { heading: 'Details', kv: [['Court', d.court], ['Case number', d.case_no], ['Decided on', d.decision_date], ['Judge', d.judge], ['Citation', d.citation], ['Parties', d.parties], ['Disposal', d.disposal]] },
