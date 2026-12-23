@@ -49,6 +49,7 @@ require('./routes/control')(app);
 require('./routes/journal')(app);
 require('./routes/wahub')(app);
 require('./routes/taskrem')(app);
+require('./routes/compliance')(app); // 79s: compliance register for clients (parartha); switched per firm by the Super Admin (module key compliance)
 require('./routes/hearboard')(app);
 require('./routes/diaryv1')(app);
 require('./routes/engineadmin')(app);
