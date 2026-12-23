@@ -500,3 +500,42 @@ async function loadBundle() {
   BUNDLED = true;
 }
 async function loadMe() { const r = await GET('/api/me'); ME = r.user; if (ME && r.ui_lang && r.ui_lang !== uiLang()) { try { localStorage.setItem('kc-lang', r.ui_lang); } catch (e) {} } FIRM = r.tenant.name; document.title = 'Vakpati'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
+
+/* Release 79p: wide list tables on phones (900px and below) draw as cards, one card per row, each value with its column heading in front.
+   This helper only reads the heading row and writes a data-label on each cell and one class on the table; the CSS does the rest and only below 900px.
+   It runs on the list screens named in CARD_ON. A table it cannot convert safely (merged cells, a nested table, controls in the heading row) is left alone and scrolls sideways as before. */
+(function () {
+  var CARD_ON = /^#\/(matters|clients|invoices|billing|accounts)(\/|\?|$)/, due = false;
+  function label(t) {
+    if (t.className && !/^(tbl|kc-cards)( (tbl|kc-cards))*$/.test(t.className)) return;
+    if (t.querySelector('table') || t.querySelector('[rowspan]')) return;
+    var rows = t.rows; if (!rows || rows.length < 2) return;
+    var head = rows[0], hc = head.cells, n = hc.length, i, j, r, c;
+    if (n < 4) return;
+    for (i = 0; i < n; i++) { if (hc[i].tagName !== 'TH' || hc[i].colSpan > 1 || hc[i].querySelector('input,select,button,a')) return; }
+    for (i = 1; i < rows.length; i++) {
+      c = rows[i].cells;
+      if (c.length === 1 && c[0].colSpan >= n) continue;
+      if (c.length !== n) return;
+      for (j = 0; j < n; j++) { if (c[j].tagName !== 'TD' || c[j].colSpan > 1) return; }
+    }
+    for (i = 1; i < rows.length; i++) {
+      r = rows[i]; c = r.cells;
+      if (c.length === 1) { if (!c[0].classList.contains('kc-full')) c[0].classList.add('kc-full'); continue; }
+      for (j = 0; j < n; j++) { var tx = (hc[j].textContent || '').trim(); if (c[j].getAttribute('data-label') !== tx) c[j].setAttribute('data-label', tx); }
+    }
+    if (!head.classList.contains('kc-h')) head.classList.add('kc-h');
+    if (!t.classList.contains('kc-cards')) t.classList.add('kc-cards');
+  }
+  function scan() {
+    due = false;
+    if (!CARD_ON.test(location.hash || '')) return;
+    var v = document.getElementById('view'); if (!v) return;
+    var ts = v.querySelectorAll('table');
+    for (var i = 0; i < ts.length; i++) { try { label(ts[i]); } catch (e) { /* a table that cannot be read stays a table */ } }
+  }
+  function later() { if (due) return; due = true; (window.requestAnimationFrame || setTimeout)(scan, 16); }
+  if (typeof MutationObserver !== 'function') return;
+  var start = function () { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); later(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
