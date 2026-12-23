@@ -336,6 +336,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const q = s.q || s.topic, sec = (s.sec || [])[0];
       const r = await GET('/api/research/judgnote?' + qs({ q, kind: s.kind || 'auto', sec: (s.sec || []).map((x) => x.kind + ':' + x.num).join(','), act: sec ? sec.act : '' }));
       const toks = toksOf(q).filter((w) => w.length > 2 && !/^(the|and|how|what|who|when|which|whether|can|could|under|with|for|from|that|this|possible|condition|conditions)$/.test(w)), foot = link('#/research?mode=caselaw&q=' + enc(q), 'Open in Judgment › Search') + (vis('#/landmarks') ? ' ' + link('#/landmarks?q=' + enc(q), 'Landmarks', 1) : '') + (r.mode === 'quotes' ? '' : aiBtn(q, 'note'));
+      if (r.ready === false) return `<div class="card hs-card jn"><p class="hs-ans">${esc(r.message || 'The search engine is not ready. Please try again in a few minutes.')}</p></div>`;   // 79r: plain "not ready" state
       if (r.engine === false && !(r.judgments || []).length && !(r.quotes || []).length) return errCard('the judgment database', 'legal');
       if (r.kind !== 'question') {   // Case no. / Citation / Party / Judge: ranked list, firm library below
         const fr = (r.firm || []).map((x) => row('#/judgments', esc(x.title), esc([x.court, x.case_no, x.decided_on, x.citation].filter(Boolean).join(' · ')), pill('firm library')));
