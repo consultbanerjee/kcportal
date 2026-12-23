@@ -88,8 +88,7 @@ const TABS7 = (function () {
       { h: '#/letters', l: 'Letters', own: ['/letters', '/letter'], need: 'letters' },
       { h: '#/register', l: 'In-Out Register', own: ['/register', '/dak'], need: 'register' },
       { h: '#/voicenotes', l: 'Voice', own: ['/voicenotes'], need: 'voice', also: [['#/voicenotes', 'Voice notes']] },
-      { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 },
-      { h: '#/soon/anuvad', l: 'Translation (soon)', own: ['/soon/anuvad'], need: 'office', more: 1, soon: 1 }] },
+      { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 }] },   // 79k: the Translation (soon) stub is hidden until it is built
     { id: 'sampark', en: 'Communication', short: 'Connect', icon: 'M4 5h16v10H9l-5 4z', subs: [
       { h: '#/clients', l: 'Clients', own: ['/clients', '/client', '/consents', '/conflicts'], need: 'clients', also: [['#/clients', 'Clients'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']] },
       { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailai', 'AI replies', 'mailai']] },
@@ -101,8 +100,7 @@ const TABS7 = (function () {
       { h: '#/appointments', l: 'Consultations', own: ['/appointments', '/meeting'], need: 'appointments', more: 1 }] },
     { id: 'lekha', en: 'Accounts', short: 'Accounts', icon: 'M4 6h16v12H4zM4 10h16M8 15h3', subs: [
       { h: '#/accounts', l: 'Accounts', own: ['/accounts', '/billing', '/invoice', '/receipt', '/auditpack', '/pay-us'], need: 'accounts' },
-      { h: '#/time', l: 'Time', own: ['/time'], need: 'time' },
-      { h: '#/soon/shulk', l: 'Collect fees (soon)', own: ['/soon/shulk'], need: 'office', more: 1, soon: 1 }] },
+      { h: '#/time', l: 'Time', own: ['/time'], need: 'time' }] },   // 79k: the Collect fees (soon) stub is hidden until it is built
     { id: 'sanchalan', en: 'Settings', short: 'Settings', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1', subs: [
       { h: '#/settings', l: 'Firm settings', own: ['/settings'], need: 'admin' },
       { h: '#/team', l: 'Team', own: ['/team'], need: 'admin' },
