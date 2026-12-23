@@ -180,11 +180,31 @@ function saPills() {
   if (!g || g[2].length < 2) return '';
   return '<div class="tabs sapills">' + g[2].map((x) => `<a href="${x[0]}" class="${saPillOn(x[0], hash) ? 'on' : ''}">${x[1]}</a>`).join('') + '</div>';
 }
+// Client menu (79m): five groups, each [name, icon path, screens]. The same 9 screens as before; Chat (messages to the office) and Live chat (instant answers) are two different screens, so both stay under Messages.
+const CLIENT_NAV = [
+  ['Home', 'M4 11l8-7 8 7M6 9v11h12V9', [['#/', 'Home']]],
+  ['Cases', 'M5 4h14v16H5zM5 9h14M9 4v5M15 4v5', [['#/matters', 'My cases'], ['#/book', 'Book']]],
+  ['Files', 'M3 7h7l2 2h9v10H3z', [['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/consent', 'Consent']]],
+  ['Messages', 'M4 5h16v10H9l-5 4z', [['#/messages', 'Chat'], ['#/livechat', 'Live chat']]],
+  ['Fees', 'M4 6h16v12H4zM4 10h16M8 15h3', [['#/invoices', 'Fees']]],
+];
+const clIco = (d, n) => `<svg class="cl-i" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+// left panel, phone bar (icon + text, one per group) and the small row of the open group's screens (phones only)
+function clientNav(active) {
+  const on = (g) => g[2].some(([h]) => active(h));
+  const side = CLIENT_NAV.map((g) => g[2].length === 1
+    ? `<a href="${g[2][0][0]}" class="cl-a ${active(g[2][0][0])}">${clIco(g[1], 18)}<span>${g[2][0][1]}</span></a>`
+    : `<div class="ngrp cl-g">${clIco(g[1], 16)}<span>${g[0]}</span></div>` + g[2].map(([h, l]) => `<a href="${h}" class="sub cl-s ${active(h)}">${l}</a>`).join('')).join('');
+  const bottom = CLIENT_NAV.map((g) => `<a href="${g[2][0][0]}" class="${on(g) ? 'on' : ''}"${on(g) ? ' aria-current="page"' : ''}>${clIco(g[1], 22)}<span>${g[0]}</span></a>`).join('');
+  const cg = CLIENT_NAV.find((g) => g[2].length > 1 && on(g));
+  const sub = cg ? `<nav class="cl-sub noprint" aria-label="${cg[0]}">${cg[2].map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav>` : '';
+  return { side, bottom, sub };
+}
 // Each item is [href, label, group]. Items with a group are shown under that group's heading in the left panel.
 function allNavItems() {
   if (ME.role === 'superadmin' && !saClassic()) return SAGROUPS.map((g) => [g[3], g[1]]);
   if (ME.role === 'superadmin') return [['#/dashboard', 'Dashboard'], ['#/firms', 'Settings'], ['#/firms?tab=caselaw', 'Case law engine'], ['#/engine', 'Claude reading'], ['#/vk', 'Vakpati Data'], ['#/enquiries', 'Enquiries'], ['#/journal', 'Build Journal'], ['#/sarthac', 'SARTHAC petitions'], ['#/account', 'Account']];
-  if (isClient()) return [['#/', 'Home'], ['#/matters', 'My cases'], ['#/myfiles', 'My files'], ['#/letters', 'Letters'], ['#/messages', 'Chat'], ['#/consent', 'Consent'], ['#/livechat', 'Live chat'], ['#/invoices', 'Fees'], ['#/book', 'Book']];
+  if (isClient()) return CLIENT_NAV.flatMap((g) => g[2]);
   const r = ME.role, LG = 'Litigation', n = [['#/', 'Home']], pro = ['admin', 'advocate', 'staff'].includes(r), mod = (k) => !(MODS.off || []).includes(k) && !(MODS.advOff || []).includes(k);
   n.push(['#/find', 'Search']);
   if (pro && mod('efiling')) n.push(['#/forums', 'Filing forums', LG]);
@@ -321,13 +341,14 @@ function layout() {
   const active0 = (h) => (h.includes('?') ? onCl : h === '#/firms' ? !onCl && (cur === '#/firms' || cur === '#/activity') : h === '#/' ? cur === '#/' || cur === '' : cur.startsWith(h) || cur.startsWith(h.replace(/s$/, ''))) ? 'on' : '';
   const saNew = ME.role === 'superadmin' && !saClassic();
   const active = saNew ? (h) => (saGroupOf(h) === saGroupOf(full) ? 'on' : '') : (h) => active0(h) || (Object.values(window.__GT || {}).some((xs) => xs[0][0] === h && xs.some((x) => active0(x[0]))) ? 'on' : '');
-  if (t7) TABS7.draw(); else $('#app').innerHTML = `<div class="shell${ME.role === 'superadmin' ? ' sa' : ''}"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
+  const cn = isClient() ? clientNav(active) : null;
+  if (t7) TABS7.draw(); else $('#app').innerHTML = `<div class="shell${ME.role === 'superadmin' ? ' sa' : ''}${cn ? ' cl' : ''}"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
-    ${navHtml(items, active)}
+    ${cn ? cn.side : navHtml(items, active)}
     <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a>${ME.role === 'superadmin' ? `<br><a href="#" data-sa-toggle style="padding:0;display:inline;font-size:11px">${saClassic() ? 'New menu' : 'Classic menu'}</a>` : ''}</div></nav>
     <div style="flex:1;min-width:0"><div class="top"><b>${esc(FIRM)}</b>${isClient() || ME.role === 'superadmin' ? '' : '<button class="btn sm ghost" id="qf" type="button" title="Search everything (Ctrl+K)">Search</button>'}<span><a href="#/account">${esc(ME.name.split(' ')[0])}</a> · <a href="#/logout">Sign out</a></span></div>
-    <main class="main" id="view"></main>${MODS.powered ? `<div class="mute noprint" style="text-align:center;padding:.6rem;font-size:10px">${esc(MODS.powered)}</div>` : ''}</div>
-    <nav class="bottom">${items.slice(0, 20).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav></div>`;
+    ${cn ? cn.sub : ''}<main class="main" id="view"></main>${MODS.powered ? `<div class="mute noprint" style="text-align:center;padding:.6rem;font-size:10px">${esc(MODS.powered)}</div>` : ''}</div>
+    ${cn ? `<nav class="bottom cl5" aria-label="Main menu">${cn.bottom}</nav>` : `<nav class="bottom">${items.slice(0, 20).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav>`}</div>`;
   $$('[data-sa-toggle]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); try { localStorage.setItem('kc-sa-classic', saClassic() ? '0' : '1'); } catch (x) {} location.hash = '#/dashboard'; go(); }; });
   $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; if (o) $$('.side .tg').forEach((u) => { if (u !== t && !u.nextElementSibling.hidden) { u.nextElementSibling.hidden = true; u.setAttribute('aria-expanded', false); $('.car', u).textContent = '▸'; try { localStorage.setItem('kc-nav-' + u.dataset.g, '0'); } catch (e) {} } }); b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}

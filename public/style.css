@@ -950,3 +950,58 @@ td a:not(.btn):hover{text-decoration:underline}
  .main .card>table:has(th:nth-child(5)),.main .tw>table:has(th:nth-child(5)){min-width:620px}
 }
 @media print{.card{box-shadow:none}.overlay{backdrop-filter:none}}
+
+/* ===== Release 79m (23.12.2026): grouped menus, client menu, phone Case Diary, larger tap targets, Today counts. Styling only; nothing here hides a screen. ===== */
+/* sub-tab strip: a group menu ("Court tools", "Intake") sits after the daily screens, set apart by a hairline */
+.sn-row .sn-more{margin-left:var(--sp-2);padding-left:var(--sp-3);border-left:1px solid var(--line2)}
+.sn-row .sn-more+.sn-more{margin-left:0;border-left:0}
+.sn-sh-g{font-size:var(--fs-xs);font-weight:600;color:var(--navy);border-top:1px solid var(--line);margin-top:var(--sp-1);padding:var(--sp-3) .6rem var(--sp-1)}
+.sn-sheet .sn-sh-h+.sn-sh-g{border-top:0;margin-top:0}
+/* client menu: Home, Cases, Files, Messages, Fees */
+.cl-i{flex:none}
+.shell.cl .side a.cl-a{justify-content:flex-start;gap:10px}
+.shell.cl .side .ngrp.cl-g{display:flex;align-items:center;gap:10px;font:600 13.5px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#fff;padding:.9rem .8rem .25rem;cursor:default}
+.shell.cl .side .ngrp.cl-g .cl-i{color:var(--gold2)}
+.shell.cl .side a.cl-s{padding-left:2.5rem}
+.cl-sub{display:none}
+@media (max-width:820px){
+ .bottom.cl5{overflow:hidden}
+ .bottom.cl5 a{flex:1 1 0;min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:.3rem .1rem;font-size:var(--fs-xs);border-top:3px solid transparent}
+ .bottom.cl5 a.on{border-top-color:var(--gold)}
+ .bottom.cl5 a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .cl-sub{display:flex;gap:6px;padding:var(--sp-2) var(--sp-3);background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+ .cl-sub a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:var(--fs-md);color:var(--ink);text-decoration:none;white-space:nowrap}
+ .cl-sub a.on{background:var(--tint);border-color:var(--navy);color:var(--navy);font-weight:600}
+}
+/* phone Case Diary: the list first, then the case with a Back control (was a fixed 340px list box above the case) */
+.wsback{display:none}
+@media (max-width:900px){
+ .ws.ws-lst .wsl{height:auto;max-height:none}
+ .ws.ws-lst .wsq{flex-wrap:wrap}.ws.ws-lst .wsq input{min-width:150px}
+ .ws.ws-lst .wslist{overflow:visible}
+ .ws.ws-lst .wsr{display:none}
+ .ws.ws-det .wsl{display:none}
+ .wsback{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--sp-2);margin-bottom:var(--sp-1);font-weight:600;color:var(--navy);text-decoration:none}
+ .wsch{gap:6px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:var(--sp-2)}.wsch button{flex:none;min-height:40px;padding:0 14px;font-size:var(--fs-sm)}
+ #subtoday:has(~#view .ws-det){display:none}
+ .wsc2{padding:12px}
+}
+/* phones: the main link of a list row, and the row buttons of the Super Admin tables, are 40px targets (were 16 to 36px) */
+@media (max-width:820px){
+ .main ul.list>li>a,.main ul.list>li>span>a,.main ul.list>li>span>b>a{display:inline-flex;align-items:center;min-height:40px;margin:-7px 0}
+ .main ul.list>li>span>a+.mute:not(:empty){margin-top:-6px}
+ .main ul.list>li>span>.mute:empty{display:none}
+ .shell.sa #view td .btn.sm,.shell.sa #view .row .btn.sm{min-height:40px}
+ #rpbtns{flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;padding-bottom:var(--sp-1)}
+ #rpbtns a{flex:none;display:inline-flex;align-items:center;min-height:40px}
+ .main ul.list>li>.row>.btn.sm{min-height:40px}
+}
+/* Today counts: one slim row under the Home search box */
+.hs-trow{display:flex;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-2)}
+.hs-tc{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--sp-2);min-height:44px;padding:0 var(--sp-3);background:#fff;border:1px solid var(--line2);border-radius:var(--r);text-decoration:none;color:var(--ink);transition:border-color .12s}
+.hs-tc:hover{border-color:var(--navy)}
+.hs-tc:focus-visible{outline:0;box-shadow:var(--focus)}
+.hs-tc b{font-size:var(--fs-xl);line-height:1;color:var(--navy);font-variant-numeric:tabular-nums}
+.hs-tc span{font-size:var(--fs-sm);color:var(--mute);line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.hs-tc.z b{color:var(--mute);font-weight:500}
+@media (max-width:480px){.hs-tc{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:var(--sp-2) 10px}}
