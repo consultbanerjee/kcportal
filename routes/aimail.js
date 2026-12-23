@@ -138,9 +138,10 @@ function recoverStuck(tid) {
 async function sendDue(tid) {
   recoverStuck(tid);
   const due = db.prepare("SELECT * FROM mail_replies WHERE tenant_id=? AND status='scheduled' AND send_at<=? LIMIT 20").all(tid, new Date().toISOString());
-  for (const r of due) {
+  for (const r0 of due) {
     const pk = new Date().toISOString(); let delivered = false;
-    if (db.prepare("UPDATE mail_replies SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled'").run(pk, r.id).changes !== 1) continue;
+    if (db.prepare("UPDATE mail_replies SET status='sending', picked_at=?, attempts=attempts+1 WHERE id=? AND status='scheduled'").run(pk, r0.id).changes !== 1) continue;
+    const r = db.prepare('SELECT * FROM mail_replies WHERE id=?').get(r0.id) || r0;   // the text as it is now, not as it was when the list was read
     try {
       const m = r.mail_id ? db.prepare('SELECT * FROM mail_messages WHERE id=?').get(r.mail_id) : null;
       await M().send(conf(tid), { to: r.to_addr, subject: r.subject, text: r.body, inReplyTo: m && m.message_id, references: m && m.refs });

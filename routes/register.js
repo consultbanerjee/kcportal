@@ -74,7 +74,7 @@ module.exports = (app) => {
     const t = T(req), kind = ckind(req.body.kind), f = clean(req.body), clientId = L.int(req.body.client_id), matterId = L.int(req.body.matter_id);
     if (!clientOk(t, clientId)) return res.status(400).json({ error: 'Choose a client from the list.' });
     if (matterId && !matterOk(req, t, matterId)) return res.status(400).json({ error: 'Case not found.' });
-    if (!f.entry_date) f.entry_date = new Date().toISOString().slice(0, 10);
+    if (!f.entry_date) f.entry_date = new Date(Date.now() + 19800000).toISOString().slice(0, 10);   // IST
     let no = L.str(req.body.no, 80);
     if (no) { if (db.prepare('SELECT 1 FROM register WHERE tenant_id=? AND kind=? AND no=?').get(t, kind, no)) return res.status(409).json({ error: `${kind === 'in' ? 'Inward' : 'Outward'} No. ${no} is already used.` }); }
     else no = generate(t, kind, f.entry_date);
