@@ -15,6 +15,8 @@ const B = require('../lib/bare');
 const AU = require('../lib/actupload');
 const { db, audit, DATA_DIR } = require('../db');
 const ACT = require('./actsplit');
+const AM = require('../lib/actamend');
+const WATCH = require('./actamend');
 
 const HOLD = path.join(DATA_DIR, 'actupload', 'hold');
 const MAXB = 60 * 1024 * 1024, MAXPAGES = 2500, MAXHOLD = 3 * 1024 * 1024 * 1024;
@@ -26,6 +28,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS actupload_jobs (
   drive_state TEXT, drive_pdf TEXT, drive_txt TEXT, tries INTEGER DEFAULT 0, removed INTEGER DEFAULT 0, tenant_id INTEGER, user_id INTEGER,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
 db.exec('CREATE INDEX IF NOT EXISTS actupload_sha ON actupload_jobs(sha)');
+for (const c of ['kind TEXT', 'amend TEXT']) { try { db.exec('ALTER TABLE actupload_jobs ADD COLUMN ' + c); } catch (e) { /* already there */ } }
 try { db.prepare("UPDATE actupload_jobs SET status='queued' WHERE status='processing'").run(); } catch (e) { /* first run */ }
 
 const now = () => new Date().toISOString();
@@ -49,11 +52,14 @@ function uniqueShort(base, id) {
 }
 
 // publish sections into the Bare Acts library; an Act that already has text is backed up first
-function publishSections(j, row, sections, edition, verified) {
+function backupAct(row) {
   const existing = (B.readyMap()[row.id] || {}).act;
   if (existing) {
     try { const f = path.join(DATA_DIR, 'bare', row.id, 'act.json'); if (fs.existsSync(f)) fs.copyFileSync(f, f.replace(/\.json$/, '.bak-' + Date.now())); } catch (e) { /* the feed keeps its own .prev too */ }
   }
+}
+function publishSections(j, row, sections, edition, verified) {
+  backupAct(row);
   const out = B.feed({ act_id: row.id, node_id: 'act', status: 'published', verified_through: verified, as_on: verified, edition, expected_sections: sections.length,
     sections: sections.map((x) => ({ num: String(x.num), heading: String(x.heading || ''), part: '', text: String(x.text || ''), status: 'in_force', notes: [] })) });
   return out.sections;
@@ -92,17 +98,23 @@ async function finish(id, row, text, info, opts) {
   const r = ACT.store(short, text);
   upd(id, { act_id: row.id, short, title: row.name, candidates: null });
   step(id, 'split by the rules: ' + r.status + ', ' + r.sections.length + ' sections found');
+  let autoWhy = '';
   if (!opts.force && (rm || repealed)) {
-    upd(id, { status: 'needs_review', note: (rm ? 'This Act already has text in the library; nothing was replaced. ' : '') + (repealed ? 'The register shows this Act as repealed or no longer in force. ' : '') + 'Press Publish and replace to continue.' });
-    step(id, 'held for a person to confirm');
-    return;
+    // a newer consolidated text replaces the stored one by itself (the earlier text is backed up) unless the checks below say a person must look
+    const dec = rm ? AM.decide({ as_on: rm.as_on, count: rm.count }, { as_on: j.as_on, count: r.sections.length, split: r.status }, repealed) : { auto: false, why: '' };
+    if (!dec.auto) {
+      upd(id, { status: 'needs_review', note: (rm ? 'This Act already has text in the library; nothing was replaced. ' : '') + (repealed ? 'The register shows this Act as repealed or no longer in force. ' : '') + (dec.why && !repealed ? dec.why + ' ' : '') + 'Press Publish and replace to continue.' });
+      step(id, 'held for a person to confirm' + (dec.why ? ': ' + dec.why : ''));
+      return;
+    }
+    autoWhy = dec.why; step(id, 'newer text replaces the stored one automatically: ' + dec.why);
   }
   const asOn = j.as_on || null, verified = opts.verified || asOn || AU.istToday();
   const edition = 'Uploaded PDF' + (asOn ? ', as on ' + asOn : ', as-on date not stated in the file');
   if (r.status === 'draft-auto-pass' && !opts.whole) {
     const n = publishSections(j, row, r.sections, edition, verified);
     ACT.markPublished(short, row.id);
-    upd(id, { status: 'published', note: n + ' sections published' });
+    upd(id, { status: 'published', note: n + ' sections published' + (autoWhy ? ' (replaced automatically; the earlier text is kept as a backup)' : '') });
     step(id, 'published in the library: ' + n + ' sections, verified through ' + verified);
   } else if (!rm || opts.force) {
     const secs = AU.wholeSection(text);
@@ -116,6 +128,26 @@ async function finish(id, row, text, info, opts) {
   }
   audit(null, j.user_id || 0, 'actupload_publish', 'actupload', id, row.id, 'server');
   await driveCopy(id);
+}
+
+// an Amendment Act: find the Act it amends, read each change, show it against the current text and wait for ONE Super Admin approval (never applied by itself)
+const cap = (s, n) => (s == null ? s : String(s).length > n ? String(s).slice(0, n) + ' ...' : String(s));
+async function amendFlow(id, text, info, row) {
+  const rows = B.CEN_ROWS(), tgt = row ? [row] : AM.findTarget(rows, AM.target(text));
+  if (tgt.length !== 1) {
+    upd(id, { kind: 'amendment', status: 'needs_match', note: 'This is an Amendment Act. ' + (tgt.length ? 'Several Acts share the name it amends.' : 'The Act it amends could not be found in the register.') + ' Pick the Act it amends.', candidates: tgt.map((x) => ({ id: x.id, name: x.name, year: x.year, no: x.no })) });
+    step(id, 'Amendment Act: the Act it amends was not matched on its own'); return;
+  }
+  const act = tgt[0], cur = B.all(act.id), title = (info && info.title) || J(id).title || 'Amendment Act';
+  upd(id, { kind: 'amendment', act_id: act.id, short: 'Amendment-' + AU.shortName(title, J(id).year || ''), candidates: null });
+  if (!cur) { upd(id, { status: 'manual', note: 'This Amendment Act amends ' + act.name + ', which has no text in the library yet. Add the consolidated Act first, then upload this file again.' }); step(id, 'target Act has no text yet'); return; }
+  const ch = AM.parseChanges(text);
+  if (!ch.length) { upd(id, { status: 'manual', note: 'No changes could be read from this Amendment Act. Make the changes by hand.' }); step(id, 'no changes could be read'); return; }
+  const pv = AM.preview(cur.sections, ch), nOk = pv.filter((c) => c.ok).length, comm = AM.commencement(text);
+  const A = { target: { id: act.id, name: act.name }, comm, assent: AM.assentDate(text), n_ok: nOk, n_manual: pv.length - nOk,
+    changes: pv.map((c) => ({ id: c.id, op: c.op, section: c.section || c.anchor || null, ok: c.ok, why: c.why, find: cap(c.find, 300), repl: cap(c.repl, 300), before: cap(c.before, 2500), after: cap(c.after, 2500) })) };
+  upd(id, { status: 'amend_review', amend: A, note: 'Amends ' + act.name + ': ' + nOk + ' change(s) can be applied by the portal, ' + (pv.length - nOk) + ' to do by hand.' + (comm ? ' It comes into force by a separate notification or on different dates: check the commencement first.' : '') });
+  step(id, 'Amendment Act read: ' + pv.length + ' changes, ' + nOk + ' ready; waiting for one Super Admin approval');
 }
 
 async function runJob(id) {
@@ -135,6 +167,9 @@ async function runJob(id) {
     if (!q.ok) { upd(id, { status: 'needs_ocr', note: 'The text is not good enough to publish: ' + q.problems.join('; ') + '. Send a clean English PDF (the file is kept here).' }); return; }
     fs.mkdirSync(HOLD, { recursive: true });
     fs.writeFileSync(txtPath(id), zlib.gzipSync(Buffer.from(text, 'utf8')));
+    let kd = AM.kind(text, info); const m0 = kd === 'consolidated' ? null : AU.match(B.CEN_ROWS(), info); if (m0 && m0.ok) kd = 'consolidated'; upd(id, { kind: kd });
+    if (kd === 'repeal') { upd(id, { status: 'manual', note: 'This is a Repealing Act. The Acts it repeals are not changed by the portal; check them by hand.' }); step(id, 'Repealing Act: held for a person'); return; }
+    if (kd === 'amendment') { await amendFlow(id, text, info, null); return; }
     const m = AU.match(B.CEN_ROWS(), info);
     if (!m.ok) { upd(id, { status: 'needs_match', note: m.why + '. Pick the right Act below.', candidates: m.candidates.map((x) => ({ id: x.id, name: x.name, year: x.year, no: x.no })) }); step(id, 'Act not matched on its own: ' + m.why); return; }
     step(id, 'matched: ' + m.row.name + ' (' + m.why + ')');
@@ -149,7 +184,7 @@ module.exports = (app) => {
   const W = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: e.message || 'Acts upload error.' }); } };
   const bad = (m, s) => { const e = new Error(m); e.status = s || 400; throw e; };
   const pub = (j) => ({ id: j.id, name: j.name, size: j.size, pages: j.pages, status: j.status, note: j.note, act_id: j.act_id, title: j.title, act_no: j.act_no, year: j.year, as_on: j.as_on,
-    candidates: j.candidates ? JSON.parse(j.candidates) : [], steps: j.steps ? JSON.parse(j.steps) : [], drive_state: j.drive_state, tries: j.tries, removed: j.removed, created_at: j.created_at, updated_at: j.updated_at });
+    candidates: j.candidates ? JSON.parse(j.candidates) : [], steps: j.steps ? JSON.parse(j.steps) : [], drive_state: j.drive_state, tries: j.tries, removed: j.removed, kind: j.kind || 'consolidated', amend: j.amend ? JSON.parse(j.amend) : null, created_at: j.created_at, updated_at: j.updated_at });
 
   app.post('/api/actupload/up', SA, W(async (req, res) => {
     if (!/^application\/pdf/i.test(String(req.headers['content-type'] || ''))) bad('Send the file as a PDF.', 415);
@@ -159,7 +194,7 @@ module.exports = (app) => {
     if (buf.slice(0, 5).toString('latin1') !== '%PDF-') bad('This is not a PDF file.');
     if (holdBytes() + buf.length > MAXHOLD) bad('The holding area on the server is full. Clear the held files first.', 507);
     const sha = crypto.createHash('sha256').update(buf).digest('hex');
-    const dup = db.prepare("SELECT * FROM actupload_jobs WHERE sha=? AND status NOT IN ('failed','needs_ocr') ORDER BY id DESC LIMIT 1").get(sha);
+    const dup = db.prepare("SELECT * FROM actupload_jobs WHERE sha=? AND status NOT IN ('failed','needs_ocr','manual') ORDER BY id DESC LIMIT 1").get(sha);
     if (dup) return res.json({ ok: true, duplicate: true, job: pub(dup) });
     const name = String(req.headers['x-filename'] || 'act.pdf').replace(/[^\w .()-]/g, '').slice(0, 120) || 'act.pdf';
     const info = db.prepare('INSERT INTO actupload_jobs (sha,name,size,status,tenant_id,user_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').run(sha, name, buf.length, 'queued', req.user.tenant_id || 1, req.user.id, now(), now());
@@ -185,7 +220,7 @@ module.exports = (app) => {
     const text = zlib.gunzipSync(fs.readFileSync(txtPath(id))).toString('utf8');
     audit(null, req.user.id, 'actupload_assign', 'actupload', id, aid, L.ip(req));
     if (locks.has(id)) bad('Already running.', 409); locks.add(id);
-    try { upd(id, { status: 'processing', note: null }); await finish(id, row, text, {}, {}); } catch (e) { upd(id, { status: 'failed', note: String(e.message || e).slice(0, 200) }); } finally { locks.delete(id); }
+    try { upd(id, { status: 'processing', note: null }); if (j.kind === 'amendment') await amendFlow(id, text, { title: j.title }, row); else await finish(id, row, text, {}, {}); } catch (e) { upd(id, { status: 'failed', note: String(e.message || e).slice(0, 200) }); } finally { locks.delete(id); }
     res.json({ ok: true, job: pub(J(id)) });
   }));
 
@@ -202,9 +237,36 @@ module.exports = (app) => {
     res.json({ ok: true, job: pub(J(id)) });
   }));
 
+  // the ONE approval an Amendment Act needs: apply the readable changes to the current text (the earlier text is kept as a backup)
+  app.post('/api/actupload/:id/amend-approve', SA, W(async (req, res) => {
+    const id = +req.params.id, j = J(id), b = req.body || {}; if (!j) bad('No such job.', 404);
+    if (j.status !== 'amend_review' || !j.amend) bad('This job is not waiting for approval.', 409);
+    const A = JSON.parse(j.amend);
+    if (A.comm && !b.commencement_checked) bad('This Amendment Act comes into force by a separate notification or on different dates. Confirm that you have checked the commencement, or do not approve.', 409);
+    if (!fs.existsSync(txtPath(id))) bad('The held text is missing; upload the file again.', 410);
+    if (locks.has(id)) bad('Already running.', 409); locks.add(id);
+    try {
+      const text = zlib.gunzipSync(fs.readFileSync(txtPath(id))).toString('utf8'), cur = B.all(A.target.id); if (!cur) bad('The Act has no text in the library.', 409);
+      const sig = (a) => a.map((c) => c.id + ':' + c.ok + ':' + cap(c.after, 2500)).join('|');
+      if (sig(AM.preview(cur.sections, AM.parseChanges(text))) !== sig(A.changes)) bad('The Act text has changed since the changes were shown. Upload the Amendment Act again to review them afresh.', 409);
+      const label = (j.title || 'the Amendment Act') + (j.year ? '' : ''), out = AM.apply(cur.sections, AM.parseChanges(text), Array.isArray(b.skip) ? b.skip : [], label);
+      if (!out.applied.length) bad('Nothing could be applied; the changes need to be made by hand.', 409);
+      const full = new Map(cur.sections.map((s) => [String(s.num), s])), today = AU.istToday();
+      backupAct({ id: A.target.id });
+      B.feed({ act_id: A.target.id, node_id: 'act', status: 'published', verified_through: today, as_on: (!out.left.length && A.assent && A.assent > (cur.meta.as_on || '')) ? A.assent : (cur.meta.as_on || today), edition: 'Amended by ' + (j.title || 'Amendment Act'), expected_sections: out.sections.length,
+        sections: out.sections.map((x) => { const o = full.get(String(x.num)) || {}; return { num: String(x.num), heading: x.heading || o.heading || '', part: x.part || o.part || '', text: x.text, status: x.status || 'in_force', in_force_from: o.in_force_from || null, notes: o.notes || [] }; }) });
+      WATCH.markApplied(A.target.id, j.title || '', j.year || '');
+      upd(id, { status: 'amended', note: out.applied.length + ' change(s) applied to ' + A.target.name + (out.left.length ? '; ' + out.left.length + ' left to do by hand' : '') + '. The earlier text is kept as a backup.' });
+      step(id, 'approved by the Super Admin: ' + out.applied.length + ' applied, ' + out.left.length + ' left');
+      audit(null, req.user.id, 'actupload_amend_apply', 'actupload', id, A.target.id, L.ip(req));
+    } finally { locks.delete(id); }
+    await driveCopy(id);
+    res.json({ ok: true, job: pub(J(id)) });
+  }));
+
   app.post('/api/actupload/:id/retry', SA, W(async (req, res) => {
     const id = +req.params.id, j = J(id); if (!j) bad('No such job.', 404);
-    if (['published', 'published_whole'].includes(j.status)) { upd(id, { drive_state: 'pending', tries: 0 }); await driveCopy(id); }
+    if (['published', 'published_whole', 'amended'].includes(j.status)) { upd(id, { drive_state: 'pending', tries: 0 }); await driveCopy(id); }
     else if (['failed', 'needs_ocr', 'queued'].includes(j.status)) { if (!fs.existsSync(pdfPath(id))) bad('The held file is missing; upload it again.', 410); await runJob(id); }
     else bad('Nothing to retry for this job.', 409);
     res.json({ ok: true, job: pub(J(id)) });
@@ -212,7 +274,7 @@ module.exports = (app) => {
 
   app.delete('/api/actupload/:id', SA, W(async (req, res) => {
     const id = +req.params.id, j = J(id); if (!j) bad('No such job.', 404);
-    if (['published', 'published_whole'].includes(j.status) && j.drive_state !== 'ok') bad('The Drive copy is not done yet; retry it first so the file is not lost.', 409);
+    if (['published', 'published_whole', 'amended'].includes(j.status) && j.drive_state !== 'ok') bad('The Drive copy is not done yet; retry it first so the file is not lost.', 409);
     try { fs.rmSync(pdfPath(id), { force: true }); fs.rmSync(txtPath(id), { force: true }); } catch (e) { /* */ }
     db.prepare('DELETE FROM actupload_jobs WHERE id=?').run(id);
     audit(null, req.user.id, 'actupload_delete', 'actupload', id, j.name, L.ip(req));
@@ -223,7 +285,7 @@ module.exports = (app) => {
   const sweep = () => {
     try {
       for (const j of db.prepare("SELECT id FROM actupload_jobs WHERE status='queued' ORDER BY id LIMIT 3").all()) runJob(j.id).catch(() => {});
-      for (const j of db.prepare("SELECT id FROM actupload_jobs WHERE drive_state='pending' AND status IN ('published','published_whole') ORDER BY id LIMIT 3").all()) driveCopy(j.id).catch(() => {});
+      for (const j of db.prepare("SELECT id FROM actupload_jobs WHERE drive_state='pending' AND status IN ('published','published_whole','amended') ORDER BY id LIMIT 3").all()) driveCopy(j.id).catch(() => {});
     } catch (e) { /* next round */ }
   };
   setTimeout(sweep, 20000).unref(); setInterval(sweep, 600000).unref();
