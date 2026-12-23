@@ -91,7 +91,7 @@ for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], [
 }
 // 79m regrouping: Case Diary keeps 5 daily screens and puts the other 9 under "Court tools"; Communication = People, Messages, Intake. No screen is lost.
 const rawSubs = (id) => T7.TABS.find((t) => t.id === id).subs;
-ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 8, 'Case Diary still has 14 screens and Communication 8');
+ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 9, 'Case Diary still has 14 screens and Communication 9 (79s added the compliance register)');
 ok(rawSubs('dainandini').filter((s) => !s.more).map((s) => s.l).join() === 'Diary,Cases,Hearings,Calendar,Tasks', 'Case Diary strip: Diary, Cases, Hearings, Calendar, Tasks');
 ok(rawSubs('dainandini').filter((s) => s.more).length === 9 && rawSubs('dainandini').filter((s) => s.more).every((s) => s.g === 'Court tools'), 'the other 9 Case Diary screens are under Court tools');
 ok(rawSubs('sampark').filter((s) => s.g === 'Intake').map((s) => s.l).join() === 'Leads,Consultations', 'Leads and Consultations are under Intake');
