@@ -123,19 +123,47 @@ const rowOf = async (tid, m, labs) => ({
 });
 const FETCH_Q = { uid: true, flags: true, envelope: true, bodyStructure: true, internalDate: true, size: true, source: { start: 0, maxLength: 2500 } };
 
-// parsed full messages are kept for a short time so the body, pictures and attachments do not re-download
-const cache = new Map();
+// parsed full messages are kept so the body, pictures and attachments do not download again.
+// 79x: up to 200 messages or 150 MB for 30 minutes (was 40 for 10), so a mail opened or pre-read a while ago still opens at once.
+const cache = new Map(); let cacheBytes = 0;
+const CACHE_MS = 30 * 60000, CACHE_N = 200, CACHE_MAX = 150 * 1024 * 1024;
+const cacheDel = (k) => { const h = cache.get(k); if (h) { cacheBytes -= h.n; cache.delete(k); } };
 async function parsed(tid, cl, folder, uid) {
   const k = tid + '|' + folder + '|' + uid, hit = cache.get(k);
-  if (hit && Date.now() - hit.t < 10 * 60000) return hit.p;
+  if (hit && Date.now() - hit.t < CACHE_MS) return hit.p;
   const m = await inBox(cl, folder, () => cl.fetchOne(String(uid), { source: true, flags: true, uid: true }, { uid: true }));
   if (!m || !m.source) { const er = new Error('This message is no longer in the folder.'); er.status = 404; throw er; }
   const p = await require('mailparser').simpleParser(m.source);
   p._raw = m.source; p._flags = flagsArr(m.flags);
-  cache.set(k, { t: Date.now(), p }); if (cache.size > 40) cache.delete(cache.keys().next().value);
+  cacheDel(k); const n = m.source.length || 0; cache.set(k, { t: Date.now(), p, n }); cacheBytes += n;
+  while (cache.size > CACHE_N || (cacheBytes > CACHE_MAX && cache.size > 1)) cacheDel(cache.keys().next().value);
   return p;
 }
-const dropCache = (tid, folder) => { for (const k of cache.keys()) if (k.startsWith(tid + '|' + folder + '|')) cache.delete(k); };
+const cached = (tid, folder, uid) => { const h = cache.get(tid + '|' + folder + '|' + uid); return h && Date.now() - h.t < CACHE_MS ? h.p : null; };
+const dropCache = (tid, folder) => { for (const k of [...cache.keys()]) if (k.startsWith(tid + '|' + folder + '|')) cacheDel(k); };
+
+/* ---------- 79x: the last folder list and the last message lists, kept in the database ----------
+   The Mail screen is drawn from these at once (also straight after a restart) and the mail server is asked afterwards. Only this firm's rows are read: the firm id is part of the key. */
+db.exec('CREATE TABLE IF NOT EXISTS wm_snap (tenant_id INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (tenant_id, kind, key))');
+const snapGet = (tid, kind, key) => { const r = db.prepare('SELECT body, at FROM wm_snap WHERE tenant_id=? AND kind=? AND key=?').get(tid, kind, key); if (!r) return null; try { return { o: JSON.parse(r.body), at: r.at }; } catch (e) { return null; } };
+function snapPut(tid, kind, key, o) {
+  try {
+    db.prepare('INSERT INTO wm_snap(tenant_id,kind,key,body,at) VALUES (?,?,?,?,?) ON CONFLICT(tenant_id,kind,key) DO UPDATE SET body=excluded.body, at=excluded.at').run(tid, kind, key, JSON.stringify(o), new Date().toISOString());
+    if (kind === 'list') db.prepare("DELETE FROM wm_snap WHERE tenant_id=? AND kind='list' AND key NOT IN (SELECT key FROM wm_snap WHERE tenant_id=? AND kind='list' ORDER BY at DESC LIMIT 40)").run(tid, tid);
+  } catch (e) { console.error('webmail snapshot', e.message); }
+}
+// kept lists of one folder are corrected on the spot when mail is marked, moved or deleted there, so a kept list never shows what the user has just changed
+function snapEdit(tid, folder, fn) {
+  for (const r of db.prepare("SELECT key, body FROM wm_snap WHERE tenant_id=? AND kind='list'").all(tid)) {
+    if (r.key.split('\n')[0] !== folder) continue;
+    try { const o = JSON.parse(r.body); fn(o); db.prepare("UPDATE wm_snap SET body=? WHERE tenant_id=? AND kind='list' AND key=?").run(JSON.stringify(o), tid, r.key); } catch (e) { db.prepare("DELETE FROM wm_snap WHERE tenant_id=? AND kind='list' AND key=?").run(tid, r.key); }
+  }
+}
+const snapMark = (tid, folder, uids, ch) => { snapEdit(tid, folder, (o) => { for (const x of o.items || []) if (uids.includes(x.uid)) { if (ch.seen != null) x.seen = !!ch.seen; if (ch.flagged != null) x.flagged = !!ch.flagged; } }); if (String(folder).toUpperCase() === 'INBOX') require('../lib/mailhub').indexMark(tid, uids, ch); };
+const snapDrop = (tid, folder, uids) => { snapEdit(tid, folder, (o) => { const n = (o.items || []).length; o.items = (o.items || []).filter((x) => !uids.includes(x.uid)); o.total = Math.max(0, (o.total || 0) - (n - o.items.length)); }); if (String(folder).toUpperCase() === 'INBOX') require('../lib/mailhub').indexDrop(tid, uids); };
+// lists of every other folder of the firm are forgotten (mail arrived there, a mail was sent, a draft saved): they are read again when opened
+const snapForget = (tid, keepFolder) => { for (const r of db.prepare("SELECT key FROM wm_snap WHERE tenant_id=? AND kind='list'").all(tid)) { const f = r.key.split('\n')[0]; if (f !== keepFolder && f.toUpperCase() !== 'INBOX') db.prepare("DELETE FROM wm_snap WHERE tenant_id=? AND kind='list' AND key=?").run(tid, r.key); } };
+const listKey = (folder, page, per, f) => [folder, page, per, f || ''].join('\n');
 
 function blockedList(tid) { return db.prepare('SELECT email FROM wm_blocked WHERE tenant_id=?').all(tid).map((r) => r.email); }
 // 79r: a blocked entry is one whole address (name@firm.com) or one whole domain (@firm.com). It is compared exactly, after tidying both sides
@@ -261,7 +289,7 @@ const attOf = (r) => { try { const a = (JSON.parse(r.to_list) || {}).att; return
 function warmAll() {
   let rows = []; try { rows = db.prepare('SELECT id FROM tenants').all(); } catch (e) {}
   const FC = (global.__wmFC = global.__wmFC || new Map());
-  for (const r of rows) { try { if (ready(conf(r.id))) withImap(r.id, (cl) => folders(cl, true)).then((l) => FC.set(r.id, { t: Date.now(), list: l })).catch(() => {}); } catch (e) {} }
+  for (const r of rows) { try { if (ready(conf(r.id))) withImap(r.id, (cl) => folders(cl, true)).then((l) => { FC.set(r.id, { t: Date.now(), list: l }); snapPut(r.id, 'folders', '', l); }).catch(() => {}); } catch (e) {} }
 }
 function startWorker() { setTimeout(warmAll, 4000).unref(); setInterval(warmAll, 900000).unref(); setInterval(() => { sendDue().catch((e) => console.error('webmail outbox', e.message)); }, 30000).unref(); }
 
@@ -277,7 +305,11 @@ function htmlDoc(p, base, imgs) {
 module.exports = (app) => {
   // The folder list (with counts) is the slowest call to the mail server; keep it for 20 s, and forget it on any change.
   const FCACHE = (global.__wmFC = global.__wmFC || new Map());
-  app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET') FCACHE.clear(); next(); });
+  // 79x: a change by one firm marks only that firm's folder counts as old (they are still shown at once, and read again behind the screen)
+  app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET' && req.user && req.user.tenant_id) { const h = FCACHE.get(req.user.tenant_id); if (h) h.t = 0; } next(); });
+  const FBUSY = new Set();
+  const foldersNow = async (tid) => { const list = await withImap(tid, (cl) => folders(cl, true)); FCACHE.set(tid, { t: Date.now(), list }); snapPut(tid, 'folders', '', list); return list; };
+  const foldersBehind = (tid) => { if (FBUSY.has(tid)) return; FBUSY.add(tid); foldersNow(tid).catch(() => {}).then(() => FBUSY.delete(tid)); };
   const T = (req) => req.user.tenant_id;
   const Ctl = () => require('./control');
   const allowed = (u) => u && ['admin', 'advocate', 'staff'].includes(u.role) && (u.role === 'admin' || Ctl().canUse(u, 'email') || Ctl().canUse(u, 'mailout'));
@@ -288,6 +320,7 @@ module.exports = (app) => {
   }];
   const fail = (res, e) => res.status(e.status || 502).json({ error: e.status ? e.message : 'Mail server: ' + String((e && e.message) || e).slice(0, 160) });
   const W = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { fail(res, e); } };
+  app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET' && req.user && req.user.tenant_id && !/^\/(flags|move|delete|empty|settings|label|labels|templates)(\/|$)/.test(req.path)) { const t = req.user.tenant_id; res.on('finish', () => { try { snapForget(t, null); } catch (e) { /* the lists are simply read again */ } }); } next(); });
   const multer = require('multer');
   const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 20 } });
   const upMw = (req, res, next) => up.array('files', 20)(req, res, (e) => (e ? res.status(400).json({ error: e.code === 'LIMIT_FILE_SIZE' ? 'An attachment is larger than 25 MB.' : 'Could not read the attachments.' }) : next()));
@@ -315,15 +348,18 @@ module.exports = (app) => {
   /* folders */
   app.get('/api/wm/folders', gate, W(async (req, res) => {
     const tid = T(req), hit = FCACHE.get(tid), fresh = req.query.fresh === '1';
-    const age = hit ? Date.now() - hit.t : 1e9;
-    let list;
-    if (!fresh && hit && age < 20000) list = hit.list;
-    else if (!fresh && hit && age < 1800000) {
-      list = hit.list;
-      if (!hit.r) { hit.r = 1; withImap(tid, (cl) => folders(cl, true)).then((l) => FCACHE.set(tid, { t: Date.now(), list: l })).catch(() => {}).then(() => { hit.r = 0; }); }
-    } else { list = await withImap(tid, (cl) => folders(cl, true)); FCACHE.set(tid, { t: Date.now(), list }); }
+    let list, stale = false;
+    if (fresh) list = await foldersNow(tid);
+    else if (hit && Date.now() - hit.t < 20000) list = hit.list;
+    else {
+      // 79x: never wait for the mail server here. Show the last known folders (memory, else the database, else the Inbox from the portal's own copy) and read the mail server behind the screen.
+      const s = hit ? hit.list : (snapGet(tid, 'folders', '') || {}).o;
+      if (Array.isArray(s) && s.length) list = s;
+      else { const n = db.prepare('SELECT COUNT(*) n, COALESCE(SUM(seen=0),0) u FROM mail_inbox WHERE tenant_id=? AND uidv=?').get(tid, AI.getS(tid, 'mh_in_uv', '')); list = [{ path: 'INBOX', name: 'Inbox', special: 'inbox', delim: '/', unseen: n.u, total: n.n }]; }
+      stale = true; foldersBehind(tid);
+    }
     const sched = db.prepare("SELECT COUNT(*) n FROM wm_outbox WHERE tenant_id=? AND status IN ('scheduled','failed')").get(tid).n + db.prepare("SELECT COUNT(*) n FROM mail_replies WHERE tenant_id=? AND status='scheduled'").get(tid).n;
-    res.json({ folders: list, scheduled: sched });
+    res.json({ folders: list, scheduled: sched, stale: stale || undefined });
   }));
   app.post('/api/wm/folder', gate, W(async (req, res) => {
     const name = L.str(req.body.name, 80).replace(/[\\"*%]/g, ''); if (!L.must(res, name, 'Enter a folder name.')) return;
@@ -349,26 +385,32 @@ module.exports = (app) => {
     audit(T(req), req.user.id, 'mail_folder_delete', 'mail', null, p, L.ip(req)); res.json({ ok: true });
   }));
 
-  /* instant list: serve the last list at once, refresh it in the background */
-  const LC = (global.__wmLC = global.__wmLC || new Map());
-  app.use('/api/wm', (req, res, next) => { if (req.method !== 'GET') { LC.clear(); res.on('finish', () => LC.clear()); } next(); });
-  app.get('/api/wm/list', gate, (req, res, next) => {
-    const key = T(req) + '|' + req.originalUrl, c = LC.get(key);
-    const cap = () => { const oj = res.json.bind(res); res.json = (o) => { if (res.statusCode === 200) { if (LC.size > 200) LC.clear(); LC.set(key, { t: Date.now(), o }); } return oj(o); }; };
-    if (req.headers['x-wm-bg'] || !c || Date.now() - c.t > 1800000) { cap(); return next(); }
-    res.json(c.o);
-    if (Date.now() - c.t > 3000 && !c.r) {
-      c.r = 1;
-      const rq = require('http').request({ host: '127.0.0.1', port: process.env.PORT || 3000, path: req.originalUrl, headers: { cookie: req.headers.cookie || '', 'x-wm-bg': '1' } }, (r) => { r.resume(); r.on('end', () => { c.r = 0; }); });
-      rq.on('error', () => { c.r = 0; }); rq.setTimeout(30000, () => rq.destroy()); rq.end();
-    }
-  });
-
-  /* message list */
+  /* message list.
+     79x: opening is instant. Without fresh=1 the answer comes from the database: the last list of that folder, and for the first page of the Inbox also the
+     portal's own copy of the Inbox (kept up to date by the timer in lib/mailhub.js), so new mail shows at once. It is marked stale:true and the screen then asks
+     again with fresh=1, which reads the mail server and renews what is kept. A search is always read from the mail server. */
+  const decorate = (tid, out) => {
+    const ids = out.items.map((x) => x.message_id).filter(Boolean), labs = labelsFor(tid, ids);
+    out.items.forEach((x) => { x.labels = labs[x.message_id] || []; delete x.ai; });
+    // AI notes (triage) for the Inbox
+    if (ids.length) { const ai = db.prepare(`SELECT message_id, needs_human, urgency, summary FROM mail_messages WHERE tenant_id=? AND message_id IN (${ids.map(() => '?').join(',')})`).all(tid, ...ids); const by = Object.fromEntries(ai.map((a) => [a.message_id, a])); out.items.forEach((x) => { const a = by[x.message_id]; if (a) x.ai = { needs_human: !!a.needs_human, urgent: a.urgency === 'high' }; }); }
+    return out;
+  };
   app.get('/api/wm/list', gate, W(async (req, res) => {
     const tid = T(req), q = L.str(req.query.q, 200), f = L.str(req.query.f, 20), page = Math.max(1, L.int(req.query.page, 1)), per = Math.min(100, Math.max(10, L.int(req.query.per, 50)));
-    let folder = L.str(req.query.folder, 300) || 'INBOX'; const starred = folder === '__starred';
+    let folder = L.str(req.query.folder, 300) || 'INBOX'; const starred = folder === '__starred', key = listKey(folder, page, per, f);
     if (starred) folder = 'INBOX';
+    const inboxTop = !starred && folder.toUpperCase() === 'INBOX' && page === 1 && !f && !q;
+    if (!q && req.query.fresh !== '1') {
+      const s = snapGet(tid, 'list', key); let out = s ? s.o : null;
+      if (inboxTop) {
+        const ix = require('../lib/mailhub').indexItems(tid, per);
+        if (!out && ix) out = { total: ix.total, page, per, items: ix.items };
+        else if (out && ix) { const top = out.items.reduce((m, x) => Math.max(m, x.uid), 0), newer = ix.items.filter((x) => x.uid > top); if (newer.length) { out.items = [...newer, ...out.items].slice(0, per); out.total = (out.total || 0) + newer.length; } }
+      }
+      if (out && Array.isArray(out.items)) return res.json({ ...decorate(tid, out), stale: true, kept_at: s ? s.at : null });
+    }
+    let uv = '', exists0 = 0;
     const out = await withImap(tid, async (cl) => {
       // blocked senders: anything new from them in the Inbox goes to Spam
       if (folder.toUpperCase() === 'INBOX' && page === 1 && !q) {
@@ -379,7 +421,7 @@ module.exports = (app) => {
         }
       }
       return inBox(cl, folder, async () => {
-        const exists = cl.mailbox.exists || 0; let rows = [], total = exists;
+        const exists = cl.mailbox.exists || 0; let rows = [], total = exists; uv = String(cl.mailbox.uidValidity || ''); exists0 = exists;
         const crit = {}; if (q) crit.or = [{ from: q }, { to: q }, { subject: q }, { body: q }];
         if (f === 'unread') crit.seen = false; if (f === 'starred' || starred) crit.flagged = true;
         if (Object.keys(crit).length || f === 'attach') {
@@ -392,25 +434,22 @@ module.exports = (app) => {
           if (hi >= 1) for await (const m of cl.fetch(`${lo}:${hi}`, FETCH_Q)) rows.push(m);
         }
         rows.sort((a, b) => b.uid - a.uid);
-        const labs = labelsFor(tid, rows.map((m) => (m.envelope && m.envelope.messageId) || ''));
-        const items = []; for (const m of rows) items.push(await rowOf(tid, m, labs));
+        const items = []; for (const m of rows) items.push(await rowOf(tid, m, null));
         return { total, page, per, items };
       });
     });
-    // AI notes (triage) for the Inbox
-    const ids = out.items.map((x) => x.message_id).filter(Boolean);
-    if (ids.length) { const ai = db.prepare(`SELECT message_id, needs_human, urgency, summary FROM mail_messages WHERE tenant_id=? AND message_id IN (${ids.map(() => '?').join(',')})`).all(tid, ...ids); const by = Object.fromEntries(ai.map((a) => [a.message_id, a])); out.items.forEach((x) => { const a = by[x.message_id]; if (a) x.ai = { needs_human: !!a.needs_human, urgent: a.urgency === 'high' }; }); }
-    res.json(out);
+    if (!q) snapPut(tid, 'list', key, out);
+    if (inboxTop) require('../lib/mailhub').indexSync(tid, uv, out.items, exists0 <= per);
+    res.json(decorate(tid, out));
   }));
 
   /* one message */
   app.get('/api/wm/msg', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.query.folder, 300), uid = L.int(req.query.uid); if (!L.must(res, folder && uid, 'Message not found.')) return;
-    const p = await withImap(tid, async (cl) => {
-      const x = await parsed(tid, cl, folder, uid);
-      if (!x._flags.includes('\\Seen') && req.query.peek !== '1') { await inBox(cl, folder, () => cl.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })).catch(() => {}); x._flags.push('\\Seen'); }
-      return x;
-    });
+    const p = cached(tid, folder, uid) || await withImap(tid, (cl) => parsed(tid, cl, folder, uid));   // a mail already read or pre-read is answered without touching the mail server
+    // 79x: the mail is shown first; marking it as read on the mail server follows behind and no longer holds up the answer
+    if (!p._flags.includes('\\Seen') && req.query.peek !== '1') { p._flags.push('\\Seen'); snapMark(tid, folder, [uid], { seen: true }); const fh = FCACHE.get(tid); if (fh) fh.t = 0;
+      withImap(tid, (cl) => inBox(cl, folder, () => cl.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true }))).catch(() => {}); }
     const mid = p.messageId || '', ai = mid ? db.prepare('SELECT id, summary, needs_human, urgency, category FROM mail_messages WHERE tenant_id=? AND message_id=?').get(tid, mid) : null;
     const aiDraft = ai ? db.prepare("SELECT id, subject, body, status FROM mail_replies WHERE mail_id=? AND status IN ('draft','scheduled') ORDER BY id DESC LIMIT 1").get(ai.id) : null;
     const hv = (h) => { const v = p.headers.get(h); return v ? (v.text || v.value || String(v)) : ''; };
@@ -432,7 +471,7 @@ module.exports = (app) => {
   app.get('/api/wm/html', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.query.folder, 300), uid = L.int(req.query.uid);
     if (!folder || !uid) return res.status(400).json({ error: 'Choose a message first.' });
-    const p = await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
+    const p = cached(tid, folder, uid) || await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
     const imgs = req.query.img === '1';
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Frame-Options': 'SAMEORIGIN',
       'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:${imgs ? ' https: http:' : ''}; font-src data:${imgs ? ' https:' : ''}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-popups allow-popups-to-escape-sandbox allow-same-origin` });
@@ -441,7 +480,7 @@ module.exports = (app) => {
   app.get('/api/wm/att', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.query.folder, 300), uid = L.int(req.query.uid);
     if (!folder || !uid) return res.status(400).json({ error: 'Choose a message first.' });
-    const p = await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
+    const p = cached(tid, folder, uid) || await withImap(tid, (cl) => parsed(tid, cl, folder, uid));
     const list = p.attachments || [], cid = L.str(req.query.cid, 300);
     const a = cid ? list.find((x) => x.cid === cid || (x.contentId || '').replace(/[<>]/g, '') === cid) : list[L.int(req.query.i, -1)];
     if (!a) return res.status(404).json({ error: 'Attachment not found.' });
@@ -511,7 +550,7 @@ module.exports = (app) => {
     if (req.body.seen != null) (req.body.seen ? add : rem).push('\\Seen');
     if (req.body.flagged != null) (req.body.flagged ? add : rem).push('\\Flagged');
     await withImap(tid, (cl) => inBox(cl, folder, async () => { if (add.length) await cl.messageFlagsAdd(uids.join(','), add, { uid: true }); if (rem.length) await cl.messageFlagsRemove(uids.join(','), rem, { uid: true }); }));
-    uids.forEach((u) => cache.delete(tid + '|' + folder + '|' + u)); res.json({ ok: true });
+    uids.forEach((u) => cacheDel(tid + '|' + folder + '|' + u)); snapMark(tid, folder, uids, { seen: req.body.seen, flagged: req.body.flagged }); res.json({ ok: true });
   }));
   app.post('/api/wm/move', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.body.folder, 300), uids = uidsOf(req.body), to = L.str(req.body.to, 300); if (!L.must(res, folder && uids.length && to, 'Select a message and a folder.')) return;
@@ -520,7 +559,7 @@ module.exports = (app) => {
       if (dest === folder) return;
       await inBox(cl, folder, () => cl.messageMove(uids.join(','), dest, { uid: true }));
     });
-    dropCache(tid, folder); audit(tid, req.user.id, 'mail_move', 'mail', null, `${uids.length} → ${to}`, L.ip(req)); res.json({ ok: true });
+    dropCache(tid, folder); snapDrop(tid, folder, uids); snapForget(tid, folder); audit(tid, req.user.id, 'mail_move', 'mail', null, `${uids.length} → ${to}`, L.ip(req)); res.json({ ok: true });
   }));
   app.post('/api/wm/delete', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.body.folder, 300), uids = uidsOf(req.body); if (!L.must(res, folder && uids.length, 'Select a message.')) return;
@@ -530,7 +569,7 @@ module.exports = (app) => {
       if (f && (f.special === 'trash' || f.special === 'spam' || f.special === 'drafts' && req.body.draft)) { forever = true; await inBox(cl, folder, () => cl.messageDelete(uids.join(','), { uid: true })); }
       else { const tr = await specialPath(cl, 'trash', true); await inBox(cl, folder, () => cl.messageMove(uids.join(','), tr, { uid: true })); }
     });
-    dropCache(tid, folder); audit(tid, req.user.id, forever ? 'mail_delete_forever' : 'mail_trash', 'mail', null, `${uids.length} in ${folder}`, L.ip(req)); res.json({ ok: true, forever });
+    dropCache(tid, folder); snapDrop(tid, folder, uids); snapForget(tid, folder); audit(tid, req.user.id, forever ? 'mail_delete_forever' : 'mail_trash', 'mail', null, `${uids.length} in ${folder}`, L.ip(req)); res.json({ ok: true, forever });
   }));
   app.post('/api/wm/empty', gate, W(async (req, res) => {
     const tid = T(req), folder = L.str(req.body.folder, 300);
@@ -538,7 +577,7 @@ module.exports = (app) => {
       const f = (await folders(cl, true)).find((x) => x.path === folder); if (!f || !['trash', 'spam'].includes(f.special)) { const e = new Error('Only Trash and Spam can be emptied.'); e.status = 400; throw e; }
       if (f.total) await inBox(cl, folder, () => cl.messageDelete('1:*'));
     });
-    dropCache(tid, folder); audit(tid, req.user.id, 'mail_empty', 'mail', null, folder, L.ip(req)); res.json({ ok: true });
+    dropCache(tid, folder); db.prepare("DELETE FROM wm_snap WHERE tenant_id=? AND kind='list'").run(tid); audit(tid, req.user.id, 'mail_empty', 'mail', null, folder, L.ip(req)); res.json({ ok: true });
   }));
 
   /* labels */
@@ -695,4 +734,4 @@ module.exports = (app) => {
     res.json({ body: AI.textOf(r) });
   }));
 };
-Object.assign(module.exports, { fileSent, specialPath, startWorker, sendDue, setImap, setSmtp, withImap, folders, normAddr, blockMatch, exactBlockedUids, stripBcc, envOf, bccOwner, saveBcc, buildRaw, recoverStuck });
+Object.assign(module.exports, { rowOf, FETCH_Q, snapGet, snapPut, cached, fileSent, specialPath, startWorker, sendDue, setImap, setSmtp, withImap, folders, normAddr, blockMatch, exactBlockedUids, stripBcc, envOf, bccOwner, saveBcc, buildRaw, recoverStuck });
