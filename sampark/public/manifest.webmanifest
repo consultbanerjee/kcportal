@@ -1,11 +1,11 @@
 {
   "name": "Sampark",
   "short_name": "Sampark",
-  "description": "Simple one-to-one chat with files, KC LEGAL assistant and appointment booking",
+  "description": "Simple one-to-one chat with photos, files and voice notes",
   "start_url": "app/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eef2f7",
-  "theme_color": "#0b2a5b",
+  "background_color": "#f0f2f5",
+  "theme_color": "#075e54",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

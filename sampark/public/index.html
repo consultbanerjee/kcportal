@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sampark — simple one-to-one chat by Vakpati</title>
-<meta name="description" content="Sampark is a simple, private one-to-one chat: messages, files, and a KC LEGAL assistant for first legal questions and appointment booking. Free.">
-<meta name="theme-color" content="#0b2a5b">
+<title>Sampark — simple one-to-one chat</title>
+<meta name="description" content="Sampark is a simple, private one-to-one chat: messages, photos, files and voice notes, with an office assistant for first questions and appointment booking. Free.">
+<meta name="theme-color" content="#075e54">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <style>
-:root{--navy:#0b2a5b;--blue:#1d4f9c;--gold:#c9a227;--ink:#17202e;--mute:#5b6576;--line:#e3e8f0;--bg:#f4f6fa}
+:root{--navy:#075e54;--blue:#128c7e;--gold:#c9a227;--ink:#17202e;--mute:#5b6576;--line:#e3e8f0;--bg:#f4f6fa}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:16px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 a{color:var(--blue);text-decoration:none}
@@ -40,10 +40,10 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 34px
 <header class="hero">
   <img src="icon.svg" alt="Sampark logo" width="84" height="84">
   <h1>Sampark</h1>
-  <p>Simple, private one-to-one chat. Talk to people, send files, and ask KC LEGAL your first legal questions or book an appointment — all in one place. Free.</p>
+  <p>Simple, private one-to-one chat. Talk to people, send photos, files and voice notes, and ask <span class="ofc">the office</span> your first questions or book an appointment — all in one place. Free.</p>
   <div class="cta">
     <a class="btn" href="app/">Open Sampark</a>
-    <button class="btn w" id="chatKc" type="button">Chat with KC LEGAL</button>
+    <button class="btn w" id="chatKc" type="button">Chat with <span class="ofc">the office</span></button>
     <button class="btn o" id="install" type="button">Install on this device</button>
   </div>
 </header>
@@ -51,12 +51,12 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 34px
   <section class="card">
     <h2>What Sampark does</h2>
     <div class="grid">
-      <div class="f"><div class="e">💬</div><b>One-to-one chat</b><p>Message anyone on Sampark by their mobile number. Live delivery, typing indicator and unread counts.</p></div>
-      <div class="f"><div class="e">📎</div><b>Send files</b><p>Photos, PDFs and documents up to 15 MB. Images open right in the chat.</p></div>
-      <div class="f"><div class="e">⚖️</div><b>KC LEGAL assistant</b><p>Ask first legal questions any time. The assistant replies at once; an advocate follows up where professional judgement is needed.</p></div>
+      <div class="f"><div class="e">💬</div><b>One-to-one chat</b><p>Message anyone on Sampark by their mobile number. Sent, delivered and read ticks, typing, online and last seen, reply, forward, edit and delete.</p></div>
+      <div class="f"><div class="e">📎</div><b>Send files</b><p>Photos, videos, voice notes, PDFs and documents up to 1 GB each. Photos open right in the chat.</p></div>
+      <div class="f"><div class="e">⚖️</div><b><span class="ofc">Office</span> assistant</b><p>Ask first legal questions any time. The assistant replies at once; an advocate follows up where professional judgement is needed.</p></div>
       <div class="f"><div class="e">📅</div><b>Book appointments</b><p>Book a paid online consultation from inside the chat: choose a slot, pay and get the receipt.</p></div>
-      <div class="f"><div class="e">🏛️</div><b>Built into our websites</b><p>On kclegal.us and our other sites, the chat bubble connects you only to that office, for that purpose.</p></div>
-      <div class="f"><div class="e">🖥️</div><b>Portal ready</b><p>Signed in to the Vakpati portal? Open Sampark from the top-right tab — no new password, like web WhatsApp.</p></div>
+      <div class="f"><div class="e">🏛️</div><b>Built into our websites</b><p>On a website that carries Sampark, the chat bubble connects you only to that office, for that purpose.</p></div>
+      <div class="f"><div class="e">🖥️</div><b>Portal ready</b><p>Signed in to the portal? Open Sampark from the Communication tab — no new password.</p></div>
     </div>
     <div class="two">
       <div class="dl"><h3>Kept simple on purpose</h3><ul class="yes"><li>One person to one person</li><li>Files and photos</li><li>Assistant for legal questions and booking</li><li>No ads</li></ul></div>
@@ -68,16 +68,21 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:10px 16px 34px
     <h2>Get Sampark</h2>
     <div class="two">
       <div class="dl"><h3>Web and installable app</h3><p>Works in any modern browser on computer or phone. Use “Install on this device” to add it to your home screen or desktop like an app.</p><a class="btn" style="color:var(--navy)" href="app/">Open Sampark Web</a></div>
-      <div class="dl"><h3>Android app <span class="soon">Coming soon</span></h3><p>A free Android app on the Google Play Store, with notifications. Until then, install the web app on your Android phone from Chrome.</p><button class="btn w" style="border:1px solid var(--line)" id="install2" type="button">Install from Chrome now</button></div>
+      <div class="dl"><h3>Android app <span class="soon">Coming soon</span></h3><p>A free Android app, with notifications. Until then, install the web app on your Android phone from Chrome.</p><button class="btn w" style="border:1px solid var(--line)" id="install2" type="button">Install from Chrome now</button></div>
     </div>
-    <p style="color:var(--mute);font-size:13.5px;margin-top:16px">For law firms and organisations: Sampark can be added to your own website and portal, limited to chats with your office. Ask KC LEGAL in the chat for details.</p>
+    <p style="color:var(--mute);font-size:13.5px;margin-top:16px">For law firms and organisations: Sampark can be added to your own website and portal, limited to chats with your office. Ask in the chat for details.</p>
   </section>
 </main>
-<footer>Sampark by Vakpati Labs · <a href="https://vakpatilabs.com">vakpatilabs.com</a></footer>
+<footer>Sampark · free one-to-one chat</footer>
 <script>
 (function () {
   var base = location.pathname.indexOf('/sampark') === 0 ? '/sampark' : '';
-  var sc = document.createElement('script'); sc.src = base + '/widget.js?site=kclegal'; sc.defer = true; document.body.appendChild(sc);
+  // the office named on this page comes from the service settings (first office open to app users)
+  fetch(base + '/api/sites').then(function (r) { return r.json(); }).then(function (l) {
+    if (!l || !l[0]) { document.getElementById('chatKc').style.display = 'none'; return; }
+    [].forEach.call(document.querySelectorAll('.ofc'), function (x) { x.textContent = l[0].title; });
+    var sc = document.createElement('script'); sc.src = base + '/widget.js?site=' + encodeURIComponent(l[0].key); sc.defer = true; document.body.appendChild(sc);
+  }).catch(function () { document.getElementById('chatKc').style.display = 'none'; });
   document.getElementById('chatKc').onclick = function () { var t = setInterval(function () { var h = [].find.call(document.body.children, function (x) { return x.shadowRoot; }); if (h) { clearInterval(t); var b = h.shadowRoot.querySelector('.b'), p = h.shadowRoot.querySelector('.p'); if (!p.classList.contains('o')) b.click(); } }, 150); setTimeout(function () { clearInterval(t); }, 5000); };
   var dp = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; });
   function inst() { if (dp) { dp.prompt(); dp = null; } else alert('To install: open this page in Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home screen”. On iPhone: Share → Add to Home Screen.'); }
