@@ -92,7 +92,6 @@ const TABS7 = (function () {
       { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 }] },   // 79k: the Translation (soon) stub is hidden until it is built
     { id: 'sampark', en: 'Communication', short: 'Connect', icon: 'M4 5h16v10H9l-5 4z', subs: [
       { h: '#/clients', l: 'Clients', own: ['/clients', '/client', '/consents', '/conflicts'], need: 'clients', also: [['#/clients', 'Clients'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']], g: 'People' },
-      { h: '#/compliance', l: 'परार्थ', own: ['/compliance'], need: 'compliance', g: 'People' },   // 79s: compliance register for clients
       { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailai', 'AI replies', 'mailai']], g: 'Messages' },
       { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']], g: 'Messages' },
       { h: '#/chats', l: 'Website chat', own: ['/chats', '/chat', '/tickets', '/ticket', '/chatfaq'], need: 'office', fromAlso: 1, also: [['#/chats', 'Chats', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/chatfaq', 'Chatbot answers', 'pro']], g: 'Messages' },
@@ -100,6 +99,9 @@ const TABS7 = (function () {
       { h: '#/addressbook', l: 'Contacts', own: ['/addressbook'], need: 'pro', g: 'People' },
       { h: '#/leads', l: 'Leads', own: ['/leads', '/lead', '/followups'], need: 'leads', more: 1, also: [['#/leads', 'Leads'], ['#/followups', 'Follow-ups']], g: 'Intake' },
       { h: '#/appointments', l: 'Consultations', own: ['/appointments', '/meeting'], need: 'appointments', more: 1, g: 'Intake' }] },
+    // 79t: Compliance has its own tab straight after Communication; the Super Admin switches it per firm (module key compliance); Indian name in SECTIONS (parartha)
+    { id: 'parartha', en: 'Compliance', short: 'Comply', icon: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', subs: [
+      { h: '#/compliance', l: 'Compliance', own: ['/compliance'], need: 'compliance', also: [['#/compliance', 'Areas'], ['#/compliance/register', 'Client register']] }] },
     { id: 'lekha', en: 'Accounts', short: 'Accounts', icon: 'M4 6h16v12H4zM4 10h16M8 15h3', subs: [
       { h: '#/accounts', l: 'Accounts', own: ['/accounts', '/billing', '/invoice', '/receipt', '/auditpack', '/pay-us'], need: 'accounts' },
       { h: '#/time', l: 'Time', own: ['/time'], need: 'time' }] },   // 79k: the Collect fees (soon) stub is hidden until it is built
@@ -144,7 +146,7 @@ const TABS7 = (function () {
   }
   // 5-slot phone bar (below 400px): Home, then Case Diary, Judgment, Documents when visible (else the next tabs), then More
   function bottom5(tabs) {
-    const pref = ['dainandini', 'nirnay', 'kosh', 'sampark', 'lekha', 'vidhi', 'sanchalan'];
+    const pref = ['dainandini', 'nirnay', 'kosh', 'sampark', 'parartha', 'lekha', 'vidhi', 'sanchalan'];
     const sorted = pref.map((id) => tabs.find((t) => t.id === id)).filter(Boolean);
     return { main: sorted.slice(0, 3), rest: tabs.filter((t) => !sorted.slice(0, 3).includes(t)) };
   }
