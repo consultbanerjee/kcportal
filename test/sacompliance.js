@@ -11,12 +11,16 @@ function client() { let cookie = ''; return async (method, url, body, raw) => { 
 const signup = async (c, email, pw) => { const row = db.prepare('SELECT invite_token t FROM users WHERE email=?').get(email); await c('POST', '/api/invite/' + row.t, { password: pw }); return c('POST', '/api/login', { email, password: pw }); };
 const P = '/api/compliance';
 (async () => {
-  ok(SA.MODULES.some((m) => m[0] === 'compliance' && /परार्थ/.test(m[1])), 'the module is in the plan modules list under its name');
+  ok(SA.MODULES.some((m) => m[0] === 'compliance' && /^Compliance/.test(m[1]) && !/[\u0900-\u097f]/.test(m[1])), 'the module is in the plan modules list under its English name');
   ok(Object.values(SA.PLANS).every((p) => !p.off.includes('compliance')), 'no plan preset switches it off');
   const tabs = fs.readFileSync(path.join(__dirname, '..', 'private', 'views-tabs.js'), 'utf8'), appjs = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8'), view = fs.readFileSync(path.join(__dirname, '..', 'private', 'views-compliance.js'), 'utf8');
-  ok(/compliance: \(c\) => PRO\.includes\(c\.role\) && c\.mod\('compliance'\)/.test(tabs) && /h: '#\/compliance', l: 'परार्थ', own: \['\/compliance'\], need: 'compliance'/.test(tabs), '7-tab menu entry depends on the switch');
-  ok(/mod\('compliance'\)\) n\.push\(\['#\/compliance'/.test(appjs), 'old menu entry depends on the switch');
-  ok(/परार्थ/.test(view) && /Compliance for clients/.test(view), 'the screen carries the name and its English line');
+  ok(/compliance: \(c\) => PRO\.includes\(c\.role\) && c\.mod\('compliance'\)/.test(tabs) && /id: 'parartha', en: 'Compliance'/.test(tabs) && /own: \['\/compliance'\], need: 'compliance'/.test(tabs), '7-tab menu: own tab, depends on the switch');
+  const T7 = require('../private/views-tabs.js'), ids = (off) => T7.build({ role: 'admin', FEAT: {}, mod: (k) => !off.includes(k) }).map((t) => t.id);
+  ok(ids([]).indexOf('parartha') === ids([]).indexOf('sampark') + 1 && !ids(['compliance']).includes('parartha') && ids(['compliance']).length === ids([]).length - 1, 'the tab sits straight after Communication and disappears when the module is off');
+  ok(['advocate', 'staff'].every((r) => T7.build({ role: r, FEAT: {}, mod: () => true }).some((t) => t.id === 'parartha')) && ['accounts', 'telecaller'].every((r) => !T7.build({ role: r, FEAT: {}, mod: () => true }).some((t) => t.id === 'parartha')), 'advocate and staff see the tab; accounts and telecaller do not');
+  ok(!T7.TABS.find((t) => t.id === 'sampark').subs.some((s) => /compliance/.test(s.h)), 'it is no longer listed under Communication');
+  ok(/mod\('compliance'\)\) n\.push\(\['#\/compliance', 'Compliance'/.test(appjs) && /\['parartha', 'Compliance', 'परार्थ', \['#\/compliance'\]\]/.test(appjs), 'old menu entry depends on the switch; English name with the Indian name in SECTIONS');
+  ok(/const CMP_AREAS = \[\['tax', 'Tax'\], \['gst', 'GST'\], \['sez', 'SEZ'\], \['medical', 'Medical'\]/.test(view) && /will be listed here/.test(view) && /Client register/.test(view) && /route\(\/\^\\\/compliance\\\/register\$\//.test(view), 'landing page: one area list, placeholder pages, and the client register kept');
 
   const a = client(), sa = client(), b = client(), anon = client();
   await signup(a, 'kclegal.in@gmail.com', 'StrongPass123'); await signup(sa, 'consultbanerjee@gmail.com', 'StrongPass123');

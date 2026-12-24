@@ -31,10 +31,10 @@ function samples(src) {
 
 // 1. TABS integrity
 const ids = T7.TABS.map((t) => t.id);
-ok(ids.join() === 'nirnay,vidhi,dainandini,kosh,sampark,lekha,sanchalan', 'exactly 7 tabs in order: ' + ids.join());
+ok(ids.join() === 'nirnay,vidhi,dainandini,kosh,sampark,parartha,lekha,sanchalan', '8 tabs in order (79t: Compliance after Communication): ' + ids.join());
 const app = rd('public/app.js'), secIds = [...app.matchAll(/^\s*\['(\w+)', '[^']*', '([^']+)', \[/gm)].map((m) => [m[1], m[2]]);
 for (const id of ids) ok(secIds.some(([i, bh]) => i === id && /[ऀ-ॿ]/.test(bh)), 'tab ' + id + ' has an Indian name in SECTIONS');
-ok(secIds.length === 19, 'SECTIONS still has its 19 rows (' + secIds.length + ')');
+ok(secIds.length === 20, 'SECTIONS has its 20 rows (79t added Compliance) (' + secIds.length + ')');
 const ownerOf = {};
 for (const t of T7.TABS) for (const s of t.subs) for (const o of s.own) { ok(!ownerOf[o], 'path ' + o + ' owned twice (' + (ownerOf[o] || '') + ' and ' + t.id + ')'); ownerOf[o] = t.id + ' › ' + s.l; }
 for (const t of T7.TABS) for (const s of t.subs) for (const h of [s.h, ...(s.also || []).map((a) => a[0])]) { const p = T7.pathOf(h); ok(!!routeFor(p), 'sub-tab link ' + h + ' (' + t.id + ') opens a real screen'); ok(T7.ownerTab(p) && T7.ownerTab(p).tabId === t.id, 'sub-tab link ' + h + ' is owned by its own tab ' + t.id); }
@@ -91,7 +91,7 @@ for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], [
 }
 // 79m regrouping: Case Diary keeps 5 daily screens and puts the other 9 under "Court tools"; Communication = People, Messages, Intake. No screen is lost.
 const rawSubs = (id) => T7.TABS.find((t) => t.id === id).subs;
-ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 9, 'Case Diary still has 14 screens and Communication 9 (79s added the compliance register)');
+ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 8, 'Case Diary still has 14 screens and Communication 8');
 ok(rawSubs('dainandini').filter((s) => !s.more).map((s) => s.l).join() === 'Diary,Cases,Hearings,Calendar,Tasks', 'Case Diary strip: Diary, Cases, Hearings, Calendar, Tasks');
 ok(rawSubs('dainandini').filter((s) => s.more).length === 9 && rawSubs('dainandini').filter((s) => s.more).every((s) => s.g === 'Court tools'), 'the other 9 Case Diary screens are under Court tools');
 ok(rawSubs('sampark').filter((s) => s.g === 'Intake').map((s) => s.l).join() === 'Leads,Consultations', 'Leads and Consultations are under Intake');
