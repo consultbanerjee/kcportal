@@ -72,7 +72,7 @@ async function sendInvoice(t, invId, opts, userId, auto) {
       if (!M.mailReady(t)) throw new Error('E-mail sending is not set up for your firm.');
       const note = L.str(opts.message, 1000);
       const pdfBuf = await designedInvoicePdf(t, inv.id);
-      const sm = await M.sendMail(t, { reg: { remarks: 'Auto-entered from invoice ' + inv.inv_no + ' sent by e-mail', created_by: userId || null }, to, subject: `Invoice ${inv.inv_no} from ${firm} — ${inrStr(inv.total_paise)}`,
+      const sm = await M.sendMail(t, { category: 'accounts', source: 'invoice', reg: { remarks: 'Auto-entered from invoice ' + inv.inv_no + ' sent by e-mail', created_by: userId || null }, to, subject: `Invoice ${inv.inv_no} from ${firm} — ${inrStr(inv.total_paise)}`,
         text: `Dear ${who},\n\n${note ? note + '\n\n' : ''}Please find your invoice ${inv.inv_no} dated ${inv.inv_date}${inv.subject ? ' (' + inv.subject + ')' : ''}.\n\nAmount: ${inrStr(inv.total_paise)}${out !== inv.total_paise ? '\nBalance due: ' + inrStr(out) : ''}${inv.due_date ? '\nDue date: ' + inv.due_date : ''}\n\nThe invoice is attached to this e-mail as a PDF.\n${pay ? '\nPay by Google Pay or any UPI app:\n' + pay + '\n' : ''}\nRegards,\n${firm}`, attachments: [{ filename: 'Invoice-' + String(inv.inv_no).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf', content: pdfBuf }] });
       log(t, inv.id, 'email', 'sent', null, auto); res.sent.push('email'); if (sm && sm.ref) res.ref = sm.ref;
     } catch (e) { log(t, inv.id, 'email', 'failed', e.message, auto); res.failed.push('email: ' + e.message); }

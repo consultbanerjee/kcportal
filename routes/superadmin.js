@@ -11,6 +11,7 @@ const MODULES = [
   ['accounts', 'Accounts and reports'], ['crm', 'CRM (leads, tickets, calls)'], ['calendar', 'Calendar and birthdays'],
   ['repository', 'Repository (court and library links)'], ['judgments', 'Judgments'], ['ai', 'AI drafting, email and chat (Claude)'], ['research', 'Research Desk (law search and AI questions)'], ['land', 'Land Records (Banglar Bhumi records library)'], ['time', 'Time and billing (hours, timer, bill time)'], ['efiling', 'Filing forums (e-filing guide)'],
   ['compliance', 'Compliance (compliance areas and client register)'],   // 79s, 79t English name: on for every firm until the Super Admin unticks it for a firm
+  ['mailbox', 'Firm mailbox (the firm sends and reads its own e-mail address in the portal)'],   // 79w: on for every firm until unticked; off = the firm's mail goes from the portal default sender and the Mail screen is closed
 ];
 const PLANS = {
   starter: { label: 'Starter', off: ['ai', 'crm', 'research', 'time'] },
@@ -29,6 +30,7 @@ const GATES = [
   [/^\/(filing-forums|filing-prep)(\/|$)/, 'efiling'],
   [/^\/time(\/|$)/, 'time'],
   [/^\/compliance(\/|$)/, 'compliance'],
+  [/^\/wm(\/|$)/, 'mailbox'],   // 79w: the firm's own mailbox screen (routes/webmail.js)
 ];
 const todayStr = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const offList = (tid) => AI.getS(tid, 'sa_off', '').split(',').filter(Boolean);

@@ -174,7 +174,7 @@ module.exports = function (app) {
         const M = require('./aimail'), to = L.str(req.body.to || r.client.email, 300);
         if (!to) throw new Error('This client has no e-mail address.');
         if (!M.mailReady(t)) throw new Error('E-mail sending is not set up for your firm.');
-        const sm = await M.sendMail(t, { to: to, subject: sub, text: body, attachments: [{ filename: fname(r), content: buf }], reg: { remarks: 'Auto-entered from a memorandum sent by e-mail', created_by: req.user.id } });
+        const sm = await M.sendMail(t, { category: 'accounts', source: 'fee memorandum', to: to, subject: sub, text: body, attachments: [{ filename: fname(r), content: buf }], reg: { remarks: 'Auto-entered from a memorandum sent by e-mail', created_by: req.user.id } });
         db.prepare("UPDATE memos SET sent_email=datetime('now') WHERE id=?").run(r.id); out.sent.push('email'); if (sm && sm.ref) out.ref = sm.ref;
       } catch (e) { out.failed.push('email: ' + e.message); }
     }

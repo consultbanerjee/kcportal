@@ -29,7 +29,7 @@ async function remindOne(t, inv, manual) {
   if ((c.email || manual) && cl.email) {
     const M = require('./aimail');
     if (M.mailReady(t)) {
-      try { await M.sendMail(t, { reg: { remarks: 'Auto-entered from a payment reminder for invoice ' + inv.inv_no }, to: cl.email, subject: `Reminder: invoice ${inv.inv_no} — ${inrStr(out)} pending`,
+      try { await M.sendMail(t, { category: 'accounts', source: 'payment reminder', reg: { remarks: 'Auto-entered from a payment reminder for invoice ' + inv.inv_no }, to: cl.email, subject: `Reminder: invoice ${inv.inv_no} — ${inrStr(out)} pending`,
         text: `Dear ${cl.name},\n\nThis is a gentle reminder that invoice ${inv.inv_no} dated ${inv.inv_date} has ${inrStr(out)} pending.\n\nYou can pay by Google Pay or any UPI app here:\n${link}\n\nIf you have already paid, please ignore this message or send us the payment reference.\n\nRegards,\n${firm}` }); log('email', 'sent'); res.push('email'); } catch (e) { log('email', 'failed', e.message); }
     }
   }

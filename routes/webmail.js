@@ -218,10 +218,11 @@ async function deliver(tid, env, raw) {
   const tr = require('nodemailer').createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
   await tr.sendMail({ envelope: { from: env.from, to: env.to }, raw: stripBcc(raw) });
 }
-async function saveToSent(tid, raw) {
-  if (AI.getS(tid, 'wm_save_sent', '1') !== '1') return;
-  await withImap(tid, async (cl) => { const p = await specialPath(cl, 'sent', true); await cl.append(p, raw, ['\\Seen']); dropCache(tid, p); }).catch((e) => console.error('webmail sent copy', e.message));
-}
+// 79w (owner 24.12.2026): a copy of every mail sent is always filed in Sent; there is no setting that turns it off.
+const fileSent = (tid, raw) => withImap(tid, async (cl) => { const p = await specialPath(cl, 'sent', true); await cl.append(p, raw, ['\\Seen']); dropCache(tid, p); });
+async function saveToSent(tid, raw) { await fileSent(tid, raw).catch((e) => console.error('webmail sent copy', e.message)); }
+// the portal Sent record (lib/mailhub.js): one row for every mail, sent or failed. Only To and Cc are written, never Bcc.
+const hubRecord = (tid, o) => { try { require('../lib/mailhub').record(tid, { sender: 'firm', box: 'firm', category: 'general', copy: 'own', ...o }); } catch (e) { /* never stops a send */ } };
 async function markAnswered(tid, folder, uid) {
   if (!folder || !uid) return;
   await withImap(tid, (cl) => inBox(cl, folder, () => cl.messageFlagsAdd(String(uid), ['\\Answered'], { uid: true }))).catch(() => {});
@@ -244,16 +245,19 @@ async function sendDue() {
       db.prepare('UPDATE wm_outbox SET sent_mark=? WHERE id=?').run(at, r.id);   // the sent marker comes first and on its own, so nothing after it can cause a second send
       require('./register').record(r.tenant_id, 'out', { party: env.vis.join(', '), subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from scheduled e-mail', email: env.vis[0], created_by: r.created_by, tracking: 'outbox-' + r.id });   // To and Cc only, never Bcc; one number per mail
       db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=?").run(at, r.id);
+      hubRecord(r.tenant_id, { message_id: msgIdOf(r.raw), from: env.from, to: env.vis, subject: r.subject, attachments: attOf(r), user_id: r.created_by, status: 'sent', source: 'scheduled e-mail', ref: (db.prepare("SELECT no FROM register WHERE tenant_id=? AND kind='out' AND tracking=?").get(r.tenant_id, 'outbox-' + r.id) || {}).no });
       await saveToSent(r.tenant_id, r.raw); await markAnswered(r.tenant_id, r.reply_folder, r.reply_uid);
     } catch (e) {
       const tries = (r.attempts || 0) + 1, msg = String(e.message).slice(0, 200);
       // only the run that claimed the row may change it; if the mail was already delivered it is never rescheduled
       if (delivered) db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, sent_mark=COALESCE(sent_mark,?), error=NULL, raw=X'' WHERE id=?").run(new Date().toISOString(), new Date().toISOString(), r.id);
       else if (tries < MAX_TRIES) db.prepare("UPDATE wm_outbox SET status='scheduled', send_at=?, error=? WHERE id=? AND status='sending' AND picked_at=?").run(new Date(Date.now() + Math.pow(2, tries) * 120000).toISOString(), 'Attempt ' + tries + ' failed, will retry: ' + msg, r.id, pk);
-      else db.prepare("UPDATE wm_outbox SET status='failed', error=? WHERE id=? AND status='sending' AND picked_at=?").run(msg, r.id, pk);
+      else if (db.prepare("UPDATE wm_outbox SET status='failed', error=? WHERE id=? AND status='sending' AND picked_at=?").run(msg, r.id, pk).changes === 1) { const ev = envOf(r); hubRecord(r.tenant_id, { message_id: msgIdOf(r.raw), from: ev.from, to: ev.vis, subject: r.subject, attachments: attOf(r), user_id: r.created_by, status: 'failed', error: msg, source: 'scheduled e-mail' }); }
     } finally { flying.delete(r.id); }
   }
 }
+const msgIdOf = (raw) => { const m = raw && raw.length ? /^message-id:[ \t]*(<[^<>\r\n]+>)/im.exec(headOf(raw)) : null; return m ? m[1] : ''; };
+const attOf = (r) => { try { const a = (JSON.parse(r.to_list) || {}).att; return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 function warmAll() {
   let rows = []; try { rows = db.prepare('SELECT id FROM tenants').all(); } catch (e) {}
   const FC = (global.__wmFC = global.__wmFC || new Map());
@@ -614,17 +618,19 @@ module.exports = (app) => {
     // 79r: vis = To and Cc (may be shown, entered in the register and logged); hidden = Bcc (delivered to, kept only for the writer and the administrator)
     const vis = [...built.to, ...built.cc].map((x) => x.address), hidden = built.bcc.map((x) => x.address), nb = hidden.length ? ' (+' + hidden.length + ' Bcc)' : '';
     const env = { from: built.from, to: [...vis, ...hidden] };
-    const at = b.send_at ? Date.parse(b.send_at) : 0;
+    const at = b.send_at ? Date.parse(b.send_at) : 0, attNames = (req.files || []).map((f) => L.str(f.originalname, 200)).filter(Boolean);
     rememberAddr(tid, [...built.to, ...built.cc]);
     saveBcc(tid, built.msgId, req.user.id, built.bcc);
     if (at && at > Date.now() + 30000) {
-      const id = db.prepare('INSERT INTO wm_outbox(tenant_id,to_list,subject,raw,send_at,reply_folder,reply_uid,created_by) VALUES (?,?,?,?,?,?,?,?)').run(tid, JSON.stringify({ from: env.from, to: env.to, vis, bcc: hidden }), L.str(b.subject, 300), built.raw, new Date(at).toISOString(), L.str(b.reply_folder, 300) || null, L.int(b.reply_uid) || null, req.user.id).lastInsertRowid;
+      const id = db.prepare('INSERT INTO wm_outbox(tenant_id,to_list,subject,raw,send_at,reply_folder,reply_uid,created_by) VALUES (?,?,?,?,?,?,?,?)').run(tid, JSON.stringify({ from: env.from, to: env.to, vis, bcc: hidden, att: attNames }), L.str(b.subject, 300), built.raw, new Date(at).toISOString(), L.str(b.reply_folder, 300) || null, L.int(b.reply_uid) || null, req.user.id).lastInsertRowid;
       audit(tid, req.user.id, 'mail_schedule', 'mail', id, (vis.join(', ') + nb).slice(0, 300), L.ip(req));
       if (b.draft_uid) await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', false); if (d) await inBox(cl, d, () => cl.messageDelete(String(L.int(b.draft_uid)), { uid: true })); }).catch(() => {});
       return res.json({ ok: true, scheduled: new Date(at).toISOString(), id });
     }
-    await deliver(tid, env, built.raw);
+    const sentRow = { message_id: built.msgId, from: built.from, to: vis, subject: L.str(b.subject, 400), attachments: attNames, user_id: req.user.id, source: 'mailbox' };
+    try { await deliver(tid, env, built.raw); } catch (e) { hubRecord(tid, { ...sentRow, status: 'failed', error: String((e && e.message) || e) }); throw e; }   // 79w: a failed send is in the Sent record too, marked failed
     const ref = require('./register').record(tid, 'out', { party: vis.join(', '), subject: L.str(b.subject, 300), mode: 'E-mail', remarks: 'Auto-entered from sent e-mail', email: vis[0], created_by: req.user.id });
+    hubRecord(tid, { ...sentRow, status: 'sent', ref });
     audit(tid, req.user.id, 'mail_send', 'mail', null, (L.str(b.subject, 120) + ' → ' + vis.join(', ') + nb).slice(0, 300), L.ip(req));
     await saveToSent(tid, built.raw);
     await markAnswered(tid, L.str(b.reply_folder, 300), L.int(b.reply_uid));
@@ -689,4 +695,4 @@ module.exports = (app) => {
     res.json({ body: AI.textOf(r) });
   }));
 };
-Object.assign(module.exports, { startWorker, sendDue, setImap, setSmtp, withImap, folders, normAddr, blockMatch, exactBlockedUids, stripBcc, envOf, bccOwner, saveBcc, buildRaw, recoverStuck });
+Object.assign(module.exports, { fileSent, specialPath, startWorker, sendDue, setImap, setSmtp, withImap, folders, normAddr, blockMatch, exactBlockedUids, stripBcc, envOf, bccOwner, saveBcc, buildRaw, recoverStuck });

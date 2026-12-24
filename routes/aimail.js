@@ -46,6 +46,7 @@ async function realFetch(c, sinceUid, firstRun) {
 async function realSend(c, m) {
   const nm = require('nodemailer');
   const tr = nm.createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
+  if (m.raw && m.envelope) { await tr.sendMail({ envelope: m.envelope, raw: m.raw }); return; }   // 79w: built by the mail hub (lib/mailhub.js); the same bytes are filed in Sent
   await tr.sendMail({ from: c.fromName ? `"${c.fromName.replace(/"/g, '')}" <${c.smtp.user}>` : c.smtp.user, to: m.to, subject: m.subject, text: m.text, attachments: m.attachments || undefined, inReplyTo: m.inReplyTo || undefined, references: m.references || undefined, messageId: m.messageId || undefined });
 }
 async function realVerify(c) {
@@ -151,7 +152,7 @@ async function sendDue(tid) {
     flying.add(r.id);
     try {
       const m = r.mail_id ? db.prepare('SELECT * FROM mail_messages WHERE id=?').get(r.mail_id) : null, c = conf(tid);
-      await M().send(c, { to: r.to_addr, subject: r.subject, text: r.body, inReplyTo: m && m.message_id, references: m && m.refs, messageId: replyMsgId(c, r) });
+      await require('../lib/mailhub').send(tid, { to: r.to_addr, subject: r.subject, text: r.body, inReplyTo: m && m.message_id, references: m && m.refs, messageId: replyMsgId(c, r), only: 'firm', skipSvc: true, category: 'reply', source: 'assistant reply', user_id: r.created_by });   // 79w: one send function
       delivered = true;
       const at = new Date().toISOString();
       db.prepare('UPDATE mail_replies SET sent_mark=? WHERE id=?').run(at, r.id);   // the sent marker comes first and on its own, so nothing after it can cause a second send
@@ -173,7 +174,7 @@ function startWorker() {
     if (busy) return; busy = true;
     try {
       for (const t of db.prepare("SELECT id FROM tenants WHERE kind='firm' AND active=1").all()) {
-        if (!AI.on(t.id, 'email')) continue;
+        if (!AI.on(t.id, 'email') || !require('../lib/mailhub').firmOn(t.id)) continue;   // 79w: the mailbox switch of the firm
         const every = Math.max(2, L.int(AI.getS(t.id, 'mail_poll_min', '5'), 5)) * 60000;
         if (!AI.getS(t.id, 'mail_last_poll') || Date.now() - Date.parse(AI.getS(t.id, 'mail_last_poll')) >= every) { try { await poll(t.id); } catch (e) { AI.setS(t.id, 'mail_last_poll', new Date().toISOString()); AI.setS(t.id, 'mail_last_error', String(e.message).slice(0, 200)); } }
         await sendDue(t.id);
@@ -244,10 +245,11 @@ module.exports = (app) => {
 module.exports.setMailer = setMailer; module.exports.startWorker = startWorker; module.exports.poll = poll; module.exports.sendDue = sendDue; module.exports.verify = (tid) => M().verify(conf(tid));
 module.exports.conf = conf;
 
-module.exports.mailReady = (tid) => !!AI.svc(tid, 'mailout') && !!sendReady(conf(tid));
-module.exports.sendMail = async (tid, m) => { const c = conf(tid); if (!m.system && !AI.svc(tid, 'mailout')) throw new Error('E-mail sending is not active for your firm. Please contact the portal provider.'); if (!sendReady(c)) throw new Error('E-mail sending is not set up for your firm. Please contact the portal provider.'); await M().send(c, m);
-  // 79r: a letter, bill, memo, report or document that leaves the firm by e-mail takes the next Outward number from the register's own numbering (register.record).
-  // The caller asks for it with reg: { remarks, created_by }. Internal notices and system mail (password links, agenda, alerts to staff) pass no reg and take no number.
-  let ref = null; if (m.reg && !m.system) { const to = String(m.to || ''); ref = require('./register').record(tid, 'out', { party: to, subject: L.str(m.subject, 300), mode: 'E-mail', remarks: L.str(m.reg.remarks, 200) || 'Auto-entered from sent e-mail', email: to.split(/[,;\s]+/).filter(Boolean)[0] || '', created_by: m.reg.created_by }); }
-  return { ref }; };
+// 79w (owner 24.12.2026): one send function for the whole portal, lib/mailhub.js. It picks the sender (accounts mail -> the Titan accounts sender; other mail -> the firm's own
+// mailbox when it has one and it is switched on, else the portal default sender), writes the portal Sent record for every send, sent or failed, and files the Sent folder copy.
+// 79r: a letter, bill, memo, report or document that leaves the firm by e-mail takes the next Outward number from the register's own numbering (register.record), now taken inside the hub.
+// The caller asks for it with reg: { remarks, created_by }. Internal notices and system mail (password links, agenda, alerts to staff) pass no reg and take no number.
+module.exports.mailer = M;
+module.exports.mailReady = (tid) => require('../lib/mailhub').mailReady(tid);
+module.exports.sendMail = async (tid, m) => { const r = await require('../lib/mailhub').send(tid, m); return { ref: r.ref, id: r.id }; };
 module.exports.triage = triage;
