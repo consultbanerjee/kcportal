@@ -531,8 +531,16 @@ route(/^\/settings$/, async () => {
   const advs = (await team()).filter((u) => ['admin', 'advocate'].includes(u.role));
   const pa = await GET('/api/portal-access'), up = await GET('/api/upi').catch(() => ({})), acc = await GET('/api/access'), pg = await GET('/api/pay-gateway').catch(() => ({}));
   const glance = await firmGlanceCards();
+  // 79w: the firm's mailbox status (set up and switched on or off by the portal provider; shown here, not changed here)
+  const mb = await GET('/api/mailhub/status').catch(() => null);
+  const mbWhen = (s) => (s ? new Date(s).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : 'not yet');
+  const mbCard = !mb ? '' : `<div class="card"><div class="row sp"><h2>Mailbox ${mb.on && mb.receive ? pill('connected', 'ok') : mb.on ? pill('not connected yet', 'bad') : pill('off', 'bad')}</h2><a class="btn sm ghost" href="#/mailsent">Sent record</a></div>
+      <p class="mute" style="margin:0">${mb.on && mb.address ? 'Your firm\'s own address in the portal: <b>' + esc(mb.address) + '</b>. Your team reads and answers it under Mail; nobody outside your firm sees it.' : 'Your firm has no mailbox of its own in the portal. Please contact the portal provider to connect one.'}<br>
+      Mail goes from: <b>${mb.sender ? esc(mb.sender.from) : 'not set up'}</b> · bills and other accounts mail from: <b>${mb.accounts ? esc(mb.accounts.from) : 'not set up'}</b>${mb.sending_on ? '' : ' · e-mail sending is not active for your firm'}<br>
+      ${mb.on && mb.receive ? 'Inbox last read by the portal: ' + esc(mbWhen(mb.last_fetch)) + (mb.problem ? ' <span class="err">(the mailbox could not be read; the portal is trying again by itself)</span>' : '') + ' · ' : ''}Sent so far: ${mb.sent_n}${mb.failed_n ? ', of which failed: ' + mb.failed_n : ''}. Every mail sent is kept in the Sent record with its date and time.</p></div>`;
   view(`<h1>Settings</h1>
     ${glance}
+    ${mbCard}
     <div class="card"><h2>Client portal</h2><div class="row sp"><span><b>${pa.client_portal ? 'Open' : 'CLOSED'}</b><div class="mute">${pa.client_portal ? 'Clients can sign in to see their cases, fees, letters and shared documents.' : 'No client can sign in or see anything. The office is not affected.'}</div></span>
       <button class="btn ${pa.client_portal ? 'ghost' : 'gold'}" id="cp">${pa.client_portal ? 'Close the client portal for everyone' : 'Open the client portal'}</button></div>
       <p class="mute" style="margin:.5rem 0 0">You can also block a single client, or switch off document sharing for one client, from that client's page.</p></div>

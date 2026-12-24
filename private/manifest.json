@@ -62,6 +62,7 @@
     "sa-actupload",
     "sa-actamend",
     "sa-lawmap",
-    "sa-judgments"
+    "sa-judgments",
+    "sa-mailhub"
   ]
 }

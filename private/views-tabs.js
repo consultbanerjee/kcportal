@@ -93,7 +93,7 @@ const TABS7 = (function () {
       { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 }] },   // 79k: the Translation (soon) stub is hidden until it is built
     { id: 'sampark', en: 'Communication', short: 'Connect', icon: 'M4 5h16v10H9l-5 4z', subs: [
       { h: '#/clients', l: 'Clients', own: ['/clients', '/client', '/consents', '/conflicts'], need: 'clients', also: [['#/clients', 'Clients'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']], g: 'People' },
-      { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailai', 'AI replies', 'mailai']], g: 'Messages' },
+      { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply', '/mailsent'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailsent', 'Sent record'], ['#/mailai', 'AI replies', 'mailai']], g: 'Messages' },
       { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']], g: 'Messages' },
       { h: '#/chats', l: 'Website chat', own: ['/chats', '/chat', '/tickets', '/ticket', '/chatfaq'], need: 'office', fromAlso: 1, also: [['#/chats', 'Chats', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/chatfaq', 'Chatbot answers', 'pro']], g: 'Messages' },
       { h: '#/sampark', l: 'Sampark chat', own: ['/sampark'], need: 'sampark', g: 'Messages' },   // 79u

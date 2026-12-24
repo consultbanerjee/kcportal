@@ -34,10 +34,31 @@ const wmTyping = (e) => { const t = e.target; return t && (t.isContentEditable |
 const wmTextToHtml = (t) => esc(t || '').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
 const wmUrl = () => { const q = wmQ({ folder: WM.folder !== 'INBOX' ? WM.folder : '', uid: WM.cur ? WM.cur.uid : '', mf: WM.cur && WM.cur.folder !== WM.folder ? WM.cur.folder : '' }); try { history.replaceState(null, '', '#/mail' + (q ? '?' + q : '')); } catch (e) {} };
 
+/* 79w: the portal Sent record. Every mail the portal sends for the firm (from the Mail screen, invoices, reminders, letters, notices) with its date and time,
+   sender, addressee, subject and attachment names, sent or failed. Only this firm's rows are ever returned by the server. */
+const WMS_CAT = { general: 'General', accounts: 'Accounts', reply: 'Reply', system: 'System' };
+route(/^\/mailsent$/, async (_, p) => {
+  const q = { cat: p.get('cat') || '', status: p.get('status') || '', q: p.get('q') || '' };
+  const [st, S] = await Promise.all([GET('/api/mailhub/status'), GET('/api/mailhub/sent?' + wmQ(q))]);
+  const when = (s) => (s ? wmDate(s, true) : 'not yet');
+  view(`<div class="row sp"><h1>Sent record</h1>${st.on && st.receive ? '<a class="btn sm ghost" href="#/mail">← Mailbox</a>' : ''}</div>
+    <div class="card"><p style="margin:0"><b>Mailbox:</b> ${st.on && st.address ? esc(st.address) + (st.receive ? '' : ' <span class="mute">(not connected yet)</span>') : '<span class="mute">the firm has no mailbox of its own in the portal</span>'}
+      · <b>Mail goes from:</b> ${st.sender ? esc(st.sender.from) : '<span class="mute">not set up</span>'} · <b>Bills and other accounts mail from:</b> ${st.accounts ? esc(st.accounts.from) : '<span class="mute">not set up</span>'}${st.on && st.receive ? ` · <b>Inbox last read:</b> ${esc(when(st.last_fetch))}${st.problem ? ' <span class="err">(the mailbox could not be read; the portal is trying again by itself)</span>' : ''}` : ''}</p></div>
+    <div class="card"><form id="wmsf" class="row" style="flex-wrap:wrap"><select name="cat" aria-label="Type"><option value="">All types</option>${Object.entries(WMS_CAT).map(([k, l]) => `<option value="${k}" ${k === q.cat ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select name="status" aria-label="Result"><option value="">Sent and failed</option><option value="sent" ${q.status === 'sent' ? 'selected' : ''}>Sent</option><option value="failed" ${q.status === 'failed' ? 'selected' : ''}>Failed</option></select>
+      <input name="q" value="${esc(q.q)}" placeholder="To, subject or Outward number" aria-label="Search"><button class="btn sm">Show</button></form>
+      <p class="mute">The date and time a bill, letter or notice was sent can be traced here. Newest first, up to 200 rows.</p>
+      ${S.rows.length ? `<div class="tw"><table><tr><th>Date and time (IST)</th><th>From</th><th>To</th><th>Subject</th><th>Type</th><th>Attachments</th><th>Outward no.</th><th>Result</th></tr>${S.rows.map((r) => `<tr><td style="white-space:nowrap">${esc(String(r.sent_ist || '').replace(' IST', ''))}</td><td>${esc(r.from_addr || '')}</td><td>${esc(r.to_list || '')}</td>
+        <td>${esc(r.subject || '')}</td><td>${esc(WMS_CAT[r.category] || r.category)}${r.source ? `<div class="mute">${esc(r.source)}</div>` : ''}</td><td>${(r.attachments || []).map((a) => esc(a)).join('<br>') || '<span class="mute">none</span>'}</td><td>${esc(r.ref || '')}</td>
+        <td>${r.status === 'failed' ? pill('failed', 'bad') + `<div class="mute">${esc(r.error || '')}</div>` : pill('sent', 'ok')}</td></tr>`).join('')}</table></div>` : '<p class="mute">No mail in the record yet.</p>'}</div>`);
+  $('#wmsf').onsubmit = (e) => { e.preventDefault(); const f = e.target, s = wmQ({ cat: f.cat.value, status: f.status.value, q: f.q.value }); location.hash = '#/mailsent' + (s ? '?' + s : ''); };
+}, { roles: ['admin', 'advocate', 'staff', 'accounts'] });
+
 route(/^\/mail$/, async (_, q) => {
-  const st = await GET('/api/wm/status'); WM.st = st;
+  let st; try { st = await GET('/api/wm/status'); } catch (e) { view(`<div class="card"><h2>Email</h2><p>${esc(e.message)}</p><p><a class="btn ghost sm" href="#/mailsent">Sent record</a></p></div>`); return; }   // 79w: the firm mailbox may be switched off
+  WM.st = st;
   if (!st.allowed) { view(`<div class="card"><h2>Email</h2><p>E-mail is not enabled for you. Please ask your firm administrator.</p></div>`); return; }
-  if (!st.ready) { view(`<div class="card"><h2>Email</h2><p>The firm mailbox is not set up yet. Please contact the portal provider.</p>${FEAT.email ? '<p><a class="btn ghost sm" href="#/mailai">Open the AI e-mail assistant</a></p>' : ''}</div>`); return; }
+  if (!st.ready) { view(`<div class="card"><h2>Email</h2><p>The firm mailbox is not set up yet. Please contact the portal provider.</p><p><a class="btn ghost sm" href="#/mailsent">Sent record</a></p>${FEAT.email ? '<p><a class="btn ghost sm" href="#/mailai">Open the AI e-mail assistant</a></p>' : ''}</div>`); return; }
   WM.folder = q.get('folder') || 'INBOX'; WM.page = 1; WM.q = ''; WM.f = ''; WM.sel.clear(); WM.cur = null;
   const s = st.settings;
   $('#view').classList.add('wmfull');
@@ -47,6 +68,7 @@ route(/^\/mail$/, async (_, q) => {
       <div class="wm-newgrp"><button class="wm-new" id="wmNew">${WI('draft')} New email</button><button class="wm-new dd" id="wmNewT" title="New email from a template">▾</button></div>
       <form class="wm-search" id="wmS" autocomplete="off">${WI('search')}<input name="q" placeholder="Search mail — sender, subject or text" aria-label="Search mail"><select name="f" aria-label="Show"><option value="">All</option><option value="unread">Unread</option><option value="starred">Starred</option><option value="attach">Has attachment</option></select><button class="wm-ib" title="Search">${WI('search')}</button></form>
       <span class="wm-me" title="Mailbox">${esc(st.address)}</span>
+      <a class="wm-ib" href="#/mailsent" title="Sent record: date and time of every mail the portal sent">${WI('check')}</a>
       <button class="wm-ib" id="wmRef" title="Refresh">${WI('refresh')}</button>
       <button class="wm-ib" id="wmPane" title="Reading pane on / off">${WI('pane')}</button>
       <button class="wm-ib" id="wmSet" title="Mail settings">${WI('gear')}</button>
