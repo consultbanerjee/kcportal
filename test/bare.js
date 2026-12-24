@@ -88,4 +88,47 @@ t('Tribunals Reforms Act 2021 repealed, replaced by 2026 Act', (() => { const a 
 t('NJAC Act shown struck down', B.act('c2014-40').tag === 'struck_down');
 t('tribunal index no source leakage', !/india code|_cen_|http|ministry/.test(TI.json.toLowerCase()));
 t('tribunal etag stable', TI.etag === B.tribunalIndex().etag && TI.gz.length < 60 * 1024);
+// ---- 79y: two grades (verified / held), the ready manifest, the per-Act switch
+const DD = path.join(process.env.DATA_DIR, 'bare'), MF = path.join(DD, '_ready.json');
+t('a feed without a grade is verified', B.node('limitation-1963', 'act').meta.grade === 'verified' && B.feed(good).grade === 'verified');
+t('bad grade refused', throws(() => B.feed(Object.assign({}, good, { grade: 'draft' }))));
+const held = { act_id: 'c1872-9', node_id: 'act', status: 'published', grade: 'held', verified_through: '2026-12-10', expected_sections: 1, sections: [{ num: '1', text: 'Held text.' }] };
+t('held feed accepted', B.feed(held).grade === 'held');
+const hid = B.resolveId('c1872-9'); let hm = B.node(hid, 'act').meta;
+t('held text: grade held, no as-on date unless the text carries one, never stale', hm.grade === 'held' && hm.as_on === null && hm.stale === false);
+B.feed(Object.assign({}, held, { as_on: '2026-08-30', verified_through: '2020-01-01' })); hm = B.node(hid, 'act').meta;
+t('held text keeps the date printed in it and is not stale even when old', hm.as_on === '2026-08-30' && hm.stale === false);
+t('verified text goes stale after 45 days', (() => { B.feed({ act_id: 'c1908-5', node_id: 'act', status: 'published', verified_through: '2020-01-01', expected_sections: 1, sections: [{ num: '1', text: 'x' }] }); return B.node('c1908-5', 'act').meta.stale === true; })());
+t('held text cannot replace verified text', throws(() => B.feed(Object.assign({}, good, { grade: 'held' }))) && B.node('limitation-1963', 'act').meta.grade === 'verified');
+t('verified text replaces held text', B.feed(Object.assign({}, held, { grade: 'verified' })).grade === 'verified' && B.node(hid, 'act').meta.grade === 'verified');
+B.feed({ act_id: 'c1882-4', node_id: 'act', status: 'published', grade: 'held', verified_through: '2026-12-10', expected_sections: 1, sections: [{ num: '1', text: 'Held two.' }] });
+s = B.state(); t('state counts both grades', s.held_acts === 1 && s.verified_acts === s.ready_acts - 1 && s.held_list.length === 1 && s.held_list[0] === B.resolveId('c1882-4'));
+t('index row carries the grade', B.index('C', []).find((a) => a.id === 'limitation-1963').grade === 'verified');
+t('act page says which grade', B.act('c1882-4').text.grade === 'held' && B.act('c1882-4').has_text === true && B.act('c1882-4').off === false);
+t('manifest file written', fs.existsSync(MF) && JSON.parse(fs.readFileSync(MF, 'utf8')).acts['limitation-1963'].act.grade === 'verified');
+// the switch
+const before = B.state().ready_acts;
+t('switch off an unknown Act is null', B.setLive('nope', false) === null);
+t('switch off', B.setLive('c1882-4', false).off === true);
+s = B.state(); t('off Act leaves the ready list and is counted', s.ready_acts === before - 1 && !s.ready_list.includes(B.resolveId('c1882-4')) && s.off_acts === 1 && s.held_acts === 0);
+t('off Act reads as Coming soon', B.node('c1882-4', 'act').soon === true && B.section('c1882-4', 'act', '1') === null && B.all('c1882-4', 'act') === null);
+t('off Act page shows the switch state and keeps its text', B.act('c1882-4').off === true && B.act('c1882-4').has_text === true && B.act('c1882-4').ready === false && fs.existsSync(path.join(DD, B.resolveId('c1882-4'), 'act.json')));
+t('a feed does not switch it back on', (() => { B.feed({ act_id: 'c1882-4', node_id: 'act', status: 'published', grade: 'held', verified_through: '2026-12-11', expected_sections: 1, sections: [{ num: '1', text: 'Held two again.' }] }); return B.node('c1882-4', 'act').soon === true; })());
+t('switch on again', B.setLive('c1882-4', true).off === false && B.node('c1882-4', 'act').soon === false && B.section('c1882-4', 'act', '1').text === 'Held two again.' && B.state().off_acts === 0);
+// the manifest rebuilds itself from the texts (first start after the upgrade, or a lost file); texts fed before 79y have no grade and count as verified
+const oldDir = path.join(DD, 'c1838-5'); fs.mkdirSync(oldDir, { recursive: true });
+fs.writeFileSync(path.join(oldDir, 'act.json'), JSON.stringify({ status: 'published', act_id: 'c1838-5', node_id: 'act', title: 'Old', as_on: '2026-12-01', verified_through: '2026-12-01', sections: [{ num: '1', text: 'Old text.' }] }));
+fs.writeFileSync(path.join(DD, 'stray.txt'), 'x');
+const n0 = B.state().ready_acts; fs.unlinkSync(MF);
+s = B.state(); t('manifest rebuilt from the texts', fs.existsSync(MF) && s.ready_acts === n0 + 1 && s.ready_list.includes('c1838-5') && B.node('c1838-5', 'act').meta.grade === 'verified');
+t('rebuild() gives the same answer', B.rebuild().ready_acts === s.ready_acts);
+// speed with a large library: pages must not open the texts to know what is ready
+const many = rows.filter((r) => r[4] === 'L' && /^c\d/.test(r[0])).slice(0, 400);
+const bigText = 'Section text. '.repeat(1500);
+for (const r of many) { try { B.feed({ act_id: r[0], node_id: 'act', status: 'published', grade: 'held', verified_through: '2026-12-10', expected_sections: 3, sections: [{ num: '1', text: bigText }, { num: '2', text: bigText }, { num: '3', text: bigText }] }); } catch (e) { /* an Act that already holds verified text from the tests above */ } }
+s = B.state(); t('400 Acts open', s.ready_acts >= 400);
+t('state() with 400 Acts is quick', (() => { const a = Date.now(); for (let i = 0; i < 200; i++) B.state(); return Date.now() - a < 400; })());
+t('act page with 400 Acts is quick', (() => { const a = Date.now(); for (let i = 0; i < 200; i++) B.act(many[i][0]); return Date.now() - a < 400; })());
+t('moving between sections re-uses the opened text', (() => { const a = Date.now(); for (let i = 0; i < 300; i++) B.section(many[5][0], 'act', String(1 + (i % 3))); return Date.now() - a < 150; })());
+t('manifest stays small', fs.statSync(MF).size < 200 * 1024);
 console.log(`bare: ${ok} ok, ${bad} failed`); process.exit(bad ? 1 : 0);
