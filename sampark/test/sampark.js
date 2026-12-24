@@ -1,5 +1,5 @@
 'use strict';
-/* Sampark service test (release 79u). Boots the service in a temporary data folder with a stand-in portal and a stand-in
+/* Sampark service test (releases 79u and 79v). Boots the service in a temporary data folder with a stand-in portal and a stand-in
    cloud storage (both in this process), then checks the chat features and the security rules.
    Run from the kcportal folder:   NODE_OPTIONS="--require /tmp/shim/sq.js --no-warnings" node sampark/test/sampark.js
    Needs the packages express, bcryptjs, better-sqlite3 (or the shim) and ws. If ws is not installed beside the service,
@@ -20,7 +20,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- stand-in portal and cloud storage ----------
-const cloud = {}, binned = []; let fid = 0;
+const cloud = {}, binned = [], pushed = []; let fid = 0;
 const PEOPLE = { s1: [{ id: 11, name: 'Staff One', role: 'staff', phone: '9000000011' }, { id: 5, name: 'Home Firm' }], s2: [{ id: 12, name: 'Staff Two', role: 'advocate', phone: '9000000012' }, { id: 5, name: 'Home Firm' }],
   x1: [{ id: 21, name: 'Look Alike', role: 'admin', phone: '9000000021' }, { id: 9, name: 'home-firm' }], c1: [{ id: 31, name: 'Client One', role: 'client', phone: '9000000031' }, { id: 5, name: 'Home Firm' }] };
 const fake = http.createServer((q, s) => {
@@ -30,6 +30,8 @@ const fake = http.createServer((q, s) => {
     if (u.pathname === '/api/public/chat/start') return J({ token: 'pt1' });
     if (/\/api\/public\/chat\/.+\/message/.test(u.pathname)) { const t = JSON.parse(b).text; return J({ reply: 'ANSWER: ' + t, booking: /book/.test(t), url: 'https://portal.example/#/book?firm=x', human: /person/.test(t) }); }
     if (u.pathname === '/api/me') { const m = /kc_session=(\w+)/.exec(q.headers.cookie || ''), p = PEOPLE[m && m[1]]; return J(p ? { user: p[0], tenant: { id: p[1].id, name: p[1].name, kind: 'firm' } } : { user: null }); }
+    if (u.pathname === '/push/gone') return J({}, 410);
+    if (u.pathname.startsWith('/push/')) { pushed.push({ to: u.pathname.slice(6), h: q.headers, body: b }); return J({}, 201); }
     if (u.pathname === '/d/files' && q.method === 'GET') return J({ files: [] });
     if (u.pathname === '/d/files' && q.method === 'POST') return J({ id: 'd' + (++fid) });
     if (u.pathname === '/u/files' && q.method === 'POST') return J({}, 200, { location: 'http://127.0.0.1:' + FAKE + '/u/put/g' + (++fid) });
@@ -44,7 +46,7 @@ const fake = http.createServer((q, s) => {
 let child = null, logs = '';
 function boot(extra) {
   return new Promise((res, rej) => {
-    child = spawn(process.execPath, ['server.js'], { cwd: APP, env: { ...process.env, NODE_PATH, PORT: String(PORT), DATA_DIR: DATA, PORTAL_URL: 'http://127.0.0.1:' + FAKE, DRIVE_API: 'http://127.0.0.1:' + FAKE + '/d', DRIVE_UP: 'http://127.0.0.1:' + FAKE + '/u', SAMPARK_KEY: 'k'.repeat(40), ...(extra || {}) } });
+    child = spawn(process.execPath, ['server.js'], { cwd: APP, env: { ...process.env, NODE_PATH, PORT: String(PORT), DATA_DIR: DATA, PORTAL_URL: 'http://127.0.0.1:' + FAKE, DRIVE_API: 'http://127.0.0.1:' + FAKE + '/d', DRIVE_UP: 'http://127.0.0.1:' + FAKE + '/u', SAMPARK_KEY: 'k'.repeat(40), PUSH_ALLOW: '127.0.0.1:' + FAKE, ...(extra || {}) } });
     const t = setTimeout(() => rej(new Error('service did not start:\n' + logs)), 15000);
     const on = (d) => { logs += d; if (/Sampark on/.test(logs)) { clearTimeout(t); res(); } };
     child.stdout.on('data', on); child.stderr.on('data', on); child.on('exit', (c) => { if (c) rej(new Error('service stopped (' + c + '):\n' + logs)); });
@@ -57,12 +59,22 @@ async function r(method, p, body, tok, h) {
   const t = await x.text(); let j; try { j = JSON.parse(t); } catch (e) { j = t; }
   return { s: x.status, j, h: x.headers };
 }
-async function live(tok) {
-  const t = (await r('POST', 'ws-ticket', null, tok)).j.ticket, ev = [];
+async function live(tok, sid) {
+  const t = (await r('POST', 'ws-ticket', sid ? { sid } : null, tok)).j.ticket, ev = [];
   const ws = new WS('ws://127.0.0.1:' + PORT + '/ws?ticket=' + t); ws.on('message', (d) => ev.push(JSON.parse(d)));
   await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
   await sleep(120);
   return { ws, ev, of: (k) => ev.filter((e) => e.t === k), close: async () => { ws.close(); await sleep(150); } };
+}
+// what a browser does with a notification: open it with the device's own key (RFC 8291)
+const crypto = require('crypto'), b64u = (b) => Buffer.from(b).toString('base64url');
+function device() { const e = crypto.createECDH('prime256v1'); e.generateKeys(); const auth = crypto.randomBytes(16); return { e, auth, keys: { p256dh: b64u(e.getPublicKey()), auth: b64u(auth) } }; }
+function openPush(body, dev) {
+  const salt = body.subarray(0, 16), n = body[20], as = body.subarray(21, 21 + n), ct = body.subarray(21 + n), ua = dev.e.getPublicKey();
+  const ikm = Buffer.from(crypto.hkdfSync('sha256', dev.e.computeSecret(as), dev.auth, Buffer.concat([Buffer.from('WebPush: info\0'), ua, as]), 32));
+  const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16)), nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16));
+  const p = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]); return JSON.parse(p.subarray(0, p.lastIndexOf(2)).toString());
 }
 const refused = (url) => new Promise((res) => { const ws = new WS(url); ws.on('open', () => { ws.close(); res(false); }); ws.on('error', () => res(true)); });
 const sql = (fn) => { const d = new DatabaseSync(path.join(DATA, 'sampark.db')); try { return fn(d); } finally { d.close(); } };
@@ -306,6 +318,85 @@ const THUMB = 'data:image/jpeg;base64,' + JPEG.toString('base64');
   ok(t429 >= 4, 'SECURITY h: read marks are limited (' + t429 + ' refused of 125)');
   ok((await r('POST', 'convs/' + cv + '/msgs', { text: 'still fine' }, A.token)).s === 200, 'one person\'s limit does not stop another person');
   await la.close();
+
+  // 13a (79v). mute for a time
+  const mu = (await r('PUT', 'convs/' + cvAC + '/prefs', { muted: true, mute_for: '8h' }, C.token)).j, hrs = (Date.parse(mu.mute_until) - Date.now()) / 3600000;
+  ok(mu.muted && hrs > 7.9 && hrs < 8.1, 'mute for 8 hours (' + hrs.toFixed(2) + ')');
+  const mw = (await r('PUT', 'convs/' + cvAC + '/prefs', { muted: true, mute_for: '1w' }, C.token)).j; ok(Math.round((Date.parse(mw.mute_until) - Date.now()) / 864e5) === 7, 'mute for 1 week');
+  ok((await r('PUT', 'convs/' + cvAC + '/prefs', { pinned: true }, C.token)).j.mute_until === mw.mute_until, 'pinning does not change the mute time');
+  sql((d) => d.prepare('UPDATE prefs SET mute_until=? WHERE conv=? AND user_id=?').run(new Date(Date.now() - 1000).toISOString(), cvAC, C.user.id));
+  ok((await r('GET', 'convs', null, C.token)).j.find((c) => c.id === cvAC).muted === false, 'a timed mute ends by itself');
+  const ma = (await r('PUT', 'convs/' + cvAC + '/prefs', { muted: true }, C.token)).j; ok(ma.muted && ma.mute_until === null && (await r('GET', 'convs', null, C.token)).j.find((c) => c.id === cvAC).muted, 'mute always');
+  ok((await r('PUT', 'convs/' + cvAC + '/prefs', { muted: false }, C.token)).j.muted === false, 'unmute');
+
+  // 13b (79v). starred messages
+  ok((await r('POST', 'convs/' + cv + '/msgs/' + m1.id + '/star', { on: true }, A.token)).j.on === true && (await r('GET', 'convs/' + cv + '/msgs', null, A.token)).j.stars.join() === String(m1.id), 'star a message');
+  const sl = (await r('GET', 'starred', null, A.token)).j; ok(sl.length === 1 && sl[0].id === m1.id && sl[0].conv === cv && sl[0].text === 'hello <b>x</b>' && sl[0].with === 'Bimal Roy', 'starred list across chats');
+  ok((await r('GET', 'convs/' + cv + '/msgs', null, Bm.token)).j.stars.length === 0 && (await r('GET', 'starred', null, Bm.token)).j.length === 0, 'stars are each person\'s own');
+  ok((await r('POST', 'convs/' + cv + '/msgs/' + m1.id + '/star', { on: true }, C.token)).s === 404 && (await r('POST', 'convs/' + cvAC + '/msgs/' + m1.id + '/star', { on: true }, C.token)).s === 404, 'no star on a message of someone else\'s chat');
+  ok((await r('POST', 'convs/' + cv + '/msgs/' + m1.id + '/star', { on: true }, Bm.token)).s === 404, 'no star on a message you deleted for yourself');
+  const sx = (await r('POST', 'convs/' + cv + '/msgs', { text: 'star then delete' }, A.token)).j; await r('POST', 'convs/' + cv + '/msgs/' + sx.id + '/star', { on: true }, A.token); await r('POST', 'convs/' + cv + '/msgs/' + sx.id + '/star', { on: true }, Bm.token);
+  await r('POST', 'convs/' + cv + '/msgs/' + sx.id + '/delete', { all: true }, A.token);
+  ok((await r('GET', 'starred', null, A.token)).j.length === 1 && (await r('GET', 'starred', null, Bm.token)).j.length === 0, 'delete for everyone takes the star away on both sides');
+  ok((await r('POST', 'convs/' + g.conv + '/msgs/' + gm.id + '/star', { on: true }, g.token)).s === 403, 'website visitors have no starred list');
+
+  // 13c (79v). delete several for me, clear chat
+  const c1m = (await r('POST', 'convs/' + cvAC + '/msgs', { text: 'one' }, C.token)).j, c2m = (await r('POST', 'convs/' + cvAC + '/msgs', { text: 'two' }, C.token)).j, c3m = (await r('POST', 'convs/' + cvAC + '/msgs', { text: 'three' }, C.token)).j;
+  const beforeC = (await r('GET', 'convs/' + cvAC + '/msgs', null, C.token)).j.msgs.length, beforeA = (await r('GET', 'convs/' + cvAC + '/msgs', null, A.token)).j.msgs.length;
+  ok((await r('POST', 'convs/' + cvAC + '/hide', { ids: [c1m.id, c2m.id] }, C.token)).j.ids.length === 2 && (await r('POST', 'convs/' + cvAC + '/hide', { ids: [] }, C.token)).s === 400 && (await r('POST', 'convs/' + cvAC + '/hide', { ids: [c3m.id] }, Bm.token)).s === 404, 'delete several for me in one go; only in your own chat');
+  const afterHide = (await r('GET', 'convs/' + cvAC + '/msgs', null, C.token)).j.msgs; ok(afterHide.length === beforeC - 2 && afterHide[afterHide.length - 1].id === c3m.id && (await r('GET', 'convs/' + cvAC + '/msgs', null, A.token)).j.msgs.length === beforeA, 'they are gone for me only');
+  await r('POST', 'convs/' + cvAC + '/msgs/' + c3m.id + '/star', { on: true }, C.token);
+  ok((await r('POST', 'convs/' + cvAC + '/clear', {}, C.token)).j.ok && (await r('POST', 'convs/' + cvAC + '/clear', {}, Bm.token)).s === 404, 'clear chat');
+  const cc = (await r('GET', 'convs', null, C.token)).j.find((c) => c.id === cvAC), cm = (await r('GET', 'convs/' + cvAC + '/msgs', null, C.token)).j;
+  ok(cm.msgs.length === 0 && cm.more === false && cm.stars.length === 0 && cc.last === '' && cc.unread === 0 && (await r('GET', 'starred', null, C.token)).j.length === 0, 'cleared: no messages, no last line, no stars for me');
+  ok((await r('GET', 'convs/' + cvAC + '/msgs', null, A.token)).j.msgs.length === beforeA && (await r('GET', 'convs/' + cvAC + '/search?q=three', null, C.token)).j.hits.length === 0 && (await r('GET', 'convs/' + cvAC + '/search?q=three', null, A.token)).j.hits.length === 1, 'the other person keeps everything; search follows the clearing');
+  const an = (await r('POST', 'convs/' + cvAC + '/msgs', { text: 'after clearing' }, A.token)).j, cm2 = (await r('GET', 'convs', null, C.token)).j.find((c) => c.id === cvAC);
+  ok((await r('GET', 'convs/' + cvAC + '/msgs', null, C.token)).j.msgs.map((m) => m.id).join() === String(an.id) && cm2.last === 'after clearing' && cm2.unread === 1, 'new messages show after a clear');
+
+  // 13d (79v). a file sent again after a lost connection goes on where it stopped and is stored once
+  const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(9000, 65)]), upA = (await r('POST', 'convs/' + cvAC + '/uploads', { name: 'deed.pdf', size: big.length, mime: 'application/pdf', cid: 'cid-resume-1', caption: 'the deed' }, A.token)).j;
+  ok((await r('PUT', 'uploads/' + upA.id + '?offset=0', big.subarray(0, 4000), A.token)).j.received === 4000, 'first part of a file');
+  const upB = (await r('POST', 'convs/' + cvAC + '/uploads', { name: 'deed.pdf', size: big.length, mime: 'application/pdf', cid: 'cid-resume-1' }, A.token)).j;
+  ok(upB.id === upA.id && upB.received === 4000, 'asking again with the same client id continues the same upload (' + upB.received + ')');
+  ok((await r('PUT', 'uploads/' + upB.id + '?offset=4000', big.subarray(4000), A.token)).j.saving === true, 'rest of the file'); await sleep(500);
+  const upC = (await r('POST', 'convs/' + cvAC + '/uploads', { name: 'deed.pdf', size: big.length, mime: 'application/pdf', cid: 'cid-resume-1' }, A.token)).j, fms = (await r('GET', 'convs/' + cvAC + '/msgs', null, A.token)).j.msgs.filter((m) => m.cid === 'cid-resume-1');
+  ok(upC.done === true && fms.length === 1 && fms[0].meta.cap === 'the deed' && fms[0].file.size === big.length, 'once it has arrived a further try is answered "done"; one message only');
+  ok((await r('GET', 'uploads/' + upA.id, null, C.token)).s === 404, 'an upload belongs to the person who started it');
+
+  // 13e (79v). notifications when the app is closed (stand-in notification service)
+  const PU = 'http://127.0.0.1:' + FAKE + '/push/', devA = device(), devA2 = device(), key = (await r('GET', 'push/key', null, A.token)).j.key, pub = Buffer.from(key, 'base64url');
+  ok(pub.length === 65 && pub[0] === 4 && fs.existsSync(path.join(DATA, 'vapid.json')) && !fs.existsSync(path.join(APP, 'vapid.json')), 'the server made its own notification key in the data folder');
+  for (const bad of ['https://evil.example/x', 'http://169.254.169.254/latest', 'http://127.0.0.1:' + PORT + '/api/health', 'https://fcm.googleapis.com.evil.example/x', 'file:///etc/passwd', ''])
+    ok((await r('POST', 'push/subscribe', { endpoint: bad, keys: devA.keys }, A.token)).s === 400, 'SECURITY: notification address refused: ' + (bad || '(empty)'));
+  ok((await r('POST', 'push/subscribe', { endpoint: PU + 'a1', keys: { p256dh: 'AAAA', auth: 'AAAA' } }, A.token)).s === 400, 'bad device key refused');
+  ok((await r('POST', 'push/subscribe', { endpoint: PU + 'g', keys: devA.keys }, g.token)).s === 403, 'website visitors get no notifications');
+  const sub1 = (await r('POST', 'push/subscribe', { endpoint: PU + 'a1', keys: devA.keys }, A.token)).j; ok(sub1.sid > 0 && (await r('POST', 'push/subscribe', { endpoint: PU + 'a1', keys: devA.keys }, A.token)).j.sid === sub1.sid, 'device registered (again = same entry)');
+  const p1 = (await r('POST', 'convs/' + cv + '/msgs', { text: 'are you free at 4?' }, Bm.token)).j; await sleep(300);
+  const got1 = pushed.filter((p) => p.to === 'a1'); let note1 = null; try { note1 = openPush(got1[0].body, devA); } catch (e) { note1 = { err: e.message }; }
+  ok(got1.length === 1 && note1.t === 'Bimal Roy' && note1.b === 'are you free at 4?' && note1.c === cv && note1.i === p1.id, 'app closed: a notification reaches the device, readable only with the device key (' + JSON.stringify(note1) + ')');
+  ok(got1[0].h['content-encoding'] === 'aes128gcm' && +got1[0].h.ttl > 0 && !got1[0].body.toString('latin1').includes('are you free'), 'sent encrypted, with a time to live');
+  const au = /^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]+)$/.exec(got1[0].h.authorization || ''), claims = au ? JSON.parse(Buffer.from(au[2], 'base64url')) : {};
+  const pk = crypto.createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33)) } });
+  ok(au && au[4] === key && crypto.verify('sha256', Buffer.from(au[1] + '.' + au[2]), { key: pk, dsaEncoding: 'ieee-p1363' }, Buffer.from(au[3], 'base64url')) && claims.aud === 'http://127.0.0.1:' + FAKE && claims.exp > Date.now() / 1000 && /^https:/.test(claims.sub), 'signed with the server key, for that service only');
+  await sendFile(Bm.token, cv, 'site.jpg', JPEG, { mime: 'image/jpeg' });
+  ok(openPush(pushed.filter((p) => p.to === 'a1')[1].body, devA).b === '📷 Photo', 'a photo is announced as Photo');
+  const n0 = pushed.length; await r('POST', 'push/subscribe', { endpoint: PU + 'a2', keys: devA2.keys }, A.token);
+  const la2 = await live(A.token, sub1.sid); await r('POST', 'convs/' + cv + '/msgs', { text: 'second device' }, Bm.token); await sleep(300);
+  ok(pushed.slice(n0).map((p) => p.to).join() === 'a2' && openPush(pushed[pushed.length - 1].body, devA2).b === 'second device', 'a connected device is not notified twice; the person\'s other device is');
+  await la2.close();
+  await r('PUT', 'convs/' + cv + '/prefs', { muted: true, mute_for: '8h' }, A.token); const n1 = pushed.length; await r('POST', 'convs/' + cv + '/msgs', { text: 'muted secret' }, Bm.token); await sleep(250);
+  ok(pushed.length === n1, 'a muted chat sends no notification (nothing leaves the server)'); await r('PUT', 'convs/' + cv + '/prefs', { muted: false }, A.token);
+  await r('POST', 'blocks', { user_id: Bm.user.id }, A.token); const n2 = pushed.length; await r('POST', 'convs/' + cv + '/msgs', { text: 'blocked secret' }, Bm.token); await sleep(250);
+  ok(pushed.length === n2, 'a blocked sender causes no notification'); await r('POST', 'blocks', { user_id: Bm.user.id, on: false }, A.token);
+  await r('POST', 'convs/' + cv + '/msgs', { text: 'to the sender nothing' }, A.token); await sleep(250); ok(pushed.slice(n2).every((p) => p.to !== 'a1' && p.to !== 'a2'), 'the sender is not notified of their own message');
+  ok((await r('POST', 'push/unsubscribe', { endpoint: PU + 'a2' }, Bm.token)).j.removed === 0 && (await r('POST', 'push/unsubscribe', { endpoint: PU + 'a2' }, A.token)).j.removed === 1, 'a device is removed only by its owner');
+  await r('POST', 'push/subscribe', { endpoint: PU + 'gone', keys: devA2.keys }, A.token); await r('POST', 'convs/' + cv + '/msgs', { text: 'tidy' }, Bm.token); await sleep(300);
+  ok(sql((d) => d.prepare('SELECT endpoint FROM push_subs WHERE user_id=?').all(A.user.id).map((x) => x.endpoint.split('/').pop()).join()) === 'a1', 'a device the browser has dropped is forgotten');
+  const A3 = (await r('POST', 'login', { phone: '9811111111', password: 'password1' })).j; await r('POST', 'logout', { endpoint: PU + 'a1' }, A3.token);
+  ok(sql((d) => d.prepare('SELECT COUNT(*) n FROM push_subs WHERE user_id=?').get(A.user.id).n) === 0 && (await r('GET', 'me', null, A3.token)).s === 401, 'signing out on a device stops its notifications');
+  ok(/addEventListener\('push'/.test(fs.readFileSync(path.join(APP, 'public/app/sw.js'), 'utf8')) && /notificationclick/.test(fs.readFileSync(path.join(APP, 'public/app/sw.js'), 'utf8')) && /push\.js/.test(fs.readFileSync(path.join(APP, 'Dockerfile'), 'utf8')), 'the app has a real notification helper and the image includes the notification code');
+  const dep = fs.readFileSync(path.join(APP, '..', 'docker-compose.yml'), 'utf8'), dsh = fs.readFileSync(path.join(APP, '..', 'deploy.sh'), 'utf8');
+  ok(/\n  sampark:\n    build: \.\/sampark/.test(dep) && /\.\/sampark\/data:\/data/.test(dep) && !/sampark:[\s\S]{0,200}env_file/.test(dep) && /sampark_step \|\| true/.test(dsh) && dsh.indexOf('sampark_step || true') > dsh.indexOf('docker compose up -d --build portal'), 'the chat service is in docker-compose.yml (without the portal secrets) and deploy.sh rebuilds it after the portal, never failing the deploy');
 
   // 14. one month old: packed away, brought back on scroll, searchable, still deletable for me
   const total = (await r('GET', 'convs/' + cv + '/msgs', null, A.token)).j.msgs.length;
