@@ -238,7 +238,7 @@ function allNavItems() {
   }
   if (pro) n.push(['#/addressbook', 'Contacts', 'CRM']);
   if (pro && mod('consents')) n.push(['#/consents', 'Consents', 'CRM']);
-  if (pro && mod('compliance')) n.push(['#/compliance', 'परार्थ (Compliance)', 'CRM']);   // 79s: compliance register for clients; the Super Admin switches it per firm
+  if (pro && mod('compliance')) n.push(['#/compliance', 'Compliance', 'CRM']);   // 79s/79t: Compliance (areas and client register); the Super Admin switches it per firm
   if (mod('accounts') && ['admin', 'advocate', 'accounts'].includes(r)) n.push(['#/accounts', 'Accounts']);
   if (mod('judgments') && r !== 'telecaller' && r !== 'accounts') n.push(['#/judgments', 'Judgments']);
   if (mod('landmarks') && r !== 'telecaller' && r !== 'accounts') n.push(); // LANDMARKS-TAB
@@ -256,6 +256,7 @@ const SECTIONS = [
   ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes']],
   ['praroop', 'Drafting', 'प्रारूप', ['#/draft', '#/letters']],
   ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq']],
+  ['parartha', 'Compliance', 'परार्थ', ['#/compliance']],
   ['panchang', 'Calendar', 'पंचांग', ['#/calendar']],
   ['karya', 'Tasks', 'कार्य', ['#/tasks', '#/followups']],
   ['samay', 'Appointments', 'समय', ['#/appointments']],
@@ -265,7 +266,7 @@ const SECTIONS = [
   ['kosh', 'Documents', 'कोश', ['#/files']],
   ['vidhi', 'Acts and Books', 'विधि', ['#/books', '#/acts', '#/statutes']],
   ['anuvad', 'Translation', 'अनुवाद', []],
-  ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents', '#/compliance']],
+  ['pakshkar', 'Clients', 'पक्षकार', ['#/clients', '#/leads', '#/pipeline', '#/addressbook', '#/consents']],
   ['samadhan', 'Grievance', 'समाधान', ['#/messages', '#/tickets']],
   ['dwar', 'Links', 'द्वार', []],
   ['sanchalan', 'Settings', 'संचालन', []],
