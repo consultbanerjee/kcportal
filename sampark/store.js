@@ -83,6 +83,8 @@ module.exports = function store(db, { DATA, PORTAL, FIRM, KEYFILE }) {
   }
   const get = (id, range) => g('GET', API + '/files/' + encodeURIComponent(id) + '?alt=media', { headers: range ? { Range: range } : {} });
   async function getBuffer(id) { const r = await get(id); if (!r.ok) throw new Error('Could not read from Google Drive (' + r.status + ')'); return Buffer.from(await r.arrayBuffer()); }
+  // "Delete for everyone": the file goes to the storage bin (kept there about 30 days by the storage itself, then gone).
+  async function trash(id) { const r = await g('PATCH', API + '/files/' + encodeURIComponent(id), { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); if (!r.ok) throw new Error('could not remove the file (' + r.status + ')'); }
   const month = () => new Date().toISOString().slice(0, 7);
-  return { auth, folder, putFile, putBuffer, get, getBuffer, month, TMP };
+  return { auth, folder, putFile, putBuffer, get, getBuffer, trash, month, TMP };
 };

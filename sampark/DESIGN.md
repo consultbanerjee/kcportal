@@ -1,4 +1,4 @@
-# Sampark — design (v1, 07.12.2026)
+# Sampark — design (v1 07.12.2026; v2 "like the old WhatsApp" 24.12.2026, release 79u)
 
 Sampark is our own one-to-one chat, in the spirit of early WhatsApp: no broadcasts, no lists, no
 shopping or business add-ons. One person talks to one person, can send files, and can chat with
@@ -10,7 +10,7 @@ the KC LEGAL assistant, which answers first questions and books paid consultatio
 |---|---|---|
 | KC LEGAL website (widget) | kclegal.us, bubble at bottom right | Visitor ↔ KC LEGAL only (assistant first, office can take over) |
 | Any other site of ours (widget) | e.g. rajasatyajitbanerjee.com | Visitor ↔ that site's inbox only, for that site's purpose |
-| Portal (signed in) | portal.kclegal.us/sampark/app/ — opened from the "Sampark" tab, top right | Full Sampark: any Sampark user, files, firm inbox for office staff |
+| Portal (signed in) | (portal address)/sampark/app/ — shown inside the portal at Communication › Sampark chat (#/sampark), or in a new tab | Full Sampark: any Sampark user, files, firm inbox for office staff |
 | Sampark on its own | sampark.kclegal.us/app/ (installable; Android app later) | Full Sampark after sign-up with phone number and password |
 | Product page | portal.kclegal.us/sampark/ and sampark.kclegal.us | Features, open/install, "Chat with KC LEGAL" |
 
@@ -18,7 +18,7 @@ the KC LEGAL assistant, which answers first questions and books paid consultatio
 
 - **sampark service** (Node 22, Express, WebSocket, SQLite) in its own container `sampark`,
   on the same Docker network as the portal. Code: `sampark/` in the kcportal repository.
-- **Web app** (`/app/`): chat list, chat screen, contacts, files, firm inbox. Installable (PWA).
+- **Web app** (`/app/`: `index.html`, `app.css`, `app.js`): chat list, chat screen, new chat, files, firm inbox. Installable (PWA). Runs only its own scripts (page security policy).
 - **Widget** (`/widget.js?site=KEY`): one script tag on any website; limited to that site's chat.
 - **Product page** (`/`): what Sampark is, features, open/install, download.
 
@@ -33,7 +33,8 @@ the KC LEGAL assistant, which answers first questions and books paid consultatio
 | bot | "KC LEGAL Assistant" | Speaks in site chats while the assistant is on |
 
 Contacts are found by exact phone number (no public directory). Office staff of the same firm
-see each other automatically.
+see each other automatically. A chat can be opened by account id only with such a colleague or with someone
+already in a chat with you. Sign-up is phone number + password (one-time codes by SMS: later).
 
 ## 4. Assistant and booking
 
@@ -60,12 +61,38 @@ see each other automatically.
 - If Drive is unreachable, a finished upload waits on the server and is retried automatically (up to 20 times); uploads are
   refused when the disk has less than the file size + 3 GB free.
 - Passwords hashed (bcrypt); sessions are random tokens; every API checks who may see a chat.
-- Rate limits on sign-up, sign-in, messages and uploads. Widgets only work from approved websites.
+- Rate limits on sign-up, sign-in, messages, typing, read marks and uploads (per signed-in person; per address before sign-in).
+  Widgets only work from approved websites (the browser must name the website).
+- The sign-in token travels only in the request header. The live connection opens with a one-time key (`POST /api/ws-ticket`, 30 seconds).
+- File and photo links are signed (`/api/files/id/expiry.signature`), valid about a day; a fresh link comes with every reading of the chat.
+- Website visitors: files up to 25 MB, 100 MB a day, only papers, pictures and sound (first bytes checked).
+- A firm inbox is tied to the portal's firm id on the first staff sign-on; a firm with a look-alike name cannot open it.
+
+## 5a. Chat features (24.12.2026)
+
+| Feature | How it is kept |
+|---|---|
+| Ticks: one (sent), two (delivered), blue (read) | `reads.delivered`, `reads.last` per person per chat; `rcpt` events on the live connection |
+| Online / last seen | live connections; `users.last_seen`; `presence` events to people who share a chat |
+| Reply with quote | a small copy of the quoted line in `msgs.meta.q` (works after the original is archived) |
+| Forward (5 chats, 20 messages) | `POST /api/forward`; a file is not uploaded again |
+| Edit (15 min), delete for everyone (1 hour), delete for me | `msgs.edited`, `msgs.deleted`, table `hidden`; a deleted file goes to the storage bin |
+| Waiting messages | the app keeps unsent texts with a client id (`msgs.cid`); the server stores each id once |
+| Mute, archive, pin (3) | table `prefs` (each person's own); a new message brings an archived chat back |
+| Block | table `blocks`; a blocked sender's messages are kept for the sender only (`msgs.shadow`), one tick, no online / photo |
+| Profile photo, about | table `avatars` (square JPEG under 48 KB), `users.about` |
+| Photos, videos, voice notes, files | file in the cloud storage; a small preview (under 16 KB), caption, length in `msgs.meta` |
+| Contact card, location | `msgs.type` contact / location with `meta` (the map opens from a plain link) |
+| Search | chat list by name, number or last line (in the app); inside a chat `GET /api/convs/:id/search` (older months on request) |
+
+Nothing about a firm is written in the code: titles, assistant name, portal and app addresses come from `sites.json` (first entry = home firm) or the environment.
 
 ## 6. Rollout
 
 1. v1 (now): service, web app, widget on kclegal.us and rajasatyajitbanerjee.com, portal tab and
    product page.
 2. Next: Android app (wrapper of the web app with notifications) for the Play Store, free.
-3. Later: files to Google Drive, voice notes, delivery/read ticks on the app, white-label settings
-   for other firms in Super Admin.
+3. Done 24.12.2026 (79u): files in cloud storage, voice notes, ticks and the features in 5a, security fixes.
+4. Later: one-time codes by SMS at sign-up, notifications when the app is closed (web push), encryption of the
+   monthly archives, a storage per firm, white-label settings for other firms in Super Admin, the old website-chat
+   inbox merged into this one.
