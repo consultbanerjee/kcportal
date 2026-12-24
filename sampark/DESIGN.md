@@ -85,6 +85,20 @@ already in a chat with you. Sign-up is phone number + password (one-time codes b
 | Contact card, location | `msgs.type` contact / location with `meta` (the map opens from a plain link) |
 | Search | chat list by name, number or last line (in the app); inside a chat `GET /api/convs/:id/search` (older months on request) |
 
+Added 24.12.2026 (79v):
+
+| Feature | How it is kept |
+|---|---|
+| Choose several messages | in the app; forward (`POST /api/forward`, 20) or delete for me (`POST /api/convs/:id/hide`, 100) |
+| Clear chat (for me) | `prefs.cleared` = highest message id at that moment; everything up to it is hidden for that person, archives included |
+| Starred | table `stars` with a short copy of the line; `GET /api/starred` |
+| Mute 8 hours / 1 week / always | `prefs.muted` + `prefs.mute_until` |
+| Files that wait | the app keeps a picked file (up to 100 MB) in the browser store (IndexedDB) until the server has all of it; `uploads.cid` lets the same upload go on where it stopped; a message is stored once per client id |
+| Notifications when the app is closed | `push.js`: own key pair in `data/vapid.json`; table `push_subs` (10 devices a person); `GET /api/push/key`, `POST /api/push/subscribe`, `POST /api/push/unsubscribe`; the notification is encrypted for the device (RFC 8291) and goes only to the notification services of the browser makers; none for a muted chat, a blocked sender, or a device that is connected; `public/app/sw.js` shows it |
+| Website bubble | ticks, reply with quote, delete own message |
+
+Running it: the service is in the repository's `docker-compose.yml` (service `sampark`); `deploy.sh` rebuilds it when files under `sampark/` change.
+
 Nothing about a firm is written in the code: titles, assistant name, portal and app addresses come from `sites.json` (first entry = home firm) or the environment.
 
 ## 6. Rollout
@@ -93,6 +107,7 @@ Nothing about a firm is written in the code: titles, assistant name, portal and 
    product page.
 2. Next: Android app (wrapper of the web app with notifications) for the Play Store, free.
 3. Done 24.12.2026 (79u): files in cloud storage, voice notes, ticks and the features in 5a, security fixes.
-4. Later: one-time codes by SMS at sign-up, notifications when the app is closed (web push), encryption of the
+4. Done 24.12.2026 (79v): service in docker-compose and deploy.sh, notifications when the app is closed, the rows "Added 24.12.2026 (79v)" above. Sign-up stays phone number + password (owner: no SMS verification).
+5. Later: encryption of the
    monthly archives, a storage per firm, white-label settings for other firms in Super Admin, the old website-chat
    inbox merged into this one.

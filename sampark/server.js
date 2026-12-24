@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const zlib = require('zlib');
 const { Readable } = require('stream');
 const makeStore = require('./store');
+const makePush = require('./push');
 
 const PORT = +process.env.PORT || 3400;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -77,7 +78,11 @@ CREATE TABLE IF NOT EXISTS avatars (user_id INTEGER PRIMARY KEY, data BLOB NOT N
 UPDATE reads SET delivered=last WHERE delivered IS NULL OR delivered<last;
 UPDATE users SET name='Assistant' WHERE kind='bot';
 `);
+// 79v: mute for a time, clear chat, starred messages, files that wait for a connection, notifications
+addCol('prefs', 'mute_until', 'TEXT'); addCol('prefs', 'cleared', 'INTEGER DEFAULT 0'); addCol('uploads', 'cid', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS stars (user_id INTEGER NOT NULL, conv INTEGER NOT NULL, msg INTEGER NOT NULL, sender INTEGER, text TEXT, created TEXT, at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,msg));`);
 const store = makeStore(db, { DATA, PORTAL, FIRM: DRIVE_FIRM, KEYFILE: path.join(DATA, 'bridge.key') });
+const pushSvc = makePush(db, { DATA, SUBJECT: process.env.VAPID_SUBJECT || APP_URL || PORTAL_PUBLIC || 'https://sampark.invalid' });
 // Secret for signed links (files, photos): made once, kept in the database.
 let SIGN = (db.prepare("SELECT v FROM kv WHERE k='sign'").get() || {}).v;
 if (!SIGN) { SIGN = crypto.randomBytes(32).toString('hex'); db.prepare("INSERT OR REPLACE INTO kv(k,v) VALUES ('sign',?)").run(SIGN); }
@@ -148,10 +153,12 @@ function peer(u, c) {
   const r = db.prepare('SELECT last, delivered FROM reads WHERE conv=? AND user_id=?').get(c.id, o) || {};
   return { read: r.last || 0, delivered: Math.max(r.delivered || 0, r.last || 0) };
 }
+const prefOf = (uid, cid) => db.prepare('SELECT muted, mute_until, archived, pinned, cleared FROM prefs WHERE conv=? AND user_id=?').get(cid, uid) || {};
+const isMuted = (p) => !!p.muted && (!p.mute_until || p.mute_until > now());   // muted for 8 hours, 1 week or always
 function convOut(u, c) {
-  const p = db.prepare('SELECT muted, archived, pinned FROM prefs WHERE conv=? AND user_id=?').get(c.id, u.id) || {};
+  const p = prefOf(u.id, c.id);
   const inbox = c.kind === 'site' && c.a !== u.id;
-  return { id: c.id, kind: c.kind, site: c.site, bot: !!c.bot, inbox, with: otherParty(u, c), muted: !!p.muted, archived: !!p.archived, pinned: !!p.pinned, peer_id: inbox ? c.a : null };
+  return { id: c.id, kind: c.kind, site: c.site, bot: !!c.bot, inbox, with: otherParty(u, c), muted: isMuted(p), mute_until: isMuted(p) ? p.mute_until || null : null, archived: !!p.archived, pinned: !!p.pinned, peer_id: inbox ? c.a : null };
 }
 
 const fileRow = (id) => (id ? db.prepare('SELECT * FROM files WHERE id=?').get(id) : null);
@@ -200,7 +207,23 @@ function addMsg(conv, sender, type, body, fileId, meta, x) {
   for (const [ws, uid] of sockets) if (uid !== sender && ws.readyState === 1 && !got.has(uid) && canSee(U(uid), conv)) got.add(uid);
   push(conv, { t: 'msg', m });
   for (const uid of got) receipt(conv, uid, { delivered: Number(id) });
+  if (type !== 'system') notifyAway(conv, sender, m, row);
   return m;
+}
+// Notification to the devices that are not connected. Never for a muted chat, never from a blocked sender (those return above),
+// and never to the assistant or a website visitor (they have no devices here).
+function notifyAway(conv, sender, m, row) {
+  try {
+    let to = [];
+    if (conv.kind === 'direct') to = [conv.a === sender ? conv.b : conv.a];
+    else { const ib = U(conv.b); to = [conv.a, ...(ib ? db.prepare("SELECT id FROM users WHERE kind='portal' AND firm=?").all(ib.firm).map((r) => r.id) : [])]; }
+    for (const uid of new Set(to)) {
+      if (uid === sender) continue;
+      const u = U(uid); if (!u || !full(u) || !canSee(u, conv) || isMuted(prefOf(uid, conv.id))) continue;
+      const live = new Set(); for (const [ws, w] of sockets) if (w === uid && ws.readyState === 1 && ws.sid) live.add(ws.sid);
+      pushSvc.send(uid, { t: m.sender_name || 'Sampark', b: preview(row).slice(0, 160), c: conv.id, i: m.id }, live).catch(() => {});
+    }
+  } catch (e) { console.error('notify', e.message); }
 }
 // May this person write in this chat? A blocked sender is not told: the message stays with them on one tick.
 function gate(u, c) {
@@ -368,7 +391,18 @@ app.post('/api/login', json, limit('login', 15, 900000), (req, res) => {
   if (!u || !bcrypt.compareSync(String(req.body.password || ''), u.pass || '')) return res.status(401).json({ error: 'Wrong number or password.' });
   res.json({ token: session(u.id), user: pub(u) });
 });
-app.post('/api/logout', auth, (req, res) => { db.prepare('DELETE FROM sessions WHERE token=?').run((req.headers.authorization || '').slice(7)); res.json({ ok: true }); });
+app.post('/api/logout', auth, json, (req, res) => {
+  if (req.body && req.body.endpoint) pushSvc.unsubscribe(req.u.id, req.body.endpoint);   // this device stops getting notifications
+  db.prepare('DELETE FROM sessions WHERE token=?').run((req.headers.authorization || '').slice(7)); res.json({ ok: true });
+});
+// Notifications when the app is closed: the browser's subscription is kept per device
+app.get('/api/push/key', auth, fullOnly, (req, res) => res.json({ key: pushSvc.publicKey }));
+app.post('/api/push/subscribe', auth, fullOnly, json, limit('pushsub', 30, 3600000), (req, res) => {
+  const b = req.body || {}, k = b.keys || {};
+  if (!pushSvc.endpointOk(b.endpoint) || !pushSvc.keysOk(k.p256dh, k.auth)) return res.status(400).json({ error: 'This browser cannot receive notifications here.' });
+  res.json({ ok: true, sid: pushSvc.subscribe(req.u.id, String(b.endpoint), String(k.p256dh), String(k.auth)) });
+});
+app.post('/api/push/unsubscribe', auth, fullOnly, json, (req, res) => res.json({ ok: true, removed: pushSvc.unsubscribe(req.u.id, (req.body || {}).endpoint) }));
 app.get('/api/me', auth, (req, res) => res.json({ user: pub(req.u) }));
 app.put('/api/me', auth, fullOnly, json, (req, res) => {
   const name = str(req.body.name, 80); if (name) db.prepare('UPDATE users SET name=? WHERE id=?').run(name, req.u.id);
@@ -398,19 +432,23 @@ app.get('/api/avatar/:id/:sig', (req, res) => {
   res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800, immutable', 'Content-Security-Policy': "default-src 'none'; sandbox" }).end(Buffer.from(r.data));
 });
 // One-time key for the live connection (30 seconds, used once)
-app.post('/api/ws-ticket', auth, limit('wst', 120, 600000), (req, res) => { const t = rand(24); tickets.set(t, { uid: req.u.id, exp: Date.now() + 30000 }); res.json({ ticket: t }); });
+app.post('/api/ws-ticket', auth, json, limit('wst', 120, 600000), (req, res) => {
+  const t = rand(24), sid = +(req.body || {}).sid || 0;   // sid: this device's notification id, so a connected device is not notified twice
+  tickets.set(t, { uid: req.u.id, exp: Date.now() + 30000, sid: sid && db.prepare('SELECT 1 FROM push_subs WHERE id=? AND user_id=?').get(sid, req.u.id) ? sid : 0 });
+  res.json({ ticket: t });
+});
 
 function convList(u) {
   const own = db.prepare('SELECT * FROM convs WHERE a=? OR b=? ORDER BY updated DESC LIMIT 300').all(u.id, u.id);
   let inbox = [];
   if (isStaff(u)) { const ib = db.prepare("SELECT * FROM users WHERE kind='inbox' AND firm=?").get(u.firm); if (ib && (ib.tenant_id ? ib.tenant_id === u.tenant_id : true)) inbox = db.prepare("SELECT * FROM convs WHERE kind='site' AND b=? AND last_text IS NOT NULL ORDER BY updated DESC LIMIT 300").all(ib.id); }
   return [...own, ...inbox.filter((c) => !own.some((o) => o.id === c.id))].map((c) => {
-    const r = db.prepare('SELECT last FROM reads WHERE conv=? AND user_id=?').get(c.id, u.id);
-    const unread = db.prepare('SELECT COUNT(*) n FROM msgs WHERE conv=? AND id>? AND sender<>? AND shadow=0 AND deleted=0').get(c.id, r ? r.last : 0, u.id).n;
+    const r = db.prepare('SELECT last FROM reads WHERE conv=? AND user_id=?').get(c.id, u.id), cl = prefOf(u.id, c.id).cleared || 0;
+    const unread = db.prepare('SELECT COUNT(*) n FROM msgs WHERE conv=? AND id>? AND sender<>? AND shadow=0 AND deleted=0').get(c.id, Math.max(r ? r.last : 0, cl), u.id).n;
     // last line as this person sees it (their own held or hidden messages counted correctly)
-    const lm = db.prepare("SELECT * FROM msgs WHERE conv=? AND (shadow=0 OR sender=?) AND type<>'system' AND id NOT IN (SELECT msg FROM hidden WHERE user_id=? AND conv=?) ORDER BY id DESC LIMIT 1").get(c.id, u.id, u.id, c.id);
+    const lm = db.prepare("SELECT * FROM msgs WHERE conv=? AND (shadow=0 OR sender=?) AND type<>'system' AND id>? AND id NOT IN (SELECT msg FROM hidden WHERE user_id=? AND conv=?) ORDER BY id DESC LIMIT 1").get(c.id, u.id, cl, u.id, c.id);
     const o = convOut(u, c);
-    o.last = lm ? preview(lm) : c.last_text; o.updated = lm && lm.created > (c.updated || '') ? lm.created : c.updated; o.unread = unread;
+    o.last = lm ? preview(lm) : cl ? '' : c.last_text; o.updated = lm && lm.created > (c.updated || '') ? lm.created : c.updated; o.unread = unread;
     if (lm && lm.sender === u.id && !lm.deleted) { const p = peer(u, c); o.last_st = lm.shadow ? 0 : lm.id <= p.read ? 2 : lm.id <= p.delivered ? 1 : 0; }
     return o;
   }).sort((x, y) => (y.updated || '').localeCompare(x.updated || ''));
@@ -459,16 +497,23 @@ async function archRows(a) {
   archCache.set(a.id, rows); if (archCache.size > 40) archCache.delete(archCache.keys().next().value);
   return rows;
 }
-const hiddenSet = (u, c) => new Set(db.prepare('SELECT msg FROM hidden WHERE user_id=? AND conv=?').all(u.id, c.id).map((r) => r.msg));
-const mayRead = (u, m, hid) => (!m.shadow || m.sender === u.id) && !hid.has(m.id);
+// What a person has removed for themselves: single messages (delete for me) and everything up to a point (clear chat)
+const hiddenSet = (u, c) => { const s = new Set(db.prepare('SELECT msg FROM hidden WHERE user_id=? AND conv=?').all(u.id, c.id).map((r) => r.msg)); s.cleared = prefOf(u.id, c.id).cleared || 0; return s; };
+const mayRead = (u, m, hid) => (!m.shadow || m.sender === u.id) && !hid.has(m.id) && m.id > (hid.cleared || 0);
+// One message of a chat, also when it has been moved to the monthly archive
+async function findMsg(c, id) {
+  const m = db.prepare('SELECT * FROM msgs WHERE id=? AND conv=?').get(id, c.id); if (m) return m;
+  const a = db.prepare('SELECT * FROM archives WHERE conv=? AND first_id<=? AND last_id>=?').get(c.id, id, id); if (!a) return null;
+  try { return (await archRows(a)).find((x) => x.id === id) || null; } catch (e) { return null; }
+}
 app.get('/api/convs/:id/msgs', auth, async (req, res) => {
   const c = convFor(req, res); if (!c) return;
   const before = +req.query.before || 1e15, want = 60, hid = hiddenSet(req.u, c);
-  let rows = db.prepare('SELECT * FROM msgs WHERE conv=? AND id<? AND (shadow=0 OR sender=?) AND id NOT IN (SELECT msg FROM hidden WHERE user_id=? AND conv=?) ORDER BY id DESC LIMIT ?').all(c.id, before, req.u.id, req.u.id, c.id, want).reverse();
+  let rows = db.prepare('SELECT * FROM msgs WHERE conv=? AND id<? AND id>? AND (shadow=0 OR sender=?) AND id NOT IN (SELECT msg FROM hidden WHERE user_id=? AND conv=?) ORDER BY id DESC LIMIT ?').all(c.id, before, hid.cleared, req.u.id, req.u.id, c.id, want).reverse();
   let edge = rows.length ? rows[0].id : before;
   try {
     while (rows.length < want) {
-      const a = db.prepare('SELECT * FROM archives WHERE conv=? AND first_id<? ORDER BY last_id DESC LIMIT 1').get(c.id, edge);
+      const a = db.prepare('SELECT * FROM archives WHERE conv=? AND first_id<? AND last_id>? ORDER BY last_id DESC LIMIT 1').get(c.id, edge, hid.cleared);
       if (!a) break;
       const older = (await archRows(a)).filter((m) => m.id < edge && mayRead(req.u, m, hid));
       rows = older.slice(-(want - rows.length)).concat(rows);
@@ -476,8 +521,8 @@ app.get('/api/convs/:id/msgs', auth, async (req, res) => {
     }
   } catch (e) { console.error('archive read', e.message); }
   const first = rows.length ? rows[0].id : edge;
-  const more = !!(db.prepare('SELECT 1 FROM msgs WHERE conv=? AND id<?').get(c.id, first) || db.prepare('SELECT 1 FROM archives WHERE conv=? AND first_id<?').get(c.id, first));
-  res.json({ conv: convOut(req.u, c), msgs: rows.map((m) => msgOut(m, c)), more, peer: peer(req.u, c) });
+  const more = !!(db.prepare('SELECT 1 FROM msgs WHERE conv=? AND id<? AND id>?').get(c.id, first, hid.cleared) || db.prepare('SELECT 1 FROM archives WHERE conv=? AND first_id<? AND last_id>?').get(c.id, first, hid.cleared));
+  res.json({ conv: convOut(req.u, c), msgs: rows.map((m) => msgOut(m, c)), more, peer: peer(req.u, c), stars: db.prepare('SELECT msg FROM stars WHERE user_id=? AND conv=?').all(req.u.id, c.id).map((r) => r.msg) });
 });
 const CID = /^[A-Za-z0-9_-]{6,40}$/;
 app.post('/api/convs/:id/msgs', auth, json, limit('msg', 40, 60000), (req, res) => {
@@ -515,11 +560,13 @@ app.post('/api/convs/:id/msgs/:mid/delete', auth, json, limit('del', 60, 60000),
   if (!(req.body && req.body.all)) {   // for me: also works for messages already moved to the archive
     if (mid < 1) return res.status(404).json({ error: 'Message not found.' });
     db.prepare('INSERT OR IGNORE INTO hidden(user_id,conv,msg) VALUES (?,?,?)').run(req.u.id, c.id, mid);
+    db.prepare('DELETE FROM stars WHERE user_id=? AND msg=?').run(req.u.id, mid);
     return res.json({ ok: true, id: mid });
   }
   const m = ownMsg(req, res, c); if (!m) return;
   if (Date.now() - Date.parse(m.created) > DELETE_ALL_MS) return res.status(403).json({ error: 'A message can be deleted for everyone for 1 hour after it is sent.' });
   db.prepare('UPDATE msgs SET deleted=1, body=NULL, meta=NULL, file_id=NULL WHERE id=?').run(m.id);
+  db.prepare('DELETE FROM stars WHERE msg=?').run(m.id);
   if (m.file_id && !db.prepare('SELECT 1 FROM msgs WHERE file_id=?').get(m.file_id)) {   // the file goes too, unless it was forwarded elsewhere
     const f = fileRow(m.file_id); db.prepare('UPDATE files SET gone=1 WHERE id=?').run(m.file_id);
     if (f && f.drive_id) store.trash(f.drive_id).catch((e) => console.error('trash', e.message));
@@ -552,10 +599,10 @@ app.get('/api/convs/:id/search', auth, limit('search', 30, 60000), async (req, r
   const q = str(req.query.q, 80).toLowerCase(); if (q.length < 2) return res.json({ hits: [], older: false });
   const hid = hiddenSet(req.u, c), like = '%' + q.replace(/[\\%_]/g, (x) => '\\' + x) + '%';
   const capOf = (m) => { try { return String((typeof m.meta === 'string' ? JSON.parse(m.meta) : m.meta || {}).cap || '').toLowerCase(); } catch (e) { return ''; } };
-  let rows = db.prepare("SELECT * FROM msgs WHERE conv=? AND deleted=0 AND type<>'system' AND (shadow=0 OR sender=?) AND LOWER(body) LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 60").all(c.id, req.u.id, like);
+  let rows = db.prepare("SELECT * FROM msgs WHERE conv=? AND deleted=0 AND type<>'system' AND id>? AND (shadow=0 OR sender=?) AND LOWER(body) LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 60").all(c.id, hid.cleared, req.u.id, like);
   const caps = db.prepare("SELECT * FROM msgs WHERE conv=? AND deleted=0 AND type='file' AND (shadow=0 OR sender=?) AND meta LIKE '%\"cap\"%' ORDER BY id DESC LIMIT 400").all(c.id, req.u.id).filter((m) => capOf(m).includes(q) && !rows.some((r) => r.id === m.id));
   rows = rows.concat(caps).filter((m) => !hid.has(m.id)).sort((x, y) => y.id - x.id);
-  const archs = db.prepare('SELECT * FROM archives WHERE conv=? ORDER BY last_id DESC LIMIT 36').all(c.id);
+  const archs = db.prepare('SELECT * FROM archives WHERE conv=? AND last_id>? ORDER BY last_id DESC LIMIT 36').all(c.id, hid.cleared);
   if (req.query.older && archs.length) {
     try { for (const a of archs) { if (rows.length >= 120) break; rows = rows.concat((await archRows(a)).filter((m) => !m.deleted && m.type !== 'system' && mayRead(req.u, m, hid) && (String(m.body || '').toLowerCase().includes(q) || capOf(m).includes(q))).reverse()); } }
     catch (e) { console.error('archive search', e.message); }
@@ -563,13 +610,54 @@ app.get('/api/convs/:id/search', auth, limit('search', 30, 60000), async (req, r
   res.json({ hits: rows.slice(0, 120).map((m) => { const o = msgOut(m, c); return { id: m.id, created: m.created, sender: m.sender, sender_name: o.sender_name, text: preview(m) }; }), older: !req.query.older && archs.length > 0 });
 });
 // Mute, archive, pin (each person's own setting for a chat)
+const MUTE_FOR = { '8h': 8 * 3600000, '1w': 7 * 864e5, always: 0 };
 app.put('/api/convs/:id/prefs', auth, json, limit('prefs', 60, 60000), (req, res) => {
   const c = convFor(req, res); if (!c) return;
-  const cur = db.prepare('SELECT muted, archived, pinned FROM prefs WHERE conv=? AND user_id=?').get(c.id, req.u.id) || { muted: 0, archived: 0, pinned: 0 };
-  const v = (k) => (req.body[k] == null ? cur[k] : req.body[k] ? 1 : 0), n = { muted: v('muted'), archived: v('archived'), pinned: v('pinned') };
+  const cur = Object.assign({ muted: 0, mute_until: null, archived: 0, pinned: 0 }, prefOf(req.u.id, c.id));
+  if (!isMuted(cur)) { cur.muted = 0; cur.mute_until = null; }
+  const v = (k) => (req.body[k] == null ? cur[k] : req.body[k] ? 1 : 0), n = { muted: v('muted'), archived: v('archived'), pinned: v('pinned'), mute_until: cur.mute_until };
+  if (req.body.muted != null) { const ms = MUTE_FOR[String(req.body.mute_for || 'always')]; n.mute_until = n.muted && ms ? new Date(Date.now() + ms).toISOString() : null; }
   if (n.pinned && !cur.pinned && db.prepare('SELECT COUNT(*) n FROM prefs WHERE user_id=? AND pinned=1').get(req.u.id).n >= 3) return res.status(400).json({ error: 'You can pin up to 3 chats.' });
-  db.prepare('INSERT INTO prefs(conv,user_id,muted,archived,pinned) VALUES (?,?,?,?,?) ON CONFLICT(conv,user_id) DO UPDATE SET muted=excluded.muted, archived=excluded.archived, pinned=excluded.pinned').run(c.id, req.u.id, n.muted, n.archived, n.pinned);
-  res.json({ ok: true, muted: !!n.muted, archived: !!n.archived, pinned: !!n.pinned });
+  db.prepare('INSERT INTO prefs(conv,user_id,muted,archived,pinned,mute_until) VALUES (?,?,?,?,?,?) ON CONFLICT(conv,user_id) DO UPDATE SET muted=excluded.muted, archived=excluded.archived, pinned=excluded.pinned, mute_until=excluded.mute_until').run(c.id, req.u.id, n.muted, n.archived, n.pinned, n.mute_until);
+  res.json({ ok: true, muted: !!n.muted, mute_until: n.muted ? n.mute_until : null, archived: !!n.archived, pinned: !!n.pinned });
+});
+// Delete several messages for me at once
+app.post('/api/convs/:id/hide', auth, json, limit('del', 60, 60000), (req, res) => {
+  const c = convFor(req, res); if (!c) return;
+  const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).slice(0, 100).map((x) => Math.floor(+x)).filter((x) => x > 0);
+  if (!ids.length) return res.status(400).json({ error: 'Choose a message.' });
+  const ins = db.prepare('INSERT OR IGNORE INTO hidden(user_id,conv,msg) VALUES (?,?,?)'), st = db.prepare('DELETE FROM stars WHERE user_id=? AND msg=?');
+  for (const id of ids) { ins.run(req.u.id, c.id, id); st.run(req.u.id, id); }
+  res.json({ ok: true, ids });
+});
+// Clear chat: everything up to now is removed for this person only (the other side keeps its copy)
+app.post('/api/convs/:id/clear', auth, json, limit('clear', 20, 600000), (req, res) => {
+  const c = convFor(req, res); if (!c) return;
+  const top = db.prepare('SELECT MAX(id) m FROM msgs').get().m || 0;   // ids run across all chats, so this covers the whole chat
+  db.prepare('INSERT INTO prefs(conv,user_id,cleared) VALUES (?,?,?) ON CONFLICT(conv,user_id) DO UPDATE SET cleared=excluded.cleared').run(c.id, req.u.id, top);
+  db.prepare('DELETE FROM hidden WHERE user_id=? AND conv=?').run(req.u.id, c.id);
+  db.prepare('DELETE FROM stars WHERE user_id=? AND conv=?').run(req.u.id, c.id);
+  receipt(c, req.u.id, { read: db.prepare('SELECT MAX(id) m FROM msgs WHERE conv=? AND shadow=0').get(c.id).m || 0 });
+  res.json({ ok: true });
+});
+// Starred messages (each person's own list). A short copy of the line is kept so the list still reads after the month is archived.
+app.post('/api/convs/:id/msgs/:mid/star', auth, fullOnly, json, limit('star', 120, 60000), async (req, res) => {
+  const c = convFor(req, res); if (!c) return; const mid = Math.floor(+req.params.mid) || 0;
+  if (req.body && req.body.on === false) { db.prepare('DELETE FROM stars WHERE user_id=? AND msg=?').run(req.u.id, mid); return res.json({ ok: true, on: false }); }
+  const m = await findMsg(c, mid);
+  if (!m || m.deleted || m.type === 'system' || !mayRead(req.u, m, hiddenSet(req.u, c))) return res.status(404).json({ error: 'Message not found.' });
+  if (db.prepare('SELECT COUNT(*) n FROM stars WHERE user_id=?').get(req.u.id).n >= 500) return res.status(400).json({ error: 'You can star up to 500 messages.' });
+  db.prepare('INSERT OR REPLACE INTO stars(user_id,conv,msg,sender,text,created) VALUES (?,?,?,?,?,?)').run(req.u.id, c.id, m.id, m.sender, preview(m).slice(0, 200), m.created);
+  res.json({ ok: true, on: true });
+});
+app.get('/api/starred', auth, fullOnly, (req, res) => {
+  const out = [];
+  for (const s of db.prepare('SELECT * FROM stars WHERE user_id=? ORDER BY msg DESC LIMIT 500').all(req.u.id)) {
+    const c = db.prepare('SELECT * FROM convs WHERE id=?').get(s.conv); if (!canSee(req.u, c)) continue;
+    const live = db.prepare('SELECT * FROM msgs WHERE id=?').get(s.msg), who = U(s.sender);
+    out.push({ id: s.msg, conv: s.conv, with: otherParty(req.u, c).name, sender: s.sender, sender_name: who && who.kind === 'bot' ? botName(c.site) : who ? who.name : '', text: live ? preview(live).slice(0, 200) : s.text, created: s.created });
+  }
+  res.json(out);
 });
 // Block / unblock a person you have a chat with
 app.get('/api/blocks', auth, fullOnly, (req, res) => res.json(db.prepare('SELECT u.id, u.name, u.phone FROM blocks b JOIN users u ON u.id=b.blocked WHERE b.user_id=? ORDER BY u.name').all(req.u.id)));
@@ -658,9 +746,16 @@ function fileMeta(b) {
 app.post('/api/convs/:id/uploads', auth, json, limit('upstart', 60, 600000), (req, res) => {
   const c = convFor(req, res); if (!c) return;
   const size = Math.floor(+req.body.size || 0), name = str(req.body.name, 180).replace(/[\\/]/g, '_') || 'file', mime = str(req.body.mime, 100) || 'application/octet-stream';
+  // a file the app is sending again after a lost connection (same client id): go on where it stopped, never store it twice
+  const cid = CID.test(String(req.body.cid || '')) ? String(req.body.cid) : null;
+  if (cid) {
+    if (db.prepare('SELECT 1 FROM msgs WHERE sender=? AND cid=?').get(req.u.id, cid)) return res.json({ done: true });
+    const ex = db.prepare("SELECT * FROM uploads WHERE user_id=? AND cid=? AND conv=? AND size=? AND state IN ('open','saving','error','done') ORDER BY created DESC LIMIT 1").get(req.u.id, cid, c.id, size);
+    if (ex) return res.json(ex.state === 'open' ? { id: ex.id, chunk: CHUNK, received: ex.received } : { id: ex.id, chunk: CHUNK, received: ex.size, saving: true });
+  }
   const bad = uploadProblem(req.u, c, name, size); if (bad) return res.status(bad[0]).json({ error: bad[1] });
   const id = rand(16), fm = full(req.u) ? fileMeta(req.body) : null;
-  db.prepare('INSERT INTO uploads(id,conv,user_id,name,mime,size,meta) VALUES (?,?,?,?,?,?,?)').run(id, c.id, req.u.id, name, mime, size, fm ? JSON.stringify(fm) : null);
+  db.prepare('INSERT INTO uploads(id,conv,user_id,name,mime,size,meta,cid) VALUES (?,?,?,?,?,?,?,?)').run(id, c.id, req.u.id, name, mime, size, fm ? JSON.stringify(fm) : null, cid);
   fs.writeFileSync(tmpOf(id), '');
   res.json({ id, chunk: CHUNK, received: 0 });
 });
@@ -794,7 +889,7 @@ server.on('upgrade', (req, sock, head) => {
   if (!user) return sock.destroy();
   wss.handleUpgrade(req, sock, head, (ws) => {
     const first = !online(user.id);
-    sockets.set(ws, user.id); ws.isAlive = true;
+    sockets.set(ws, user.id); ws.isAlive = true; ws.sid = tk.sid || 0;
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('close', () => { sockets.delete(ws); if (!online(user.id)) { db.prepare('UPDATE users SET last_seen=? WHERE id=?').run(now(), user.id); presence(user.id); } });
     ws.on('message', () => {});
