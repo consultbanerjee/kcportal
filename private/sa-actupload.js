@@ -4,7 +4,23 @@ route(/^\/actupload$/, async () => {
   view('<div class="row sp"><h1>Add Acts</h1><a class="btn ghost" href="#/actamend">Acts keep-updated</a></div>'
     + '<div class="card"><p class="mute" style="margin-top:0">Choose one or more Central Act PDFs (English, text PDFs). Each file is read, matched to the Central register by Act number, year and title, split into sections, added to Bare Acts, copied to Google Drive and then removed from the server. Anything doubtful is held here with the reason, and nothing already in the library is replaced until you press Publish and replace.</p>'
     + '<input type="file" id="auf" accept="application/pdf,.pdf" multiple> <button class="btn" id="aub">Upload</button> <span class="mute" id="aum"></span></div>'
+    + '<div class="card"><div class="row sp"><h3 style="margin:0">Bare Acts library</h3><a class="btn sm ghost" href="#/bareact">Open Bare Acts</a></div><div id="aubx"><span class="mute">Loading...</span></div></div>'
     + '<div class="card"><div class="row sp"><h3 style="margin:0">Uploads</h3><span class="mute" id="auh"></span></div><div id="aul" style="overflow-x:auto"><span class="mute">Loading...</span></div></div>');
+  // 79y: what is open in the library, what is waiting, and one button that publishes every text that passed all the checks (as held text)
+  const box = async () => {
+    let S, D; try { S = await GET('/api/bare/state'); D = await GET('/api/actsplit/list'); } catch (e) { $('#aubx').innerHTML = '<p>' + esc(e.message) + '</p>'; return; }
+    const by = D.by_status || {}, wait = by['draft-auto-pass'] || 0, flag = by['draft-flagged'] || 0, rev = by.reviewed || 0;
+    const cell = (n, l) => '<div style="min-width:7.5rem"><div style="font-size:1.4rem;font-weight:600">' + Number(n || 0).toLocaleString('en-IN') + '</div><div class="mute">' + l + '</div></div>';
+    $('#aubx').innerHTML = '<div style="display:flex;gap:1rem;flex-wrap:wrap;margin:.5rem 0">' + cell(S.verified_acts, 'Verified') + cell(S.held_acts, 'Open (update check pending)') + cell(wait, 'Passed, waiting to publish') + cell(flag + rev, 'Held for review') + cell(S.off_acts, 'Switched off') + '</div>'
+      + '<button class="btn" id="aupb" type="button"' + (wait ? '' : ' disabled') + '>Publish all that passed</button> <span class="mute" id="aupm">' + (wait ? 'They open section-wise with the label "Text as on (date). Update check pending." A verified text is never replaced.' : 'Nothing is waiting.') + '</span>';
+    const b = $('#aupb'); if (b) b.onclick = async () => {
+      if (!confirm('Publish ' + wait + ' Act(s) that passed every check?')) return;
+      b.disabled = true; $('#aupm').textContent = 'Working...';
+      try { const r = await POST('/api/actsplit/publish-batch', {}); toast(r.published + ' published' + (r.skipped_count ? ', ' + r.skipped_count + ' skipped' : '') + (r.failed.length ? ', ' + r.failed.length + ' failed' : '')); if (r.skipped_count || r.failed.length) alert(r.skipped.concat(r.failed).slice(0, 25).map((x) => x.short + ': ' + x.why).join('\n')); } catch (e) { alert(e.message); }
+      box();
+    };
+  };
+  box();
   const LAB = { queued: 'Waiting', processing: 'Working', published: 'Published', published_whole: 'Published (full text)', needs_match: 'Choose the Act', needs_review: 'Held for you', needs_ocr: 'Text not clear', failed: 'Failed', amend_review: 'Needs your approval', amended: 'Amended', manual: 'Do by hand' };
   const DR = { ok: 'Copied to Drive', pending: 'Drive copy waiting', failed: 'Drive copy failed' };
   let busy = true;
