@@ -56,6 +56,12 @@ module.exports = (app) => {
     res.json({ state: B.state(), jur, engine: !!eng, total: items.length, acts: items });
   }));
   app.get('/api/bare/act/:id', gate, (req, res) => { const a = B.act(String(req.params.id)); if (!a) return res.status(404).json({ error: 'Not found.' }); res.json(a); });
+  // per-Act switch (79y): off = the Act shows Coming soon again; its text stays on the server
+  app.put('/api/bare/act/:id/live', SA, (req, res) => {
+    const on = (req.body || {}).on; if (typeof on !== 'boolean') return res.status(400).json({ error: 'Send on: true or false.' });
+    const r = B.setLive(String(req.params.id), on); if (!r) return res.status(404).json({ error: 'Not found.' });
+    audit(null, req.user.id, 'bare_live', 'bare', 0, r.id + ' ' + (on ? 'on' : 'off'), L.ip(req)); res.json(r);
+  });
   app.get('/api/bare/act/:id/list', gate, (req, res) => { const r = B.list(String(req.params.id), String(req.query.kind || ''), String(req.query.year || ''), req.query.page, String(req.query.q || '').slice(0, 80)); if (!r) return res.status(404).json({ error: 'Not found.' }); res.json(r); });
   app.get('/api/bare/act/:id/repeals', gate, (req, res) => { const r = B.repeals(String(req.params.id), req.query.page); if (!r) return res.status(404).json({ error: 'Not found.' }); res.json(r); });
   app.get('/api/bare/act/:id/node/:nid', gate, (req, res) => { const n = B.node(String(req.params.id), String(req.params.nid)); if (!n) return res.status(404).json({ error: 'Not found.' }); res.json(n); });

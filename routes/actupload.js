@@ -60,7 +60,8 @@ function backupAct(row) {
 }
 function publishSections(j, row, sections, edition, verified) {
   backupAct(row);
-  const out = B.feed({ act_id: row.id, node_id: 'act', status: 'published', verified_through: verified, as_on: verified, edition, expected_sections: sections.length,
+  // 79y: an uploaded text is published as held (the text as it stands, update check pending); only the factory feed publishes verified
+  const out = B.feed({ act_id: row.id, node_id: 'act', status: 'published', grade: 'held', verified_through: verified, as_on: j.as_on || undefined, edition, expected_sections: sections.length,
     sections: sections.map((x) => ({ num: String(x.num), heading: String(x.heading || ''), part: '', text: String(x.text || ''), status: 'in_force', notes: [] })) });
   return out.sections;
 }
@@ -253,7 +254,7 @@ module.exports = (app) => {
       if (!out.applied.length) bad('Nothing could be applied; the changes need to be made by hand.', 409);
       const full = new Map(cur.sections.map((s) => [String(s.num), s])), today = AU.istToday();
       backupAct({ id: A.target.id });
-      B.feed({ act_id: A.target.id, node_id: 'act', status: 'published', verified_through: today, as_on: (!out.left.length && A.assent && A.assent > (cur.meta.as_on || '')) ? A.assent : (cur.meta.as_on || today), edition: 'Amended by ' + (j.title || 'Amendment Act'), expected_sections: out.sections.length,
+      B.feed({ act_id: A.target.id, node_id: 'act', status: 'published', grade: cur.meta.grade === 'held' ? 'held' : 'verified', verified_through: today, as_on: (!out.left.length && A.assent && A.assent > (cur.meta.as_on || '')) ? A.assent : (cur.meta.as_on || (cur.meta.grade === 'held' ? undefined : today)), edition: 'Amended by ' + (j.title || 'Amendment Act'), expected_sections: out.sections.length,
         sections: out.sections.map((x) => { const o = full.get(String(x.num)) || {}; return { num: String(x.num), heading: x.heading || o.heading || '', part: x.part || o.part || '', text: x.text, status: x.status || 'in_force', in_force_from: o.in_force_from || null, notes: o.notes || [] }; }) });
       WATCH.markApplied(A.target.id, j.title || '', j.year || '');
       upd(id, { status: 'amended', note: out.applied.length + ' change(s) applied to ' + A.target.name + (out.left.length ? '; ' + out.left.length + ' left to do by hand' : '') + '. The earlier text is kept as a backup.' });
