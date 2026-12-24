@@ -1025,6 +1025,7 @@
  "SCREEN /repository(?:/([a-z0-9-]+))?",
  "SCREEN /research",
  "SCREEN /review",
+ "SCREEN /sampark",
  "SCREEN /sarthac",
  "SCREEN /scheduled",
  "SCREEN /search",

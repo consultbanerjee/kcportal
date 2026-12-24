@@ -82,7 +82,7 @@ ok(tabsOf(acc) === 'dainandini,lekha,sanchalan', 'accounts: Case Diary, Accounts
 ok(!subs(acc, 'sampark').includes('Clients'), 'accounts: no Clients screen, so Home never calls the client list directly (B3)');
 const tc = build('telecaller', ['crm', 'chats']);
 ok(tabsOf(tc) === 'dainandini,sampark,sanchalan', 'telecaller: Case Diary, Communication, Settings (' + tabsOf(tc) + ')');
-ok(subs(tc, 'sampark').join() === 'Website chat,Leads,Consultations', 'telecaller Communication: Website chat, Leads, Consultations (' + subs(tc, 'sampark').join() + ')');
+ok(subs(tc, 'sampark').join() === 'Website chat,Sampark chat,Leads,Consultations', 'telecaller Communication: Website chat, Sampark chat (79u), Leads, Consultations (' + subs(tc, 'sampark').join() + ')');
 const advNoClients = build('advocate', ADV.filter((k) => k !== 'clients'));
 ok(!subs(advNoClients, 'sampark').includes('Clients'), 'advocate with "All clients" off: no Clients screen (B3)');
 for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], ['accounts', acc], ['telecaller', tc]]) {
@@ -91,7 +91,14 @@ for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], [
 }
 // 79m regrouping: Case Diary keeps 5 daily screens and puts the other 9 under "Court tools"; Communication = People, Messages, Intake. No screen is lost.
 const rawSubs = (id) => T7.TABS.find((t) => t.id === id).subs;
-ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 8, 'Case Diary still has 14 screens and Communication 8');
+ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 9, 'Case Diary still has 14 screens and Communication 9 (79u added Sampark chat)');
+// 79u: Sampark chat sits under Messages, straight after Website chat; office roles see it, the accounts role does not; the module key "sampark" switches it off
+ok(rawSubs('sampark').map((s) => s.l).indexOf('Sampark chat') === rawSubs('sampark').map((s) => s.l).indexOf('Website chat') + 1 && rawSubs('sampark').find((s) => s.l === 'Sampark chat').g === 'Messages', 'Sampark chat is under Messages after Website chat');
+ok(subs(adm, 'sampark').includes('Sampark chat') && subs(staff, 'sampark').includes('Sampark chat') && subs(advDef, 'sampark').includes('Sampark chat') && !subs(acc, 'sampark').includes('Sampark chat'), 'Sampark chat: admin, advocate, staff and telecaller; not the accounts role');
+ok(!subs(T7.build({ role: 'admin', FEAT, mod: (k) => k !== 'sampark' }), 'sampark').includes('Sampark chat'), 'Sampark chat hidden when its module is off');
+ok(T7.ownerTab('/sampark') && T7.ownerTab('/sampark').tabId === 'sampark' && /route\(\/\^\\\/sampark\$\//.test(rd('private/views-tabs.js')) && /\/sampark\/api\/health/.test(rd('private/views-tabs.js')), 'the Sampark screen exists, is owned by Communication and checks the chat service before showing it');
+ok(/'#\/sampark', 'Sampark chat', 'CRM'/.test(app) && /sampark: '#\/sampark'/.test(rd('private/views-home.js')), 'old menu and Home search words know Sampark chat');
+ok(/startsWith\('\/sampark\/'\)/.test(rd('public/sw.js')), 'the portal service worker leaves the chat service alone (no chat data or files in the page cache)');
 ok(rawSubs('dainandini').filter((s) => !s.more).map((s) => s.l).join() === 'Diary,Cases,Hearings,Calendar,Tasks', 'Case Diary strip: Diary, Cases, Hearings, Calendar, Tasks');
 ok(rawSubs('dainandini').filter((s) => s.more).length === 9 && rawSubs('dainandini').filter((s) => s.more).every((s) => s.g === 'Court tools'), 'the other 9 Case Diary screens are under Court tools');
 ok(rawSubs('sampark').filter((s) => s.g === 'Intake').map((s) => s.l).join() === 'Leads,Consultations', 'Leads and Consultations are under Intake');
