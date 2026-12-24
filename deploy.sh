@@ -69,6 +69,8 @@ if [ -n "$DIRTY" ]; then
   for f in public/index.html public/sw.js; do echo "$INCOMING" | grep -qx "$f" && git checkout -q HEAD -- "$f" 2>/dev/null; done
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then git stash push -q -m "deploy-keep $(date +%s)" && STASHED=1; fi
 fi
+# Sampark chat (its own container): rebuilt further down, only when its own files came in with this deploy.
+SPK_CHANGED=""; echo "$INCOMING" | grep -q '^sampark/' && SPK_CHANGED=1
 if ! git merge -q --ff-only origin/main; then
   echo "Could not bring in GitHub's changes."; [ -n "$STASHED" ] && git stash pop -q; exit 1
 fi
@@ -122,9 +124,34 @@ else
     tail -20 /tmp/kc-build.txt; echo "$(now) | BUILD FAILED | $MSG" >> "$LOG"; exit 1
   fi
 fi
+# 3b. Sampark chat. Runs only after the portal is up, and never stops or fails the portal deploy: whatever happens here is only reported.
+# The new image is built first; the running chat is replaced only if that build succeeded. A container of the same name that was
+# started by hand (not by compose) is removed just before the new one starts; the chat data is on the disk (sampark/data), not in the container.
+SPK_NOTE=""
+sampark_step() {
+  docker compose config --services 2>/dev/null | grep -qx sampark || { SPK_NOTE="sampark: not in docker-compose.yml, skipped"; return 0; }
+  if ! docker compose build sampark > /tmp/kc-sampark.txt 2>&1; then
+    tail -15 /tmp/kc-sampark.txt; SPK_NOTE="sampark: BUILD FAILED, the running chat was left as it is"; return 0
+  fi
+  if ! docker compose up -d sampark >> /tmp/kc-sampark.txt 2>&1; then
+    local old; old=$(docker ps -aq --filter 'name=^/kcportal-sampark-1$' 2>/dev/null)
+    if [ -n "$old" ] && [ -z "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$old" 2>/dev/null)" ]; then
+      echo "Sampark: replacing the container that was started by hand with the one from docker-compose.yml"
+      docker rm -f "$old" >/dev/null 2>&1
+    fi
+    if ! docker compose up -d --build sampark >> /tmp/kc-sampark.txt 2>&1; then
+      tail -15 /tmp/kc-sampark.txt; SPK_NOTE="sampark: COULD NOT START (see /tmp/kc-sampark.txt); run: docker compose up -d --build sampark"; return 0
+    fi
+  fi
+  sleep 4
+  if docker compose exec -T sampark node -e 'fetch("http://127.0.0.1:3400/api/health").then(r=>process.exit(r.status===200?0:2)).catch(()=>process.exit(3))' >/dev/null 2>&1; then SPK_NOTE="sampark: rebuilt, answers"
+  else SPK_NOTE="sampark: REBUILT BUT DOES NOT ANSWER (docker compose logs --tail 30 sampark)"; fi
+  return 0
+}
+if [ -n "$SPK_CHANGED" ]; then sampark_step || true; echo "$SPK_NOTE"; fi
 sleep 4
 CHK=$(docker run --rm --network none -v /opt/kcportal:/a -e NODE_PATH=/app/node_modules -w /a --entrypoint node kcportal-portal test/mustwork.js 2>&1 | tail -1)
 echo "$CHK"
-echo "$(now) | $(git log --oneline -1 | cut -c1-70) | $MSG | ${CHK:0:50}" >> "$LOG"
+echo "$(now) | $(git log --oneline -1 | cut -c1-70) | $MSG | ${CHK:0:50}${SPK_NOTE:+ | $SPK_NOTE}" >> "$LOG"
 [ -n "$WHO" ] && { grep -v -F "| ${WHO}" "$CLAIMS" > "$CLAIMS.tmp"; mv "$CLAIMS.tmp" "$CLAIMS"; }
 status

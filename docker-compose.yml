@@ -6,6 +6,20 @@ services:
     volumes:
       - ./data:/data
     expose: ["3000"]
+  # Sampark chat (folder sampark/, its own small image). Reached by the web proxy as sampark:3400 on this network.
+  # It gets only the settings below, never the portal's .env (the storage secrets stay in the portal).
+  # Its data (accounts, last 30 days of messages, bridge.key, vapid.json) is in ./sampark/data, owned by uid 1000.
+  sampark:
+    build: ./sampark
+    restart: unless-stopped
+    environment:
+      PORTAL_URL: ${SAMPARK_PORTAL_URL:-http://portal:3000}
+      PORTAL_PUBLIC_URL: ${PORTAL_PUBLIC_URL:-}
+      DATA_DIR: /data
+      PORT: "3400"
+    volumes:
+      - ./sampark/data:/data
+    expose: ["3400"]
   caddy:
     image: caddy:2
     restart: unless-stopped
