@@ -44,7 +44,7 @@
       "routes": ["webmail", "mailhub", "aimail", "whatsapp", "wahub", "fetchfiles", "samparkbridge", "aichat", "chatfaq", "enquiry", "business", "grievance", "clientnotice", "clientconsent", "meet", "schedsend", "senddoc", "voicecmd", "voicenotes", "recordings", "news", "quote"],
       "views": ["views-mail", "views-wa", "views-sched", "views-voice", "views-fetch", "sa-mailhub"],
       "lib": ["mailhub"],
-      "tables": ["mail_sent", "mail_inbox", "messages", "wa_messages", "doc_intake", "wa_media_in", "leads", "lead_notes", "consult_types", "consult_fees", "availability", "appointments", "chat_sessions", "chat_messages", "mail_messages", "mail_replies", "client_consents"]
+      "tables": ["mail_sent", "mail_inbox", "wm_snap", "messages", "wa_messages", "doc_intake", "wa_media_in", "leads", "lead_notes", "consult_types", "consult_fees", "availability", "appointments", "chat_sessions", "chat_messages", "mail_messages", "mail_replies", "client_consents"]
     },
     "money": {
       "title": "Money",
