@@ -81,7 +81,7 @@ module.exports = (app, limiter) => {
 app.get('/api/me', (req, res) => {
     const t = tenantOf(req.user);
     const pr = req.user ? db.prepare('SELECT ui_lang FROM user_prefs WHERE user_id=?').get(req.user.id) : null;
-  res.json({ ui_lang: pr ? pr.ui_lang : null, user: req.user ? publicUser(req.user) : null, tenant: (!req.user && String(req.get('host') || '').toLowerCase() === 'app.vakpatilabs.com') ? { name: 'Vakpati', kind: 'firm' } : { name: t ? (t.kind === 'platform' ? 'Platform' : t.name) : 'Portal', kind: t ? t.kind : 'firm' } });
+  res.json({ ui_lang: pr ? pr.ui_lang : null, user: req.user ? publicUser(req.user) : null, tenant: (!req.user && String(req.get('host') || '').toLowerCase() === 'app.vakpatilabs.com') ? { name: 'Vakpati', kind: 'firm' } : { id: req.user && t ? t.id : null, name: t ? (t.kind === 'platform' ? 'Platform' : t.name) : 'Portal', kind: t ? t.kind : 'firm' } });   // 79u: id lets the Sampark chat service tie a firm inbox to the firm itself, not to its name
   });
 
   app.post('/api/password', L.requireLogin, (req, res) => {
