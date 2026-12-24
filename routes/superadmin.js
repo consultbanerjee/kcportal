@@ -10,7 +10,7 @@ const C = require('../lib/controls');
 const MODULES = [
   ['accounts', 'Accounts and reports'], ['crm', 'CRM (leads, tickets, calls)'], ['calendar', 'Calendar and birthdays'],
   ['repository', 'Repository (court and library links)'], ['judgments', 'Judgments'], ['ai', 'AI drafting, email and chat (Claude)'], ['research', 'Research Desk (law search and AI questions)'], ['land', 'Land Records (Banglar Bhumi records library)'], ['time', 'Time and billing (hours, timer, bill time)'], ['efiling', 'Filing forums (e-filing guide)'],
-  ['compliance', 'परार्थ - Compliance for clients (compliance register)'],   // 79s: on for every firm until the Super Admin unticks it for a firm
+  ['compliance', 'Compliance (compliance areas and client register)'],   // 79s, 79t English name: on for every firm until the Super Admin unticks it for a firm
 ];
 const PLANS = {
   starter: { label: 'Starter', off: ['ai', 'crm', 'research', 'time'] },
