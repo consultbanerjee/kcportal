@@ -232,6 +232,7 @@ function allNavItems() {
   if ((FEAT.email || FEAT.webmail) && pro && mod('mail')) n.push(['#/mail', 'Mail', 'CRM']);
   if (FEAT.email && pro && mod('mail')) n.push(['#/mailai', 'AI mail replies', aiGrp()]); // AI-TAB
   if (FEAT.chat && mod('chats') && [...['admin', 'advocate', 'staff'], 'telecaller'].includes(r)) n.push(['#/chats', 'Chats', 'CRM']);
+  if (mod('sampark') && [...['admin', 'advocate', 'staff'], 'telecaller'].includes(r)) n.push(['#/sampark', 'Sampark chat', 'CRM']);   // 79u: own one-to-one chat (private/views-tabs.js)
   if (mod('crm')) {
     if (['admin', 'advocate', 'staff', 'telecaller'].includes(r)) n.push(['#/followups', 'Follow-ups', 'CRM'], ['#/leads', 'Leads', 'CRM']);
     if (r !== 'accounts') n.push(['#/appointments', 'Calls', 'CRM']);
@@ -255,7 +256,7 @@ const SECTIONS = [
   ['nirnay', 'Judgments', 'निर्णय', ['#/judgments', '#/landmarks', '#/articles']],
   ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes']],
   ['praroop', 'Drafting', 'प्रारूप', ['#/draft', '#/letters']],
-  ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq']],
+  ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq', '#/sampark']],
   ['parartha', 'Compliance', 'परार्थ', ['#/compliance']],
   ['panchang', 'Calendar', 'पंचांग', ['#/calendar']],
   ['karya', 'Tasks', 'कार्य', ['#/tasks', '#/followups']],
@@ -307,7 +308,7 @@ const HOME_BOXES = [
   ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
   ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find']],
   ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
-  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/scheduled', '#/voicenotes']],
+  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/sampark', '#/scheduled', '#/voicenotes']],
   ['Accounts', ['#/accounts']],
 ];
 function homeBoxes(counts) {
