@@ -148,6 +148,7 @@ require('./routes/aidraft')(app);
 require('./routes/aichat')(app);
 require('./routes/aimail')(app);
 require('./routes/webmail')(app);
+require('./routes/mailhub')(app); // 79w MAIL HUB: one sender choice, portal Sent record, per-firm mailbox switch (engine: lib/mailhub.js)
 require('./routes/landmarks')(app); // LANDMARKS-TAB
 require('./routes/articles')(app); // ARTICLES: public reading section, Super Admin writes (owner 22.12.2026)
 require('./routes/ledger')(app); // DOCUMENT LEDGER (owner design 23.12.2026): stages, tiers, heartbeats, needs-owner list
@@ -254,5 +255,6 @@ if (require.main === module) {
   require('./routes/casehistory').startWorker();
   require('./routes/wahub').startWorker();
   require('./routes/webmail').startWorker();
+  require('./lib/mailhub').startWorker(); // 79w: Sent folder copies and the inbox fetch of every firm mailbox, on a timer (no AI)
 }
 module.exports = app;
