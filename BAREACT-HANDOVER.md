@@ -19,3 +19,8 @@ The tree (what will exist) is `lib/baretree.json`, built by `tools/build-baretre
 Rules: send only finished, verified text (publish rule POLICY_PUBLISH_v1). `num` is a string ("10A"); numbers must be unique. 6 MB limit per item. A failed check returns 400 and nothing changes; a good one replaces the item and keeps one earlier edition as `.prev`.
 The page opens by itself when the first Act is published (Super Admin can force it open or closed on the Engines Board). Re-send each item at least every 45 days with a new `verified_through`, or readers see an amber "last checked" note.
 Text lives on the VPS only for the items published; the compiled originals stay in Drive.
+
+## Two grades of text (79y, 24-12-2026)
+The feed takes an optional `"grade"`: `"verified"` (default, the publish rule above) or `"held"` (the text as it stands; readers see "Text as on <date>. Update check pending."). For held text `as_on` is the date printed in the text itself, or leave it out. A held text never replaces a verified text; a verified text replaces a held one. Only verified text gets the amber "last checked" note.
+Bulk import of held text needs no factory: `BARE_RELAY_KEY=... node tools/bare-import.js --dir "<folder of .txt>"` sends each text to `PUT /api/actsplit/source/:short` with the header `x-act-id` (register id from `tools/bare-import-map.json`) and then calls `POST /api/actsplit/publish-batch`, which publishes every draft that passed all the splitter checks. `--dry` shows what would happen. Flagged drafts stay for review.
+One Act can be switched off (Coming soon again, text kept) with `PUT /api/bare/act/:id/live {"on": false}` or the button on its page (Super Admin).
