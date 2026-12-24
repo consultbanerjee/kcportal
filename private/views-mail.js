@@ -78,17 +78,18 @@ route(/^\/mail$/, async (_, q) => {
   </div>`);
   wmEmpty();
   wmWire();
-  const fl = Promise.all([wmLoadFolders(), wmLoadLabels()]).catch((e) => toast(e.message, true));
-  await Promise.all([fl, wmLoadList()]);
-  wmRenderList();
+  // 79x: the list is drawn the moment it is known (from what the portal keeps); folders and labels follow on their own and never hold it up
+  Promise.all([wmLoadFolders(), wmLoadLabels()]).then(() => { if ($('.wm') && !WM.sel.size) wmRedraw(); }).catch((e) => toast(e.message, true));
+  await wmLoadList();
   if (q.get('uid')) wmOpen(q.get('mf') || WM.folder, +q.get('uid'));
   clearInterval(WM.timer);
-  WM.timer = setInterval(() => { if (!$('.wm')) { clearInterval(WM.timer); return; } if (document.hidden) return; wmLoadFolders().catch(() => {}); if (WM.page === 1 && !WM.q && !WM.sel.size && !wmIsVirtual()) wmLoadList(true).catch(() => {}); }, 60000);
+  WM.timer = setInterval(() => { if (!$('.wm')) { clearInterval(WM.timer); return; } if (document.hidden) return; wmLoadFolders(true).catch(() => {}); if (WM.page === 1 && !WM.q && !WM.sel.size && !wmIsVirtual()) wmLoadList(true, true).catch(() => {}); }, 60000);
 }, { office: true });
 
 /* ---------- left: folders and labels ---------- */
-async function wmLoadFolders() {
-  const r = await GET('/api/wm/folders'); WM.folders = r.folders; WM.sched = r.scheduled; wmSide();
+async function wmLoadFolders(fresh) {
+  const r = await GET('/api/wm/folders' + (fresh ? '?fresh=1' : '')); WM.folders = r.folders; WM.sched = r.scheduled; wmSide();
+  if (r.stale && !fresh) setTimeout(() => { if ($('.wm')) wmLoadFolders(true).catch(() => {}); }, 50);   // 79x: shown at once from what is kept, then brought up to date
   const inbox = WM.folders.find((f) => f.special === 'inbox'), a = $('.side a[href="#/mail"]');
   if (a) { const b = $('.abadge', a); if (b) b.remove(); if (inbox && inbox.unseen) a.insertAdjacentHTML('beforeend', ` <span class="abadge">${inbox.unseen}</span>`); }
 }
@@ -116,16 +117,45 @@ function wmSide() {
 }
 
 /* ---------- middle: message list ---------- */
-async function wmLoadList(quiet) {
+/* 79x: instant list. What was last shown for a folder is kept in this page (WM.lc) and on the server; it is drawn at once, then the mail server is asked and
+   the list is drawn again only if something changed (the scroll position is kept). fresh = ask the mail server now (after an action, on the timer, on Refresh). */
+WM.lc = WM.lc || new Map(); WM.mc = WM.mc || new Map(); WM.pf = 0;
+const wmKey = () => [WM.folder, WM.page, WM.q, WM.f].join('\n');
+const wmListSig = (r) => (r.total || 0) + '|' + (r.items || []).map((x) => x.uid + (x.seen ? 's' : 'u') + (x.flagged ? 'f' : '') + (x.answered ? 'a' : '') + ((x.labels || []).join('.')) + (x.ai ? 'i' : '')).join(',');
+function wmRedraw() { const sc = $('.wm-items'), y = sc ? sc.scrollTop : 0; wmRenderList(); const s2 = $('.wm-items'); if (s2 && y) s2.scrollTop = y; }
+async function wmLoadList(quiet, fresh) {
   const el = $('#wmList'); if (!el) return;
-  if (!quiet) el.innerHTML = '<p class="mute pad">Loading…</p>';
-  const per = WM.st.settings.per || 50;
+  fresh = fresh || quiet;   // a quiet reload always follows a change or the timer: ask the mail server straight away
+  const per = WM.st.settings.per || 50, key = wmKey(), plain = !wmIsVirtual();
+  const show = (r, keep) => { WM.items = r.items; WM.total = r.total; if (keep) wmRedraw(); else wmRenderList(); wmPrefetch(); };
+  const had = plain ? WM.lc.get(key) : null;
+  if (!quiet) { if (had) show(had); else el.innerHTML = '<p class="mute pad">Loading…</p>'; }
   try {
     if (WM.folder === '__scheduled') { WM.items = await GET('/api/wm/scheduled'); WM.total = WM.items.length; const sf = wmSpecial('scheduled'); WM.items2 = sf ? (await GET('/api/wm/list?' + wmQ({ folder: sf, per: 50 })).catch(() => ({ items: [] }))).items.map((m) => ({ ...m, folder: sf })) : []; }
     else if (/^__label:/.test(WM.folder)) { const r = await GET('/api/wm/labelled?label=' + WM.folder.split(':')[1]); WM.items = r.items; WM.total = r.total; }
-    else { const r = await GET('/api/wm/list?' + wmQ({ folder: WM.folder, page: WM.page, q: WM.q, f: WM.f, per })); WM.items = r.items; WM.total = r.total; }
-  } catch (e) { el.innerHTML = `<p class="err pad">${esc(e.message)}</p>`; return; }
+    else {
+      const url = '/api/wm/list?' + wmQ({ folder: WM.folder, page: WM.page, q: WM.q, f: WM.f, per });
+      const put = (r) => { if (wmKey() !== key || !$('#wmList')) return false; const was = WM.lc.get(key), same = was && wmListSig(was) === wmListSig(r); WM.lc.set(key, r); if (WM.lc.size > 30) WM.lc.delete(WM.lc.keys().next().value);
+        if (same && (had || quiet)) return true; if (WM.sel.size && same) return true; show(r, !!(had || quiet)); return true; };
+      let r = await GET(url + (fresh ? '&fresh=1' : '')); if (!put(r)) return;
+      if (r.stale) { r = await GET(url + '&fresh=1'); put(r); }
+      return;
+    }
+  } catch (e) { if (had || quiet) { if (!quiet) toast(e.message, true); } else el.innerHTML = `<p class="err pad">${esc(e.message)}</p>`; return; }   // a list already on screen stays there when the mail server does not answer
   wmRenderList();
+}
+/* 79x: the first mails of the list are read ahead, one at a time and only while the screen is idle, so a click opens them at once. Reading ahead never marks a mail as read. */
+const wmMKey = (folder, uid) => folder + '\n' + uid;
+async function wmPeek(folder, uid) {
+  const k = wmMKey(folder, uid); if (WM.mc.has(k)) return WM.mc.get(k);
+  const pr = GET('/api/wm/msg?' + wmQ({ folder, uid, peek: 1 })); WM.mc.set(k, pr); if (WM.mc.size > 80) WM.mc.delete(WM.mc.keys().next().value);
+  pr.catch(() => WM.mc.delete(k)); return pr;
+}
+function wmPrefetch() {
+  const run = ++WM.pf, folder = WM.folder; if (wmIsVirtual() || (wmFolder(folder) || {}).special === 'drafts') return;
+  const list = [...WM.items.filter((x) => !x.seen), ...WM.items.filter((x) => x.seen)].slice(0, 8).map((x) => x.uid).filter((u) => !WM.mc.has(wmMKey(folder, u)));
+  const step = async () => { if (run !== WM.pf || !$('.wm') || document.hidden || !list.length) return; const u = list.shift(); try { await wmPeek(folder, u); } catch (e) { /* read when opened */ } setTimeout(step, 120); };
+  setTimeout(step, 400);
 }
 function wmRenderList() {
   const el = $('#wmList'); if (!el) return;
@@ -170,14 +200,18 @@ async function wmOpen(folder, uid) {
   const r = $('#wmRead'); if (!r) return;
   const sp = (wmFolder(folder) || {}).special;
   if (sp === 'drafts') { wmOpenDraft(folder, uid); return; }
+  const wantImg = !!(WM.cur && WM.cur.uid === uid && WM.cur.folder === folder && WM.cur.showImg);
   WM.cur = { folder, uid }; wmUrl();
   $$('.wm-it').forEach((x) => x.classList.toggle('on', +x.dataset.uid === uid && x.dataset.fold === folder));
   $('.wm').classList.add('reading');
-  r.innerHTML = '<p class="mute pad">Opening…</p>';
-  let m; try { m = await GET('/api/wm/msg?' + wmQ({ folder, uid })); } catch (e) { r.innerHTML = `<p class="err pad">${esc(e.message)}</p>`; return; }
+  const ahead = WM.mc.get(wmMKey(folder, uid)); let m = null;
+  if (ahead) { try { m = await ahead; } catch (e) { m = null; } }
+  if (m) { if (!m.seen) { m = { ...m, seen: true, flags: [...(m.flags || []), '\\Seen'] }; WM.mc.set(wmMKey(folder, uid), Promise.resolve(m)); GET('/api/wm/msg?' + wmQ({ folder, uid })).then(() => wmLoadFolders(true)).catch(() => {}); } }   // 79x: read ahead: shown at once, marked as read behind the screen
+  else { r.innerHTML = '<p class="mute pad">Opening…</p>';
+    try { m = await GET('/api/wm/msg?' + wmQ({ folder, uid })); WM.mc.set(wmMKey(folder, uid), Promise.resolve(m)); } catch (e) { r.innerHTML = `<p class="err pad">${esc(e.message)}</p>`; return; } }
   if (!WM.cur || WM.cur.uid !== uid) return;
-  WM.cur = { ...m, folder };
-  const it = WM.items.find((x) => x.uid === uid && (x.folder || WM.folder) === folder); if (it && !it.seen) { it.seen = true; const row = $(`.wm-it[data-uid="${uid}"]`); if (row) { row.classList.remove('unread'); const d = $('.udot', row); if (d) d.remove(); } wmLoadFolders().catch(() => {}); }
+  WM.cur = { ...m, folder, showImg: wantImg };
+  const it = WM.items.find((x) => x.uid === uid && (x.folder || WM.folder) === folder); if (it && !it.seen) { it.seen = true; const row = $(`.wm-it[data-uid="${uid}"]`); if (row) { row.classList.remove('unread'); const d = $('.udot', row); if (d) d.remove(); } const kl = WM.lc.get(wmKey()); if (kl) (kl.items || []).forEach((x) => { if (x.uid === uid) x.seen = true; }); if (!ahead) wmLoadFolders(true).catch(() => {}); }
   const mine = WM.st.mine || [String(WM.st.address).toLowerCase()], me = mine[0], many = m.to.length + m.cc.length > 1 || m.to.some((a) => !mine.includes(a.address.toLowerCase()));
   const labs = m.labels.map((id) => WM.labels.find((l) => l.id === id)).filter(Boolean).map((l) => `<span class="wm-lab" style="--c:${esc(l.color)}">${esc(l.name)} <a href="#" data-unlab="${l.id}" title="Remove label">×</a></span>`).join('');
   const showImg = WM.st.settings.images || WM.cur.showImg;
@@ -215,7 +249,7 @@ async function wmOpen(folder, uid) {
 async function wmAct(a, uids, folder) {
   folder = folder || WM.folder;
   const fs = (wmFolder(folder) || {}).special;
-  const after = async (msg, keepOpen) => { WM.sel.clear(); if (!keepOpen && WM.cur && uids.includes(WM.cur.uid)) { WM.cur = null; wmEmpty(); wmUrl(); } if (msg) toast(msg); await Promise.all([wmLoadList(true), wmLoadFolders()]); };
+  const after = async (msg, keepOpen) => { WM.sel.clear(); if (!keepOpen && WM.cur && uids.includes(WM.cur.uid)) { WM.cur = null; wmEmpty(); wmUrl(); } if (msg) toast(msg); WM.mc.clear(); await Promise.all([wmLoadList(true, true), wmLoadFolders(true)]); };
   if (a === 'archive') { await POST('/api/wm/move', { folder, uids, to: 'archive' }); return after(uids.length > 1 ? uids.length + ' archived' : 'Archived'); }
   if (a === 'delete') { const r = await POST('/api/wm/delete', { folder, uids }); return after(r.forever ? 'Deleted for ever' : 'Moved to Trash'); }
   if (a === 'spam') { await POST('/api/wm/move', { folder, uids, to: 'spam' }); return after('Marked as spam'); }
@@ -229,7 +263,7 @@ async function wmAct(a, uids, folder) {
   if (a === 'label') {
     if (!WM.labels.length) return wmNewLabel(() => wmAct('label', uids, folder));
     return ask('Label', [{ name: 'label_id', label: 'Label', type: 'select', options: WM.labels.map((l) => [l.id, l.name]) }, { name: 'off', label: 'Remove this label instead', type: 'checkbox' }], 'Apply', async (v) => {
-      await POST('/api/wm/label', { folder, uids, label_id: +v.label_id, on: !v.off }); WM.sel.clear(); await wmLoadList(true); if (WM.cur && uids.includes(WM.cur.uid)) wmOpen(folder, WM.cur.uid);
+      await POST('/api/wm/label', { folder, uids, label_id: +v.label_id, on: !v.off }); WM.sel.clear(); WM.mc.clear(); await wmLoadList(true, true); if (WM.cur && uids.includes(WM.cur.uid)) wmOpen(folder, WM.cur.uid);
     });
   }
 }
@@ -440,7 +474,7 @@ function wmWire() {
   $('#wmNew').onclick = () => wmCompose();
   $('#wmNewT').onclick = async () => { const t = await GET('/api/wm/templates'); if (!t.length) return wmTemplates(); ask('New email from a template', [{ name: 'id', label: 'Template', type: 'select', options: t.map((x) => [x.id, x.name]) }], 'Open', async (v) => { const x = t.find((y) => y.id === +v.id); wmCompose({ subject: x.subject || '', html: x.html + '<br>' + wmSig() }); }); };
   $('#wmS').onsubmit = (e) => { e.preventDefault(); WM.q = e.target.q.value.trim(); WM.f = e.target.f.value; WM.page = 1; WM.sel.clear(); if (wmIsVirtual()) { WM.folder = 'INBOX'; wmSide(); } wmLoadList(); };
-  $('#wmRef').onclick = () => { wmLoadFolders().catch((e) => toast(e.message, true)); wmLoadList(); };
+  $('#wmRef').onclick = () => { WM.mc.clear(); wmLoadFolders(true).catch((e) => toast(e.message, true)); wmLoadList(true, true); };
   $('#wmPane').onclick = async () => { const off = !root.classList.contains('nopane'); root.classList.toggle('nopane', off); WM.st.settings.pane = off ? 'off' : 'right'; PUT('/api/wm/settings', { pane: WM.st.settings.pane }).catch(() => {}); };
   $('#wmSet').onclick = wmSettings;
   $('#wmBurger').onclick = () => root.classList.toggle('sideopen');
@@ -491,7 +525,7 @@ function wmWire() {
     if (t.closest('#wmBack')) { WM.cur = null; wmEmpty(); wmUrl(); $$('.wm-it.on').forEach((x) => x.classList.remove('on')); return; }
     if (t.closest('#wmDet')) { e.preventDefault(); const d = $('.wm-det'); d.hidden = !d.hidden; return; }
     if (t.closest('#wmImg')) { e.preventDefault(); m.showImg = true; return wmOpen(m.folder, m.uid); }
-    const ul = t.closest('[data-unlab]'); if (ul) { e.preventDefault(); await POST('/api/wm/label', { folder: m.folder, uids: [m.uid], label_id: +ul.dataset.unlab, on: false }); wmOpen(m.folder, m.uid); wmLoadList(true); return; }
+    const ul = t.closest('[data-unlab]'); if (ul) { e.preventDefault(); await POST('/api/wm/label', { folder: m.folder, uids: [m.uid], label_id: +ul.dataset.unlab, on: false }); WM.mc.clear(); wmOpen(m.folder, m.uid); wmLoadList(true); return; }
     const b = t.closest('[data-a]'); if (!b || !m || !m.subject) { if (!t.closest('.wm-more')) $$('.wm-menu').forEach((x) => { if (!x.closest('.wm-cmp')) x.hidden = true; }); return; }
     e.preventDefault(); const a = b.dataset.a; const menu = $('.wm-more .wm-menu'); if (a !== 'more' && menu) menu.hidden = true;
     try {
@@ -506,11 +540,11 @@ function wmWire() {
           { name: 'attachments', label: 'What to save', type: 'select', value: '1', options: [['1', 'The email and all its attachments' + (nAtt ? ' (' + nAtt + ')' : '')], ['0', 'The email only']] }], 'Save', async (v) => {
           const send = (again) => POST('/api/wm/save-to-client', { folder: m.folder, uid: m.uid, client_id: v.client_id, attachments: v.attachments, again });
           let r; try { r = await send(false); } catch (ex) { if (!/already saved/.test(ex.message) || !sure(ex.message + ' Save it again?')) throw ex; r = await send(true); }
-          toast('Saved ' + r.saved.length + ' file(s) to ' + r.client + (r.skipped.length ? ' — skipped: ' + r.skipped.join(', ') : '')); wmOpen(m.folder, m.uid);
+          toast('Saved ' + r.saved.length + ' file(s) to ' + r.client + (r.skipped.length ? ' — skipped: ' + r.skipped.join(', ') : '')); WM.mc.clear(); wmOpen(m.folder, m.uid);
         });
       }
       if (a === 'block') { if (m.blocked) return toast('This sender is already blocked.'); const who = (m.from[0] || {}).address; if (!who || !sure(`Block ${who}? Their mails will go to Spam.`)) return; await POST('/api/wm/block', { email: who }); toast('Blocked ' + who); WM.cur = null; wmEmpty(); wmLoadList(true); wmLoadFolders(); return; }
-      if (a === 'unblock') { const bl = await GET('/api/wm/blocked'), x = bl.find((y) => y.email === String((m.from[0] || {}).address).toLowerCase()); if (x) await DEL('/api/wm/blocked/' + x.id); toast('Unblocked'); return wmOpen(m.folder, m.uid); }
+      if (a === 'unblock') { const bl = await GET('/api/wm/blocked'), x = bl.find((y) => y.email === String((m.from[0] || {}).address).toLowerCase()); if (x) await DEL('/api/wm/blocked/' + x.id); toast('Unblocked'); WM.mc.clear(); return wmOpen(m.folder, m.uid); }
       if (a === 'star') return wmAct(m.flagged ? 'unstar' : 'star', [m.uid], m.folder);
       return wmAct(a, [m.uid], m.folder);
     } catch (ex) { toast(ex.message, true); }
