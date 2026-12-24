@@ -41,6 +41,7 @@ const TABS7 = (function () {
     mail: (c) => !!(c.FEAT.email || c.FEAT.webmail) && PRO.includes(c.role) && c.mod('mail'),
     mailai: (c) => !!c.FEAT.email && PRO.includes(c.role) && c.mod('mail'),
     chats: (c) => !!c.FEAT.chat && c.mod('chats') && CRM.includes(c.role),
+    sampark: (c) => CRM.includes(c.role) && c.mod('sampark'),   // 79u: Sampark chat (own one-to-one chat, opened inside the page)
     tickets: (c) => c.mod('crm') && CRM.includes(c.role),
     messages: (c) => c.role !== 'accounts' && c.mod('messages'),
     leads: (c) => c.mod('crm') && CRM.includes(c.role),
@@ -95,6 +96,7 @@ const TABS7 = (function () {
       { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailai', 'AI replies', 'mailai']], g: 'Messages' },
       { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']], g: 'Messages' },
       { h: '#/chats', l: 'Website chat', own: ['/chats', '/chat', '/tickets', '/ticket', '/chatfaq'], need: 'office', fromAlso: 1, also: [['#/chats', 'Chats', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/chatfaq', 'Chatbot answers', 'pro']], g: 'Messages' },
+      { h: '#/sampark', l: 'Sampark chat', own: ['/sampark'], need: 'sampark', g: 'Messages' },   // 79u
       { h: '#/messages', l: 'Grievance', own: ['/messages'], need: 'messages', g: 'Messages' },
       { h: '#/addressbook', l: 'Contacts', own: ['/addressbook'], need: 'pro', g: 'People' },
       { h: '#/leads', l: 'Leads', own: ['/leads', '/lead', '/followups'], need: 'leads', more: 1, also: [['#/leads', 'Leads'], ['#/followups', 'Follow-ups']], g: 'Intake' },
@@ -294,6 +296,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       catch (e) { const o = $('#jout'); if (o) o.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; }
     };
     const NEEDok = (k) => !!TABS7.NEED[k](ctx());
+    /* ---------- Sampark chat (79u): the chat service of the same address (/sampark/) shown inside the page; signed in through the portal session ---------- */
+    route(/^\/sampark$/, async () => {
+      view(`<div class="row sp noprint"><h1 style="margin-bottom:0">Sampark <small class="mute" style="font-size:.5em;font-weight:400">Chat</small></h1><a class="btn sm ghost" href="/sampark/app/" target="_blank" rel="noopener">Open in a new tab</a></div>
+        <div class="card" id="spkbox" style="padding:0;overflow:hidden;margin-top:.5rem"><p class="mute" style="padding:1rem">Opening the chat…</p></div>`);
+      let up = false;
+      try { const r = await fetch('/sampark/api/health', { credentials: 'same-origin', headers: { Accept: 'application/json' } }); up = r.ok && (await r.json()).ok === true; } catch (e) { up = false; }
+      const box = $('#spkbox'); if (!box || curPath() !== '/sampark') return;
+      if (!up) { box.innerHTML = '<div style="padding:1rem"><p><b>Sampark chat is not switched on at this address yet.</b></p><p class="mute">The chat service has to be running behind this portal address. Please ask the administrator.</p></div>'; return; }
+      box.innerHTML = '<iframe id="spkframe" title="Sampark chat" src="/sampark/app/" allow="microphone; camera; geolocation; clipboard-write" style="display:block;width:100%;border:0;height:70vh"></iframe>';
+      const fit = () => { const f = $('#spkframe'); if (!f) { window.removeEventListener('resize', fit); return; } const bar = $$('nav.bottom').find((b) => b.offsetParent !== null); f.style.height = Math.max(360, window.innerHeight - f.getBoundingClientRect().top - window.scrollY - (bar ? bar.offsetHeight : 0) - 14) + 'px'; };
+      fit(); window.addEventListener('resize', fit);
+    }, { office: true });
     route(/^\/jsearch$/, (_m, p) => TABS7.judg(p), { office: true });
     // "Today" card at the top of Case Diary › Diary (same function as on Home; loads when the browser is idle)
     TABS7.todayInto = function (host) {
