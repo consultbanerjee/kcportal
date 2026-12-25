@@ -2,7 +2,8 @@
 /* ===== helpers ===== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 79za: text that was saved already encoded (for example "A &amp; B" from an import) is not encoded a second time, so the screen shows "A & B"
+const esc = (s) => String(s ?? '').replace(/&(?:amp;)+(?=amp;|lt;|gt;|quot;|#39;|apos;)/g, '&').replace(/&(?!(?:amp|lt|gt|quot|apos|#39);)|[<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = (p) => '₹' + ((p || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const INV_SORTS = [['new', 'Newest first'], ['old', 'Oldest first'], ['due', 'Highest balance due'], ['amt', 'Highest amount'], ['no', 'Invoice no. (A-Z)']];
 const sortInv = (rows, k) => { const r = rows.slice(), d = (i) => (i.inv_date || ''), due = (i) => ['draft', 'cancelled'].includes(i.status) ? 0 : i.total_paise - i.paid_paise;

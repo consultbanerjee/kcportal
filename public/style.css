@@ -391,6 +391,17 @@ mark{background:var(--d-warn-bg,#ffe9a8);color:inherit;border-radius:3px;padding
   .wm-list{flex:1;width:auto;border-right:0}.wm-read{display:none}.wm.reading .wm-list{display:none}.wm.reading .wm-read{display:flex;flex:1}.wm-back{display:inline-flex}
   .wm-msg{padding:.8rem}.wm-search select,.wm-me,#wmKeys,#wmPane{display:none}.wm-top{gap:.3rem;padding:.5rem}.wm-cmp,.wm-cmp.big{left:0;right:0;width:100vw;height:100vh;bottom:0;border-radius:0}
 }
+/* 79za: Mail on a phone. A long subject line set the width of the whole list (a flex box grows to its longest unbroken line), so the screen ran off the side. Every box may now shrink; the list and the reader are stacked (one at a time) and nothing scrolls sideways. */
+.wm,.wm-body,.wm-list,.wm-read,.wm-items,.wm-msg,.wm-card,.wm-hi,.wm-bd,.wm-txt{min-width:0}.wm-lh>b,.wm-lh>.mute{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:860px){
+  .wm{width:100%;max-width:100vw;overflow-x:hidden}.wm-body{width:100%;overflow:hidden}.wm-list,.wm-read{max-width:100%}
+  .wm-top{flex-wrap:wrap}.wm-search{flex:1 1 120px;min-width:0;max-width:none}.wm-search input{min-width:0;width:100%}
+  .wm-lh{flex-wrap:wrap;row-gap:.3rem}.wm-bulk{flex-wrap:wrap;margin-left:0}.wm-tb{row-gap:.2rem}
+  .wm-hd{flex-wrap:wrap}.wm-hi{flex:1 1 60%;overflow-wrap:anywhere}.wm-hr{white-space:normal;flex-wrap:wrap}.wm-subj{overflow-wrap:anywhere}
+  .wm-card{padding:.7rem;overflow:hidden}.wm-bd{overflow-x:auto;-webkit-overflow-scrolling:touch}.wm-txt pre{white-space:pre-wrap;overflow-wrap:anywhere}.wm-txt img,.wm-bd iframe{max-width:100%}
+  .wm-att{max-width:100%}.wm-att .nm{max-width:55vw}.wm-pg{flex-wrap:wrap}.wm-menu{max-width:92vw}
+  .wm-ib,.wm-tbb,.wm-star{min-width:44px;min-height:44px;justify-content:center}.wm-it{padding-top:.75rem;padding-bottom:.75rem}.wm-ck{width:22px;height:22px}
+}
 @media print{body.wm-printing .side,body.wm-printing .bottom,body.wm-printing .wm-top,body.wm-printing .wm-side,body.wm-printing .wm-list,body.wm-printing .wm-tb,body.wm-printing .wm-qr,body.wm-printing .wm-aib{display:none!important}
   body.wm-printing .wm,body.wm-printing .wm-body,body.wm-printing .wm-read,body.wm-printing .wm-msg{display:block!important;height:auto!important;overflow:visible!important}}
 body:has(.wm-cmp:not([hidden])) #kcvoice{display:none!important}
