@@ -126,12 +126,16 @@ const PW = { def: 'Def-Secret-11', acct: 'Acct-Secret-22', a: 'FirmA-Secret-33',
   const sentIn = (user) => boxOf(user).Sent.map((m) => (/^Subject: (.*)$/m.exec(m.raw.toString()) || [])[1].trim());
   ok(db.prepare("SELECT count(*) n FROM mail_sent WHERE copy='pending'").get().n === 0 && db.prepare("SELECT count(*) n FROM mail_sent WHERE copy='saved' AND raw IS NOT NULL").get().n === 0, 'all copies are filed and the kept mail is cleared from the database');
   ok(sentIn('office@b.test').join('|') === 'B general 2|B bill 0|B general 3', 'firm B Sent folder holds the mail sent from firm B mailbox: ' + sentIn('office@b.test').join('|'));
-  ok(sentIn('info@kclegal.us').join('|') === 'A general 1' && !sentIn('info@kclegal.us').includes('B general 1'), 'the default mailbox keeps firm A mail (its own address) and not firm B mail: ' + sentIn('info@kclegal.us').join('|'));
-  ok(sentIn('accounts@kclegal.us').join('|') === '' && db.prepare("SELECT copy FROM mail_sent WHERE subject='B bill 1'").get().copy === 'none', 'the shared accounts mailbox takes no firm mail while the copy rule is off (the Sent record has it)');
+  // 79z (owner 24.12.2026): every portal send has its copy in the Sent folder of the mailbox it went from, the shared mailboxes included
+  ok(sentIn('info@kclegal.us').includes('A general 1') && sentIn('info@kclegal.us').includes('B general 1'), '79z: the default mailbox Sent folder holds the mail of every firm sent through it: ' + sentIn('info@kclegal.us').join('|'));
+  ok(sentIn('accounts@kclegal.us').includes('B bill 1') && db.prepare("SELECT copy FROM mail_sent WHERE subject='B bill 1'").get().copy === 'saved', '79z: the shared Titan accounts mailbox files a firm bill in its Sent folder: ' + sentIn('accounts@kclegal.us').join('|'));
   ok(sentIn('bills@b.test').join('|') === 'B bill 2', 'a firm own accounts mailbox keeps its copy');
   await sa('PUT', `/api/platform/firms/${f2}/mailbox`, { acct_user: '', acct_pass: '__clear__' });
-  await sa('PUT', '/api/platform/mailhub', { copy_all: true }); await AM.sendMail(f2, { to: 'c3@x.test', subject: 'B bill 3', text: 'x', category: 'accounts' }); await H.flushCopies();
-  ok(sentIn('accounts@kclegal.us').join('|') === 'B bill 3', 'with the Super Admin copy rule on, the shared mailbox files it'); await sa('PUT', '/api/platform/mailhub', { copy_all: false });
+  ok((await sa('GET', '/api/platform/mailhub')).j.copy_all === true, '79z: the shared copy is on without anybody ticking it');
+  await sa('PUT', '/api/platform/mailhub', { copy_all: false }); await AM.sendMail(f2, { to: 'c3@x.test', subject: 'B bill 3', text: 'x', category: 'accounts' }); await H.flushCopies();
+  ok(!sentIn('accounts@kclegal.us').includes('B bill 3') && db.prepare("SELECT copy FROM mail_sent WHERE subject='B bill 3'").get().copy === 'none', 'only when the Super Admin switches the shared copy off does the shared mailbox take no firm mail (the Sent record has it)');
+  await sa('PUT', '/api/platform/mailhub', { copy_all: true }); await AM.sendMail(f2, { to: 'c3@x.test', subject: 'B bill 4', text: 'x', category: 'accounts' }); await H.flushCopies();
+  ok(sentIn('accounts@kclegal.us').includes('B bill 4') && /IST$/.test(db.prepare("SELECT sent_ist s FROM mail_sent WHERE subject='B bill 4'").get().s), 'switched on again: the bill is in the Titan Sent folder and its send date and time (IST) is in the Sent record');
   await AM.sendMail(f1, { to: 'u@x.test', subject: 'Set a new password', text: 'link', system: true, reg: { remarks: 'r' } }); row = lastRow(f1);
   ok(row.category === 'system' && row.copy === 'none' && row.raw == null && !row.ref && row.status === 'sent', 'system mail (password links) is recorded but never filed in a mailbox others read, and takes no number');
   // the Mail screen itself
@@ -144,6 +148,45 @@ const PW = { def: 'Def-Secret-11', acct: 'Acct-Secret-22', a: 'FirmA-Secret-33',
   ok(r.s >= 400 && row.subject === 'Mail screen fails' && row.status === 'failed' && /smtp refused/.test(row.error), 'a failed send from the Mail screen is recorded as failed');
   AI.setS(f1, 'wm_save_sent', '0'); const before = boxOf('info@kclegal.us').Sent.length; await a('POST', '/api/wm/send', { to: 'cw@x.test', subject: 'Always copied', text: 'x' });
   ok(boxOf('info@kclegal.us').Sent.length === before + 1, 'the Sent copy can no longer be switched off by a setting');
+
+  // =============== 79z: Sent folder copy of the Mail screen goes through the hub (retry, failed note, one more round) ===============
+  row = lastRow(f1); ok(row.subject === 'Always copied' && row.copy === 'saved' && row.raw == null, '79z: a Mail screen send is filed at once and its row says saved');
+  const infoBox = boxOf('info@kclegal.us'); infoBox.down = true;
+  r = await a('POST', '/api/wm/send', { to: 'cw@x.test', bcc: 'hidden2@secret.test', subject: 'Copy must wait', text: 'x' }); row = lastRow(f1);
+  ok(r.s === 200 && row.subject === 'Copy must wait' && row.status === 'sent' && row.copy === 'pending' && row.copy_tries === 1 && row.raw && row.raw.length > 0 && Date.parse(row.copy_next) > Date.now(), '79z: the mail went although the mail server took no Sent copy; the copy waits for the next try');
+  ok(!sentIn('info@kclegal.us').includes('Copy must wait'), 'nothing is in the Sent folder yet');
+  infoBox.down = false; db.prepare('UPDATE mail_sent SET copy_next=NULL WHERE id=?').run(row.id); await Promise.all([H.flushCopies(), H.copyNow(row.id), H.flushCopies()]);
+  ok(sentIn('info@kclegal.us').filter((x) => x === 'Copy must wait').length === 1 && db.prepare('SELECT copy, raw, note FROM mail_sent WHERE id=?').get(row.id).copy === 'saved', '79z: the timer files it later, once only even when two runs meet');
+  { // a run that read the row before it was filed must not file it a second time
+    const stale = { id: row.id, tenant_id: f1, box: 'firm', raw: Buffer.from('Subject: Copy must wait\r\n\r\nx'), copy_tries: 0, note: null }; db.prepare("UPDATE mail_sent SET copy='pending', raw=? WHERE id=?").run(stale.raw, row.id);
+    const snap = db.prepare("SELECT id, tenant_id, box, raw, copy_tries, note FROM mail_sent WHERE id=?").get(row.id); await H.copyNow(row.id); db.prepare('UPDATE mail_sent SET raw=? WHERE id=?').run(snap.raw, row.id); await H.flushCopies(); db.prepare('UPDATE mail_sent SET raw=NULL WHERE id=?').run(row.id);
+    ok(sentIn('info@kclegal.us').filter((x) => x === 'Copy must wait').length === 2 && db.prepare('SELECT copy FROM mail_sent WHERE id=?').get(row.id).copy === 'saved', 'a row already marked saved is never filed again by a later run'); }
+  ok(db.prepare('SELECT raw FROM mail_sent WHERE id=?').get(row.id).raw == null && !JSON.stringify(db.prepare('SELECT id,to_list,subject,note,copy_err,error FROM mail_sent').all()).includes('hidden2@secret.test'), 'the kept mail is cleared once filed and a Bcc address is in no readable column');
+  // six tries, then the Sent record carries the note; the mail is kept for one more round
+  infoBox.down = true; boxOf('office@b.test').down = true; await AM.sendMail(f2, { to: 'c9@x.test', subject: 'B copy never', text: 'x' }); const nv = lastRow(f2);
+  for (let i = 0; i < 7; i++) { db.prepare('UPDATE mail_sent SET copy_next=NULL WHERE id=?').run(nv.id); await H.flushCopies(); }
+  row = db.prepare('SELECT * FROM mail_sent WHERE id=?').get(nv.id);
+  ok(row.status === 'sent' && row.copy === 'failed' && row.copy_tries === 6 && /connection refused/.test(row.copy_err) && row.note && row.note.includes(H.COPY_NOTE) && row.raw && row.raw.length > 0, '79z: after 6 tries the row is marked, with a note in the Sent record: ' + row.note);
+  r = await sa('GET', '/api/platform/mailhub'); ok(r.j.failed_copies === 1, 'the Super Admin screen counts it');
+  r = await sa('GET', '/api/platform/mailhub/sent?q=' + encodeURIComponent('B copy never')); ok(r.j.rows[0].copy === 'failed' && /connection refused/.test(r.j.rows[0].copy_err) && r.j.rows[0].copy_kept === 1 && r.j.rows[0].raw === undefined, 'the Super Admin Sent record shows the failed copy and its reason, never the mail itself');
+  r = await b('GET', '/api/mailhub/sent?q=' + encodeURIComponent('B copy never')); ok(r.s === 200 && r.j.rows[0].note.includes(H.COPY_NOTE) && r.j.rows[0].copy_err === undefined && r.j.rows[0].copy === undefined, 'the firm sees the note in its own Sent record, not the mail server reason');
+  ok((await b('POST', '/api/platform/mailhub/copies/retry', {})).s === 403 && [401, 403].includes((await anon('POST', '/api/platform/mailhub/copies/retry', {})).s), 'only the Super Admin can start one more round');
+  infoBox.down = false; boxOf('office@b.test').down = false; r = await sa('POST', '/api/platform/mailhub/copies/retry', {}); await H.flushCopies(); row = db.prepare('SELECT * FROM mail_sent WHERE id=?').get(nv.id);
+  ok(r.s === 200 && r.j.rows === 1 && row.copy === 'saved' && row.raw == null && !String(row.note || '').includes(H.COPY_NOTE) && sentIn(nv.from_addr).filter((x) => x === 'B copy never').length === 1, '79z: one more round files it, and the note goes');
+  // kept mail of a failed copy is dropped after 7 days; the row and note stay
+  db.prepare("INSERT INTO mail_sent(tenant_id,sent_at,sent_ist,sender,box,subject,status,copy,raw,note) VALUES (?,?,?,?,?,?,?,?,?,?)").run(f2, new Date(Date.now() - 8 * 86400000).toISOString(), 'x IST', 'default', 'def', 'B old failed copy', 'sent', 'failed', Buffer.from('old'), H.COPY_NOTE);
+  const dropped = H.dropOldCopies(), oldRow = db.prepare("SELECT * FROM mail_sent WHERE subject='B old failed copy'").get();
+  ok(dropped === 1 && oldRow.raw == null && oldRow.copy === 'failed' && oldRow.note === H.COPY_NOTE && (await sa('POST', '/api/platform/mailhub/copies/retry', {})).j.rows === 0, '79z: after 7 days the kept mail is dropped; nothing is left to retry');
+  // accounts mail: when no Titan accounts sender exists but the default sender is itself a Titan mailbox, bills go through it (Titan only) with their Sent copy
+  { const keepU = AI.getS(0, 'acct_mail_user'), keepH = AI.getS(0, 'mail_smtp_host');
+    AI.setS(0, 'acct_mail_user', ''); let pk = H.pick(f2, 'accounts');
+    ok(pk && pk.kind !== 'accounts' && /Titan accounts sender is not set up/.test(pk.note || ''), 'no Titan sender anywhere: the usual sender, and the Sent record says so');
+    AI.setS(0, 'mail_smtp_host', 'smtp.titan.email'); pk = H.pick(f2, 'accounts');
+    ok(pk && pk.kind === 'accounts' && pk.box === 'def' && pk.conf.smtp.user === 'info@kclegal.us' && !pk.note, '79z: a default sender on Titan carries accounts mail as Titan mail');
+    const n0 = sentIn('info@kclegal.us').length; await AM.sendMail(f2, { to: 'c7@x.test', subject: 'B bill by default Titan', text: 'x', category: 'accounts' }); await H.flushCopies();
+    ok(lastRow(f2).sender === 'accounts' && lastRow(f2).copy === 'saved' && sentIn('info@kclegal.us').length === n0 + 1, 'and the bill has its copy in that Titan Sent folder');
+    AI.setS(0, 'acct_mail_user', keepU); AI.setS(0, 'mail_smtp_host', keepH); }
+  ok(JSON.parse(rd('test/routes.lock.json')).includes('POST /api/platform/mailhub/copies/retry'), 'the new route is in the route lock');
 
   // =============== (d) inbox fetch, per firm, on a timer ===============
   putMail('info@kclegal.us', 'Alpha Client <alpha@a.test>', 'A inbox one'); putMail('info@kclegal.us', 'alpha2@a.test', 'A inbox two');
@@ -213,6 +256,6 @@ const PW = { def: 'Def-Secret-11', acct: 'Acct-Secret-22', a: 'FirmA-Secret-33',
   ok(AI.secret(0, 'mail_smtp_pass') === PW.def && AI.secret(0, 'acct_mail_pass') === PW.acct && /^enc|^v\d|:/.test(AI.getS(0, 'mail_smtp_pass')) && AI.getS(0, 'mail_smtp_pass') !== PW.def, 'passwords are stored encrypted, the same way as the other portal secrets');
   ok(!/sk-|password\s*[:=]\s*['"][^'"]+['"]/i.test(hub), 'nothing secret is written in the code');
 
-  console.log(`mailbox (79w): ${pass} passed, ${fail} failed`);
+  console.log(`mailbox (79w, 79z): ${pass} passed, ${fail} failed`);
   srv.close(); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

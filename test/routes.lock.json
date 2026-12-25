@@ -712,6 +712,7 @@
  "POST /api/platform/firms/:id/admins",
  "POST /api/platform/journal/cost",
  "POST /api/platform/journal/notes",
+ "POST /api/platform/mailhub/copies/retry",
  "POST /api/platform/mailhub/test",
  "POST /api/platform/renewals/sync",
  "POST /api/platform/review/engine/limit",
