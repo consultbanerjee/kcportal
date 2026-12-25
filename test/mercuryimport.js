@@ -23,8 +23,8 @@ const signup = async (c, email, pw) => { const row = db.prepare("SELECT invite_t
   r = await ad('POST', '/api/import/mercury', { cases }); ok(r.s === 200 && r.j.created === 3 && r.j.skipped === 0, 'import creates 3');
   const ms = db.prepare('SELECT * FROM matters ORDER BY id').all(); ok(ms.length === 3, 'three cases');
   ok(ms[0].status === 'open' && ms[1].status === 'closed' && ms[2].status === 'open', 'status mapped');
-  ok(/Mercury ID: m1/.test(ms[0].summary) && /CNR: WBCHCA/.test(ms[0].summary), 'details kept');
-  const cl = db.prepare("SELECT id FROM clients WHERE name LIKE 'Mercury import%'").all(); ok(cl.length === 1 && ms.every((m) => m.client_id === cl[0].id), 'one placeholder client');
+  ok(/Old ID: m1/.test(ms[0].summary) && !/Mercury/.test(ms[0].summary) && /CNR: WBCHCA/.test(ms[0].summary), 'details kept');
+  const cl = db.prepare("SELECT id FROM clients WHERE name LIKE 'Imported cases%'").all(); ok(cl.length === 1 && ms.every((m) => m.client_id === cl[0].id), 'one placeholder client');
   const h = db.prepare('SELECT * FROM hearings WHERE matter_id=?').get(ms[0].id); ok(h && h.next_date === '2026-12-18' && h.hearing_date === '2026-12-17', 'hearing dates converted');
   ok(db.prepare('SELECT next_date n FROM hearings WHERE matter_id=?').get(ms[1].id).n === null, 'disposed has no next date');
   r = await ad('POST', '/api/import/mercury', { cases }); ok(r.j.created === 0 && r.j.skipped === 3, 'repeat skips all');
