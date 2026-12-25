@@ -68,10 +68,10 @@ ok(nf.found === 0 && nf.nearest.length === 1 && nf.nearest[0].citation === '' &&
 // ---------- 3. tab wiring ----------
 const ctxOn = { role: 'advocate', mod: () => true, judg: true, FEAT: {} }, ctxOff = { role: 'advocate', mod: () => true, FEAT: {} };
 const jt = (c) => T7.build(c).find((t) => t.id === 'nirnay');
-ok(jt(ctxOn).first === '#/jsearch' && jt(ctxOn).subs[0].l === 'Ask', 'switch on: Judgment tab opens on Ask');
-ok(jt(ctxOff).first === '#/research?mode=caselaw' && !jt(ctxOff).subs.some((s) => s.h === '#/jsearch'), 'switch off: Judgment tab unchanged');
-ok(!jt({ role: 'accounts', mod: () => true, judg: true, FEAT: {} }) || !jt({ role: 'accounts', mod: () => true, judg: true, FEAT: {} }).subs.some((s) => s.h === '#/jsearch'), 'accounts never gets Ask');
-ok(!jt({ role: 'advocate', mod: (k) => k !== 'research', judg: true, FEAT: {} }) || !jt({ role: 'advocate', mod: (k) => k !== 'research', judg: true, FEAT: {} }).subs.some((s) => s.h === '#/jsearch'), 'research module off: no Ask');
+ok(jt(ctxOn).first === '#/jsearch' && jt(ctxOn).subs[0].l === 'Search' && jt(ctxOn).subs[0].also[0][1] === 'Ask', 'switch on: Judgment tab opens on Ask (79zb: Ask is the first view of Search)');
+ok(jt(ctxOff).first === '#/research?mode=caselaw' && !jt(ctxOff).subs.some((s) => s.h === '#/jsearch' || s.also.some((a) => a[0] === '#/jsearch')), 'switch off: Judgment tab opens on Search, no Ask');
+ok(!jt({ role: 'accounts', mod: () => true, judg: true, FEAT: {} }) || !jt({ role: 'accounts', mod: () => true, judg: true, FEAT: {} }).subs.some((s) => s.h === '#/jsearch' || s.also.some((a) => a[0] === '#/jsearch')), 'accounts never gets Ask');
+ok(!jt({ role: 'advocate', mod: (k) => k !== 'research', judg: true, FEAT: {} }) || !jt({ role: 'advocate', mod: (k) => k !== 'research', judg: true, FEAT: {} }).subs.some((s) => s.h === '#/jsearch' || s.also.some((a) => a[0] === '#/jsearch')), 'research module off: no Ask');
 ok(T7.ownerTab('/jsearch').tabId === 'nirnay', '/jsearch owned by Judgment');
 
 // ---------- 4. no AI, no outside call in the code ----------

@@ -64,13 +64,15 @@ const FEAT = { courtdata: true, drafting: true, email: true, webmail: true, chat
 const build = (role, on) => T7.build({ role, FEAT, mod: (k) => (on === 'all' ? true : !ADV.includes(k) || on.includes(k)) });
 const tabsOf = (b) => b.map((t) => t.id).join();
 const subs = (b, id) => ((b.find((t) => t.id === id) || { subs: [] }).subs).map((s) => s.l);
+const pills = (b, id, l) => (((b.find((t) => t.id === id) || { subs: [] }).subs.find((s) => s.l === l) || { also: [] }).also).map((a) => a[1]);
+const vis = (b) => (h) => b.some((t) => t.subs.some((s) => s.h === h || s.also.some((a) => a[0] === h)));
 const adm = build('admin', 'all');
 ok(tabsOf(adm) === ids.join(), 'admin sees all 7 tabs');
 ok(adm.find((t) => t.id === 'sanchalan').first === '#/settings', 'admin Settings opens Firm settings');
 ok(adm.find((t) => t.id === 'nirnay').first === '#/research?mode=caselaw', 'Judgment opens Search first');
 ok(adm.find((t) => t.id === 'dainandini').first === '#/workspace', 'Case Diary opens the Diary first');
 const advAll = build('advocate', 'all');
-ok(tabsOf(advAll) === ids.join() && subs(advAll, 'sanchalan').join() === 'My alerts & calendar,My account', 'advocate (all modules on): 7 tabs; Settings without the admin screens');
+ok(tabsOf(advAll) === ids.join() && subs(advAll, 'sanchalan').join() === 'My account', 'advocate (all modules on): 7 tabs; Settings without the admin screens');
 const advDef = build('advocate', []);
 ok(!subs(advDef, 'sampark').includes('Clients') && !subs(advDef, 'dainandini').includes('Calendar') && !subs(advDef, 'lekha').length, 'advocate (default, modules off): no Clients, no Calendar, no Accounts tab');
 const staff = build('staff', ADV);
@@ -82,7 +84,7 @@ ok(tabsOf(acc) === 'dainandini,lekha,sanchalan', 'accounts: Case Diary, Accounts
 ok(!subs(acc, 'sampark').includes('Clients'), 'accounts: no Clients screen, so Home never calls the client list directly (B3)');
 const tc = build('telecaller', ['crm', 'chats']);
 ok(tabsOf(tc) === 'dainandini,sampark,sanchalan', 'telecaller: Case Diary, Communication, Settings (' + tabsOf(tc) + ')');
-ok(subs(tc, 'sampark').join() === 'Website chat,Sampark chat,Leads,Consultations', 'telecaller Communication: Website chat, Sampark chat (79u), Leads, Consultations (' + subs(tc, 'sampark').join() + ')');
+ok(subs(tc, 'sampark').join() === 'People,Chat,Intake' && pills(tc, 'sampark', 'People').join() === 'Leads,Follow-ups,Conflict check' && pills(tc, 'sampark', 'Chat').join() === 'Sampark,Website chat,Tickets', 'telecaller Communication (79zb): People (Leads, Follow-ups, Conflict check), Chat (Sampark, Website chat, Tickets), Intake (' + subs(tc, 'sampark').join() + ' / ' + pills(tc, 'sampark', 'People').join() + ' / ' + pills(tc, 'sampark', 'Chat').join() + ')');
 const advNoClients = build('advocate', ADV.filter((k) => k !== 'clients'));
 ok(!subs(advNoClients, 'sampark').includes('Clients'), 'advocate with "All clients" off: no Clients screen (B3)');
 for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], ['accounts', acc], ['telecaller', tc]]) {
@@ -91,27 +93,38 @@ for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], [
 }
 // 79m regrouping: Case Diary keeps 5 daily screens and puts the other 9 under "Court tools"; Communication = People, Messages, Intake. No screen is lost.
 const rawSubs = (id) => T7.TABS.find((t) => t.id === id).subs;
-ok(rawSubs('dainandini').length === 14 && rawSubs('sampark').length === 9, 'Case Diary still has 14 screens and Communication 9 (79u added Sampark chat)');
+ok(rawSubs('dainandini').length === 10 && rawSubs('sampark').length === 5 && rawSubs('nirnay').length === 4 && rawSubs('vidhi').filter((s) => s.need !== 'superadmin').length === 3 && rawSubs('kosh').length === 4 && rawSubs('sanchalan').length === 4, '79zb: Judgment 4, Bare Act 3, Case Diary 4 + 6 court tools, Documents 4, Communication 5, Settings 4');
 // 79u: Sampark chat sits under Messages, straight after Website chat; office roles see it, the accounts role does not; the module key "sampark" switches it off
-ok(rawSubs('sampark').map((s) => s.l).indexOf('Sampark chat') === rawSubs('sampark').map((s) => s.l).indexOf('Website chat') + 1 && rawSubs('sampark').find((s) => s.l === 'Sampark chat').g === 'Messages', 'Sampark chat is under Messages after Website chat');
-ok(subs(adm, 'sampark').includes('Sampark chat') && subs(staff, 'sampark').includes('Sampark chat') && subs(advDef, 'sampark').includes('Sampark chat') && !subs(acc, 'sampark').includes('Sampark chat'), 'Sampark chat: admin, advocate, staff and telecaller; not the accounts role');
-ok(!subs(T7.build({ role: 'admin', FEAT, mod: (k) => k !== 'sampark' }), 'sampark').includes('Sampark chat'), 'Sampark chat hidden when its module is off');
+ok(rawSubs('sampark').map((s) => s.l).join() === 'People,Mail,WhatsApp,Chat,Intake' && rawSubs('sampark').find((s) => s.l === 'Chat').also.map((a) => a[1]).join() === 'Sampark,Website chat,Tickets,Grievance,Chatbot answers', 'Communication (79zb): People, Mail, WhatsApp, Chat, Intake; Chat = Sampark, Website chat, Tickets, Grievance, Chatbot answers');
+ok(pills(adm, 'sampark', 'Chat').includes('Sampark') && vis(staff)('#/sampark') && vis(advDef)('#/sampark') && vis(tc)('#/sampark') && !vis(acc)('#/sampark'), 'Sampark chat: admin, advocate, staff and telecaller; not the accounts role');
+ok(!vis(T7.build({ role: 'admin', FEAT, mod: (k) => k !== 'sampark' }))('#/sampark'), 'Sampark chat hidden when its module is off');
 ok(T7.ownerTab('/sampark') && T7.ownerTab('/sampark').tabId === 'sampark' && /route\(\/\^\\\/sampark\$\//.test(rd('private/views-tabs.js')) && /\/sampark\/api\/health/.test(rd('private/views-tabs.js')), 'the Sampark screen exists, is owned by Communication and checks the chat service before showing it');
 ok(/'#\/sampark', 'Sampark chat', 'CRM'/.test(app) && /sampark: '#\/sampark'/.test(rd('private/views-home.js')), 'old menu and Home search words know Sampark chat');
 ok(/startsWith\('\/sampark\/'\)/.test(rd('public/sw.js')), 'the portal service worker leaves the chat service alone (no chat data or files in the page cache)');
-ok(rawSubs('dainandini').filter((s) => !s.more).map((s) => s.l).join() === 'Diary,Cases,Hearings,Calendar,Tasks', 'Case Diary strip: Diary, Cases, Hearings, Calendar, Tasks');
-ok(rawSubs('dainandini').filter((s) => s.more).length === 9 && rawSubs('dainandini').filter((s) => s.more).every((s) => s.g === 'Court tools'), 'the other 9 Case Diary screens are under Court tools');
-ok(rawSubs('sampark').filter((s) => s.g === 'Intake').map((s) => s.l).join() === 'Leads,Consultations', 'Leads and Consultations are under Intake');
-ok(rawSubs('sampark').every((s) => ['People', 'Messages', 'Intake'].includes(s.g)), 'every Communication screen has a group');
+ok(rawSubs('dainandini').filter((s) => !s.more).map((s) => s.l).join() === 'Diary,Cases,Calendar,Tasks' && pills(adm, 'dainandini', 'Cases').join() === 'Cases,By date,By stage,Kinds of work', 'Case Diary strip (79zb): Diary, Cases, Calendar, Tasks; Hearings and Pipeline are views of Cases');
+ok(rawSubs('dainandini').filter((s) => s.more).map((s) => s.l).join() === 'Court updates,File movement,Limitation,Filing forums,Land Records,Court links' && rawSubs('dainandini').filter((s) => s.more).every((s) => s.g === 'Court tools') && pills(adm, 'dainandini', 'Court updates').join() === 'Cause list,Court search,Court desk', 'Court tools (79zb): Court updates (Cause list, Court search, Court desk), File movement, Limitation, Filing forums, Land Records, Court links');
+ok(rawSubs('sampark').find((s) => s.l === 'Intake').h === '#/appointments' && rawSubs('sampark').find((s) => s.l === 'People').also.map((a) => a[1]).join() === 'Clients,Contacts,Leads,Follow-ups,Consents,Conflict check', 'Intake = Consultations; People = Clients, Contacts, Leads (79zb)');
+ok(!T7.TABS.some((t) => t.subs.some((s) => /voice/i.test(s.l) || (s.also || []).some((a) => /voice/i.test(a[1] + a[0])))) && T7.ownerTab('/voicenotes').tabId === 'kosh', 'Voice is out of the menu; its address still has an owner tab (79zb)');
 for (const [nm, b] of [['admin', adm], ['advocate', advAll], ['staff', staff], ['accounts', acc], ['telecaller', tc]]) for (const t of b) {
   const rows = T7.sheetItems(t.subs).filter((x) => x[0] !== '-');
   ok(rows.length === t.subs.length && t.subs.every((s) => rows.some((x) => x[2] === s)), nm + ': the phone sheet of ' + t.id + ' lists every visible screen once');
 }
-ok(T7.sheetItems(adm.find((t) => t.id === 'sampark').subs).filter((x) => x[0] === '-').map((x) => x[1]).join() === 'People,Messages,Intake', 'Communication sheet headings: People, Messages, Intake');
+ok(T7.sheetItems(adm.find((t) => t.id === 'sampark').subs).filter((x) => x[0] === '-').length === 0, 'Communication sheet (79zb): five screens, no headings');
 ok(T7.sheetItems(adm.find((t) => t.id === 'dainandini').subs).filter((x) => x[0] === '-').map((x) => x[1]).join() === 'Court tools', 'Case Diary sheet heading: Court tools');
-ok(T7.sheetItems(adm.find((t) => t.id === 'sanchalan').subs).filter((x) => x[0] === '-').map((x) => x[1]).join() === 'More', 'ungrouped tabs keep the More heading');
+ok(T7.sheetItems(adm.find((t) => t.id === 'sanchalan').subs).filter((x) => x[0] === '-').length === 0 && subs(adm, 'sanchalan').join() === 'Firm,Team,My account,Health' && pills(adm, 'sanchalan', 'Health').join() === 'Self-test alerts,Activity log,Plan and usage', 'Settings (79zb): Firm, Team, My account, Health');
+{ // 79zb: every address that was in the old menu still opens a real screen and has an owner tab; the whole strip is 28 entries for an admin with everything on
+  const OLD = ['#/jsearch', '#/research?mode=caselaw', '#/landmarks', '#/foreign', '#/overruled', '#/judgments', '#/ai', '#/repository/all', '#/articles', '#/bareact', '#/acts', '#/actfind', '#/subjects', '#/lawsets', '#/bills', '#/books', '#/statutes', '#/workspace', '#/matters', '#/hearings', '#/calendar', '#/tasks', '#/causelist', '#/ecourts', '#/courtdesk', '#/moves', '#/pipeline', '#/limitation', '#/forums', '#/land', '#/work-kinds', '#/files', '#/draft', '#/letters', '#/register', '#/voicenotes', '#/fetch', '#/clients', '#/consents', '#/conflicts', '#/mail', '#/mailsent', '#/mailai', '#/whatsapp', '#/scheduled', '#/chats', '#/tickets', '#/chatfaq', '#/sampark', '#/messages', '#/addressbook', '#/leads', '#/followups', '#/appointments', '#/compliance', '#/compliance/register', '#/accounts', '#/time', '#/settings', '#/team', '#/template', '#/alerts', '#/activity', '#/plan', '#/mypref', '#/account'];
+  for (const h of OLD) { const pth = T7.pathOf(h); ok(!!routeFor(pth) && !!T7.ownerTab(pth), 'old address ' + h + ' still opens and has an owner tab'); }
+  const all = T7.build({ role: 'admin', FEAT, judg: true, mod: () => true });
+  ok(T7.ownerTab('/acts').tabId === 'vidhi' && T7.ownerTab('/acts/12').sub.l === 'Acts', 'the separate Central Acts list is merged into Acts; its address and its Act pages belong to Acts');
+  for (const h of OLD.filter((x) => x !== '#/voicenotes' && x !== '#/acts')) ok(vis(all)(h), 'old menu screen ' + h + ' is still reachable from the menu (as a screen or a view)');
+  const strip = all.reduce((n, t) => n + t.subs.filter((s) => !s.g).length + (t.subs.some((s) => s.g) ? 1 : 0), 0);
+  ok(strip === 28, 'the menu strip has 28 entries for an admin with everything on (was 49): ' + strip);
+  ok(pills(all, 'nirnay', 'Search').join() === 'Ask,Search,My firm\u2019s judgments' && subs(all, 'nirnay').join() === 'Search,Landmarks,Vakpati AI,Articles', 'Judgment (79zb): Search (with Ask and My firm\u2019s judgments), Landmarks, Vakpati AI, Articles');
+  ok(subs(all, 'vidhi').join() === 'Acts,Bills,Books' && pills(all, 'vidhi', 'Acts').join() === 'Acts,By subject,Law Sets,Find the Act', 'Bare Act (79zb): Acts (one list), Bills, Books');
+  ok(subs(all, 'kosh').join() === 'Folders,Drafting,Letters,In-Out Register', 'Documents (79zb): Folders, Drafting, Letters, In-Out Register');
+}
 // gating of Home intents mirrors the screens (B3)
-const vis = (b) => (h) => b.some((t) => t.subs.some((s) => s.h === h || s.also.some((a) => a[0] === h)));
 const cx = (role, b, on) => ({ role, mod: (k) => (on === 'all' ? true : !ADV.includes(k) || on.includes(k)), vis: vis(b) });
 ok(!HQ.allowed('docs', cx('accounts', acc, ['accounts'])), 'accounts: documents intent blocked');
 ok(!HQ.allowed('section', cx('accounts', acc, ['accounts'])) && !HQ.allowed('legal', cx('telecaller', tc, ['crm', 'chats'])), 'section / legal intents only for admin, advocate, staff');
