@@ -1077,3 +1077,11 @@ html.kc-dark .cd.today b{color:var(--d-on-solid)}
   .shell #view td>input[type=checkbox],.shell #view td>input[type=radio]{width:26px;height:26px}
 }
 }
+
+/* ===== 79zc (owner order 26.12.2026): Court links on a phone. Each section is a card that opens on a tap. ===== */
+details.repo-fold{padding:0}
+details.repo-fold>summary{cursor:pointer;padding:.7rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px;list-style:none}
+details.repo-fold>summary::-webkit-details-marker{display:none}
+details.repo-fold>summary::after{content:"\25B8";color:#667}
+details.repo-fold[open]>summary::after{content:"\25BE"}
+details.repo-fold>ul.list{padding:0 1rem .6rem}

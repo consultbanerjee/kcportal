@@ -4,6 +4,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 // 79za: text that was saved already encoded (for example "A &amp; B" from an import) is not encoded a second time, so the screen shows "A & B"
 const esc = (s) => String(s ?? '').replace(/&(?:amp;)+(?=amp;|lt;|gt;|quot;|#39;|apos;)/g, '&').replace(/&(?!(?:amp|lt|gt|quot|apos|#39);)|[<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* 79zc: of a citation only the court's own numbers are shown (neutral citation, S.C.R. page); no law-report name beside a case name. Same rule as lib/citeshow.js. */
+const CSHOW_RX = /(?:\b\d{4}\s*INSC\s*\d+\b|\b\d{4}\s*[:\/]\s*[A-Z]{2,6}(?:-[A-Z]{1,3})?\s*[:\/]\s*\d+(?:-[A-Z]{1,3})?\b|(?:\(\d{4}\)|\[\d{4}\]|\b\d{4})\s*(?:Supp\.?\s*)?(?:\(?\d{1,2}\)?\s*)?S\.?\s?C\.?\s?R\.?(?![A-Za-z])\s*(?:\(?Supp\.?\)?\s*)?\d+)/g;
+const cshow = (c) => { const s = String(c == null ? '' : c); if (!s) return ''; const seen = new Set(), out = []; for (const m of s.match(CSHOW_RX) || []) { const v = m.replace(/\s+/g, ' ').trim(), k = v.replace(/[\s.]/g, '').toUpperCase(); if (!seen.has(k)) { seen.add(k); out.push(v); } } return out.join('; '); };
 const inr = (p) => '₹' + ((p || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const INV_SORTS = [['new', 'Newest first'], ['old', 'Oldest first'], ['due', 'Highest balance due'], ['amt', 'Highest amount'], ['no', 'Invoice no. (A-Z)']];
 const sortInv = (rows, k) => { const r = rows.slice(), d = (i) => (i.inv_date || ''), due = (i) => ['draft', 'cancelled'].includes(i.status) ? 0 : i.total_paise - i.paid_paise;
@@ -214,7 +217,6 @@ function allNavItems() {
   if (pro && mod('land')) n.push(['#/land', 'Land Records', LG]);
   if (pro) n.push(['#/whatsapp', 'WhatsApp', LG]);
   if (pro) n.push(['#/scheduled', 'Scheduled Messages', LG]);
-  if (pro) n.push(['#/voicenotes', 'Voice Notes', LG]);
   if (pro) n.push(['#/matters', 'Cases', LG]);
   if (pro && FEAT.courtdata && mod('ecourts')) n.push(['#/ecourts', 'Court search', LG], ['#/causelist', 'Cause list', LG]);
   if (mod('tasks')) n.push(['#/tasks', 'Tasks', LG]);
@@ -255,7 +257,7 @@ const SECTIONS = [
   ['prarambh', 'Home', 'प्रारम्भ', ['#/']],
   ['dainandini', 'Case Diary', 'दैनन्दिनी', ['#/workspace', '#/matters', '#/hearings', '#/ecourts', '#/causelist', '#/moves', '#/limitation', '#/forums', '#/land', '#/register']],
   ['nirnay', 'Judgments', 'निर्णय', ['#/judgments', '#/landmarks', '#/articles']],
-  ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research', '#/voicenotes']],
+  ['medha', 'AI Research', 'मेधा', ['#/ai', '#/research']],
   ['praroop', 'Drafting', 'प्रारूप', ['#/draft', '#/letters']],
   ['sampark', 'Chat', 'सम्पर्क', ['#/chats', '#/whatsapp', '#/scheduled', '#/chatfaq', '#/sampark']],
   ['parartha', 'Compliance', 'परार्थ', ['#/compliance']],
@@ -309,7 +311,7 @@ const HOME_BOXES = [
   ['Drafting and papers', ['#/draft', '#/letters', '#/register', '#/files', '#/template']],
   ['Research and judgments', ['#/ai', '#/research', '#/judgments', '#/land', '#/find']],
   ['Clients and CRM', ['#/clients', '#/leads', '#/followups', '#/tickets', '#/appointments', '#/consents', '#/pipeline']],
-  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/sampark', '#/scheduled', '#/voicenotes']],
+  ['Messages and mail', ['#/messages', '#/mail', '#/whatsapp', '#/chats', '#/sampark', '#/scheduled']],
   ['Accounts', ['#/accounts']],
 ];
 function homeBoxes(counts) {
