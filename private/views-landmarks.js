@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Landmark Judgements: subject index, search within landmarks, open in the judgment viewer ===== */
+/* ===== Landmark Judgments: subject index, search within landmarks, open in the judgment viewer ===== */
 const LM = { q: '', subject: '', year: '', bench: '' };
 const lmItem = (x) => `<div class="card lm-it" data-id="${x.id}" style="margin:.4rem 0;padding:.7rem 1rem">
   <div style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap"><b>${esc(x.title)}</b>${x.overruled ? '<span class="pill" style="background:#fde8e8;color:#9b1c1c" title="' + esc(x.status_ref || 'Later overruled') + '">Overruled</span>' : ''}</div>
@@ -18,7 +18,7 @@ async function lmLoad() {
 }
 route(/^\/landmarks$/, async (_m, prm) => {
   if (prm && prm.get('q')) LM.q = prm.get('q');   // Home search "Landmarks" link carries the query
-  view(`<div class="card"><h2>Landmark Judgements</h2><p class="mute">Landmark judgments of the Supreme Court and the High Courts, arranged by subject and Act. Choose a subject or Act from the list, or search by case name, citation, judge or point of law; filter by year and bench size. These judgments also come first in every Vakpati search.</p><p class="mute" id="lmCount"></p>
+  view(`<div class="card"><h2>Landmark Judgments</h2><p class="mute">Landmark judgments of the Supreme Court and the High Courts, arranged by subject and Act. Choose a subject or Act from the list, or search by case name, citation, judge or point of law; filter by year and bench size. These judgments also come first in every Vakpati search.</p><p class="mute" id="lmCount"></p>
     <form id="lmF" class="row" style="gap:.5rem;flex-wrap:wrap" autocomplete="off"><input name="q" placeholder="Search landmarks: case name, citation, bench, point of law" style="flex:1;min-width:220px" aria-label="Search landmarks" value="${esc(LM.q)}"><select name="subject" id="lmSubj" aria-label="Subject or Act" style="max-width:260px"><option value="">All subjects / Acts</option>${LM.subject ? `<option selected value="${esc(LM.subject)}">${esc(LM.subject)}</option>` : ''}</select><select name="year" id="lmYear" aria-label="Year"><option value="">All years</option>${LM.year ? `<option selected value="${esc(LM.year)}">${esc(LM.year)}</option>` : ''}</select><select name="bench" aria-label="Bench size"><option value="">Any bench</option>${[3, 5, 7, 9].map((n) => `<option value="${n}" ${String(n) === LM.bench ? 'selected' : ''}>${n} or more judges</option>`).join('')}</select><button class="btn sm">Search</button></form></div>
     <div style="display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:1rem"><aside id="lmSide" class="card" style="align-self:start"></aside><section id="lmList"></section></div>`);
   $('#lmF').onsubmit = (e) => { e.preventDefault(); LM.q = e.target.q.value.trim(); LM.year = e.target.year.value; LM.bench = e.target.bench.value; LM.subject = e.target.subject.value; lmLoad(); };
@@ -79,10 +79,11 @@ route(/^\/foreign$/, async () => {
 });
 
 /* ===== Judgments section: top tabs (Judgments, Landmark, Overruled check, Statutes finder) ===== */
-const JT = [['#/judgments', 'Judgments', /^#[/]judgment/], ['#/landmarks', 'Landmark Judgements', /^#[/]landmark/], ['#/foreign', 'Foreign & Pre-1950 Decisions', /^#[/]foreign/], ['#/overruled', 'Overruled cases', /^#[/]overruled/], ['#/actfind', 'Acts and sections', /^#[/]actfind/]];
+const JT = [['#/judgments', 'Judgments', /^#[/]judgment/], ['#/landmarks', 'Landmark Judgments', /^#[/]landmark/], ['#/foreign', 'Foreign & Pre-1950 Decisions', /^#[/]foreign/], ['#/overruled', 'Overruled cases', /^#[/]overruled/], ['#/actfind', 'Acts and sections', /^#[/]actfind/]];
 function jtStrip() {
   const h = location.hash || '';
   if (!JT.some((x) => x[2].test(h))) return;
+  if (typeof TABS7 !== 'undefined' && TABS7.on && TABS7.on()) { const old = document.getElementById('jtabs'); if (old) old.remove(); return; }   // 79zb: the tab strip already shows Landmarks, Foreign and Overruled; this third row repeated them
   const v = document.getElementById('view');
   if (!v || document.getElementById('jtabs')) return;
   const d = document.createElement('div'); d.id = 'jtabs';

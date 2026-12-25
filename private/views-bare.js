@@ -43,7 +43,7 @@ function baCentral(S, modeBox, bind, hq) {
     const cmpN = (a, b) => baSearchNorm(a.name).localeCompare(baSearchNorm(b.name));
     if (so === 'az') shown = shown.slice().sort((a, b) => ((baEff(a) === 'R') - (baEff(b) === 'R')) || cmpN(a, b));
     else shown = shown.slice().sort((a, b) => (so === 'new' ? -1 : 1) * ((a.year || 0) - (b.year || 0) || (a.no || 0) - (b.no || 0)));
-    const lnk = (o) => { const p = Object.assign({ f, s: so }, q ? { q } : {}, !q && L1 ? { l: L1 } : {}, f === 'rep' && !only ? { only: '0' } : {}, o); Object.keys(p).forEach((k) => { if (p[k] === '' || p[k] == null) delete p[k]; }); return '#/bareact?' + new URLSearchParams(p); };
+    const lnk = (o) => { const p = Object.assign({ f, s: so }, hq.get('preview') === '1' ? { preview: '1' } : {}, q ? { q } : {}, !q && L1 ? { l: L1 } : {}, f === 'rep' && !only ? { only: '0' } : {}, o); Object.keys(p).forEach((k) => { if (p[k] === '' || p[k] == null) delete p[k]; }); return '#/bareact?' + new URLSearchParams(p); };
     const row = (a) => { const rep = baEff(a) === 'R', rb = a.rb != null ? A[a.rb] : null;
       return '<li class="br"><a href="#/bareact/' + a.id + '"><span class="n bn' + (rep ? ' red' : '') + '">' + esc(a.name) + '<small>' + esc(baNo(a)) + '</small></span>' + (a.nk ? '<span class="bc">' + baNum(a.nk) + ' items</span>' : '') + baBadge2(a) + (a.ready && baEff(a) !== 'L' ? baChip(a.held) : '') + '</a>'
         + (rep && rb ? '<a class="brr" href="#/bareact/' + rb.id + '">&rarr; ' + esc(rb.name) + (a.wef ? ' (from ' + baDmy(a.wef) + ')' : '') + '</a>' : '') + '</li>'; };
@@ -51,7 +51,10 @@ function baCentral(S, modeBox, bind, hq) {
     $('#baSt').textContent = baNum(A.length) + ' Acts';
     $('#baB').innerHTML = modeBox
       + '<div class="card"><div class="bq"><a class="btn sm" href="#/bareact">Central Acts</a><a class="btn sm ghost" href="#/bareact?j=S&st=WB">State Acts</a><a class="btn sm ghost" href="#/bareact?j=T">Courts and Tribunals</a></div>'
-      + '<div class="bq" style="margin-top:.5rem"><a class="chip' + (f === 'live' ? ' on' : '') + '" href="' + lnk({ f: 'live', l: '', p: '' }) + '">Live ' + baNum(cnt.live) + '</a><a class="chip' + (f === 'rep' ? ' on' : '') + '" href="' + lnk({ f: 'rep', l: '', p: '' }) + '">Repealed ' + baNum(cnt.rep) + '</a><a class="chip' + (f === 'all' ? ' on' : '') + '" href="' + lnk({ f: 'all', l: '', p: '' }) + '">All ' + baNum(cnt.all) + '</a>' + (cnt.open ? '<a class="chip' + (f === 'open' ? ' on' : '') + '" href="' + lnk({ f: 'open', l: '', p: '' }) + '">Open now ' + baNum(cnt.open) + '</a>' : '')
+      // 79zb: repealed Acts are hidden unless ticked (the list opens on the Acts in force); "Repealed only" appears once the tick is on
+      + '<div class="bq" style="margin-top:.5rem"><a class="chip' + (f === 'live' ? ' on' : '') + '" href="' + lnk({ f: 'live', l: '', p: '' }) + '">In force ' + baNum(cnt.live) + '</a>' + (cnt.open ? '<a class="chip' + (f === 'open' ? ' on' : '') + '" href="' + lnk({ f: 'open', l: '', p: '' }) + '">Open now ' + baNum(cnt.open) + '</a>' : '')
+      + '<label class="mute" style="display:flex;gap:.4rem;align-items:center;min-height:44px"><input type="checkbox" id="baRep"' + (f === 'all' || f === 'rep' ? ' checked' : '') + '> Show repealed Acts (' + baNum(cnt.rep) + ')</label>'
+      + (f === 'all' || f === 'rep' ? '<a class="chip' + (f === 'all' ? ' on' : '') + '" href="' + lnk({ f: 'all', l: '', p: '' }) + '">All ' + baNum(cnt.all) + '</a><a class="chip' + (f === 'rep' ? ' on' : '') + '" href="' + lnk({ f: 'rep', l: '', p: '' }) + '">Repealed only</a>' : '')
       + (f === 'rep' ? '<label class="mute" style="display:flex;gap:.3rem;align-items:center;min-height:40px"><input type="checkbox" id="baOnly"' + (only ? ' checked' : '') + '> Main Acts only</label>' : '') + '</div>'
       + '<form id="baF" class="bq" style="margin-top:.5rem"><input name="q" type="search" placeholder="Search by name, 45 of 1860, or ipc" value="' + esc(q) + '" style="flex:1;min-width:12rem"><button class="btn">Search</button>'
       + '<select id="baSo" aria-label="Sort"><option value="az">A to Z</option><option value="new">Newest first</option><option value="old">Oldest first</option></select></form>'
@@ -63,6 +66,7 @@ function baCentral(S, modeBox, bind, hq) {
     bind();
     $('#baSo').value = so; $('#baSo').onchange = (e) => { location.hash = lnk({ s: e.target.value, l: '', p: '' }); };
     $('#baF').onsubmit = (e) => { e.preventDefault(); location.hash = lnk({ q: e.target.q.value.trim(), p: '' }); };
+    const rb = $('#baRep'); if (rb) rb.onchange = () => { location.hash = lnk({ f: rb.checked ? 'all' : 'live', l: '', p: '', only: '' }); };
     const ob = $('#baOnly'); if (ob) ob.onchange = () => { location.hash = lnk({ only: ob.checked ? '1' : '0', p: '' }); };
   });
 }
@@ -111,7 +115,7 @@ route(/^\/bareact$/, async (_m, prm) => {
   const modeBox = isSA ? '<div class="card"><div class="bq"><b>Library switch (Super Admin)</b><select id="baMode"><option value="auto">Auto: opens when the first Act is ready</option><option value="on">Open now</option><option value="off">Closed (Coming soon)</option></select>' + (S.live ? '' : '<a class="btn sm ghost" href="#/bareact?preview=1">Preview the page</a>') + '<span class="mute">' + S.ready_acts + ' Acts open (' + (S.verified_acts || 0) + ' verified, ' + (S.held_acts || 0) + ' update check pending' + (S.off_acts ? ', ' + S.off_acts + ' switched off' : '') + '), ' + S.planned_acts + ' planned, ' + S.planned_items + ' rules, notifications and other items listed</span></div></div>' : '';
   const bind = () => { const m = $('#baMode'); if (m) { m.value = S.mode; m.onchange = async () => { try { await PUT('/api/bare/mode', { mode: m.value }); toast('Saved'); go(); } catch (e) { toast(e.message); } }; } };
   if (!S.live && !prev) {
-    $('#baB').innerHTML = modeBox + baSoon('Every Central and State Act, fully updated with all its amendments, rules, regulations, notifications, circulars and bye-laws, in one clean page. It opens here as soon as the first Acts are ready.');
+    $('#baB').innerHTML = modeBox + baSoon('Every Central and State Act, fully updated with all its amendments, rules, regulations, notifications, circulars and bye-laws, in one clean page. It opens here as soon as the first Acts are ready.') + '<p style="text-align:center"><a class="btn ghost" href="#/acts?list=1">Open the list of Central Acts</a></p>';
     bind(); return;
   }
   if (hq.get('j') === 'T') { try { await baCourts(S, modeBox, bind, hq); } catch (e) { $('#baB').innerHTML = '<div class="card"><p>' + esc(e.message) + '</p></div>'; } return; }

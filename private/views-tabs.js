@@ -49,58 +49,44 @@ const TABS7 = (function () {
     accounts: (c) => c.mod('accounts') && ['admin', 'advocate', 'accounts'].includes(c.role),
     time: (c) => PRO.includes(c.role) && c.mod('time'),
   };
-  /* The 7 tabs. sub: g = group heading (79m: Case Diary keeps 5 daily screens and puts the rest under "Court tools"; Communication = People, Messages, Intake), h = link, l = label, own = paths it owns (path or path/...), need = NEED key, more = under "More", soon = a coming-soon page
+  /* The tabs. sub: g = group heading (Case Diary keeps its daily screens and puts the rest under "Court tools"), h = link, l = label, own = paths it owns (path or path/...), need = NEED key, more = under "More", soon = a coming-soon page
      (never makes a tab visible), also = pills [h, label, need?], fromAlso = the sub's link is its first visible pill. */
+  /* 79zb clean-up (owner order 26.12.2026): the menu is cut from 49 screens to 28 and nothing is lost. A screen that left the strip is now a view
+     (a pill in `also`) of the screen it belongs to; its address is unchanged and still opens. fromAlso = the entry opens its first view the person may see. */
   const TABS = [
     { id: 'nirnay', en: 'Judgment', short: 'Judgment', icon: 'M5 20h14M7 16l5-12 5 12M4 9l8-4 8 4', subs: [
-      { h: '#/jsearch', l: 'Ask', own: ['/jsearch'], need: 'judgsearch' },
-      { h: '#/research?mode=caselaw', l: 'Search', own: ['/research'], need: 'research' },
+      { h: '#/research?mode=caselaw', l: 'Search', own: ['/research', '/jsearch', '/judgments'], need: 'office', fromAlso: 1, also: [['#/jsearch', 'Ask', 'judgsearch'], ['#/research?mode=caselaw', 'Search', 'research'], ['#/judgments', 'My firm\u2019s judgments', 'judgments']] },   // Ask comes first when the Super Admin has switched it on (the tab then opens on Ask, as before)
       { h: '#/landmarks', l: 'Landmarks', own: ['/landmarks', '/judgment', '/foreign', '/overruled'], need: 'landmarks', also: [['#/landmarks', 'Landmarks'], ['#/foreign', 'Foreign & pre-1950'], ['#/overruled', 'Overruled check', 'research']] },
-      { h: '#/judgments', l: 'Firm library', own: ['/judgments'], need: 'judgments' },
       { h: '#/ai', l: 'Vakpati AI', own: ['/ai'], need: 'legalai' },
-      { h: '#/repository/all', l: 'Court links', own: ['/repository'], need: 'repository' },
       { h: '#/articles', l: 'Articles', own: ['/articles', '/article'], need: 'articles' }] },
     { id: 'vidhi', en: 'Bare Act', short: 'Bare Act', icon: 'M6 4h9l3 3v13H6zM9 9h6M9 13h6M9 17h4', subs: [
-      { h: '#/bareact', l: 'Bare Acts', own: ['/bareact'], need: 'library' },
-      { h: '#/acts', l: 'Central Acts', own: ['/acts', '/actfind'], need: 'library', also: [['#/acts', 'Central Acts'], ['#/actfind', 'Find the Act']] },
-      { h: '#/subjects', l: 'Subjects', own: ['/subjects'], need: 'library' },
-      { h: '#/lawsets', l: 'Law Sets', own: ['/lawsets'], need: 'library' },
+      { h: '#/bareact', l: 'Acts', own: ['/bareact', '/acts', '/actfind', '/subjects', '/lawsets'], need: 'library', also: [['#/bareact', 'Acts'], ['#/subjects', 'By subject'], ['#/lawsets', 'Law Sets'], ['#/actfind', 'Find the Act']] },
       { h: '#/bills', l: 'Bills', own: ['/bills'], need: 'libbase' },
       { h: '#/books', l: 'Books', own: ['/books', '/statutes'], need: 'libbase', also: [['#/books', 'Books'], ['#/statutes', 'Statutes by subject']] },
       { h: '#/lawmap-admin', l: 'Subject map queue', own: ['/lawmap-admin'], need: 'superadmin', more: 1 },
       { h: '#/fetchdesk', l: 'Fetch Desk', own: ['/fetchdesk', '/actupload'], need: 'superadmin', more: 1 }] },
     { id: 'dainandini', en: 'Case Diary', short: 'Diary', icon: 'M5 4h14v16H5zM5 9h14M9 4v5M15 4v5', subs: [
       { h: '#/workspace', l: 'Diary', own: ['/workspace'], need: 'office' },
-      { h: '#/matters', l: 'Cases', own: ['/matters', '/matter', '/cases-by-client', '/new-entry', '/registered', '/deleted-cases', '/args'], need: 'pro' },
-      { h: '#/hearings', l: 'Hearings', own: ['/hearings'], need: 'office' },
+      { h: '#/matters', l: 'Cases', own: ['/matters', '/matter', '/cases-by-client', '/new-entry', '/registered', '/deleted-cases', '/args', '/hearings', '/pipeline', '/work-kinds'], need: 'office', fromAlso: 1, also: [['#/matters', 'Cases', 'pro'], ['#/hearings', 'By date'], ['#/pipeline', 'By stage', 'pro'], ['#/work-kinds', 'Kinds of work', 'pro']] },
       { h: '#/calendar', l: 'Calendar', own: ['/calendar'], need: 'calendar' },
       { h: '#/tasks', l: 'Tasks', own: ['/tasks'], need: 'tasks' },
-      { h: '#/causelist', l: 'Cause list', own: ['/causelist'], need: 'courtdata', more: 1, g: 'Court tools' },
-      { h: '#/ecourts', l: 'Court search', own: ['/ecourts', '/ecourt'], need: 'courtdata', more: 1, g: 'Court tools' },
-      { h: '#/courtdesk', l: 'Court desk', own: ['/courtdesk'], need: 'office', more: 1, g: 'Court tools' },
+      { h: '#/courtdesk', l: 'Court updates', own: ['/causelist', '/ecourts', '/ecourt', '/courtdesk'], need: 'office', fromAlso: 1, more: 1, g: 'Court tools', also: [['#/causelist', 'Cause list', 'courtdata'], ['#/ecourts', 'Court search', 'courtdata'], ['#/courtdesk', 'Court desk']] },
       { h: '#/moves', l: 'File movement', own: ['/moves'], need: 'moves', more: 1, g: 'Court tools' },
-      { h: '#/pipeline', l: 'Pipeline', own: ['/pipeline'], need: 'pro', more: 1, g: 'Court tools' },
       { h: '#/limitation', l: 'Limitation', own: ['/limitation'], need: 'limitation', more: 1, g: 'Court tools' },
       { h: '#/forums', l: 'Filing forums', own: ['/forums'], need: 'forums', more: 1, g: 'Court tools' },
       { h: '#/land', l: 'Land Records', own: ['/land'], need: 'land', more: 1, g: 'Court tools' },
-      { h: '#/work-kinds', l: 'Kinds of work', own: ['/work-kinds'], need: 'pro', more: 1, g: 'Court tools' }] },
+      { h: '#/repository/all', l: 'Court links', own: ['/repository'], need: 'repository', more: 1, g: 'Court tools' }] },
     { id: 'kosh', en: 'Documents', short: 'Docs', icon: 'M3 7h7l2 2h9v10H3z', subs: [
-      { h: '#/files', l: 'Folders', own: ['/files'], need: 'files' },
+      { h: '#/files', l: 'Folders', own: ['/files', '/fetch', '/voicenotes'], need: 'office', fromAlso: 1, also: [['#/files', 'Folders', 'files'], ['#/fetch', 'Fetch papers', 'pro']] },   // Voice is out of the menu (owner order); #/voicenotes still opens
       { h: '#/draft', l: 'Drafting', own: ['/draft'], need: 'draft' },
       { h: '#/letters', l: 'Letters', own: ['/letters', '/letter'], need: 'letters' },
-      { h: '#/register', l: 'In-Out Register', own: ['/register', '/dak'], need: 'register' },
-      { h: '#/voicenotes', l: 'Voice', own: ['/voicenotes'], need: 'voice', also: [['#/voicenotes', 'Voice notes']] },
-      { h: '#/fetch', l: 'Fetch papers', own: ['/fetch'], need: 'pro', more: 1 }] },   // 79k: the Translation (soon) stub is hidden until it is built
+      { h: '#/register', l: 'In-Out Register', own: ['/register', '/dak'], need: 'register' }] },
     { id: 'sampark', en: 'Communication', short: 'Connect', icon: 'M4 5h16v10H9l-5 4z', subs: [
-      { h: '#/clients', l: 'Clients', own: ['/clients', '/client', '/consents', '/conflicts'], need: 'clients', also: [['#/clients', 'Clients'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']], g: 'People' },
-      { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply', '/mailsent'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailsent', 'Sent record'], ['#/mailai', 'AI replies', 'mailai']], g: 'Messages' },
-      { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']], g: 'Messages' },
-      { h: '#/chats', l: 'Website chat', own: ['/chats', '/chat', '/tickets', '/ticket', '/chatfaq'], need: 'office', fromAlso: 1, also: [['#/chats', 'Chats', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/chatfaq', 'Chatbot answers', 'pro']], g: 'Messages' },
-      { h: '#/sampark', l: 'Sampark chat', own: ['/sampark'], need: 'sampark', g: 'Messages' },   // 79u
-      { h: '#/messages', l: 'Grievance', own: ['/messages'], need: 'messages', g: 'Messages' },
-      { h: '#/addressbook', l: 'Contacts', own: ['/addressbook'], need: 'pro', g: 'People' },
-      { h: '#/leads', l: 'Leads', own: ['/leads', '/lead', '/followups'], need: 'leads', more: 1, also: [['#/leads', 'Leads'], ['#/followups', 'Follow-ups']], g: 'Intake' },
-      { h: '#/appointments', l: 'Consultations', own: ['/appointments', '/meeting'], need: 'appointments', more: 1, g: 'Intake' }] },
+      { h: '#/clients', l: 'People', own: ['/clients', '/client', '/consents', '/conflicts', '/addressbook', '/leads', '/lead', '/followups'], need: 'office', fromAlso: 1, also: [['#/clients', 'Clients', 'clients'], ['#/addressbook', 'Contacts', 'pro'], ['#/leads', 'Leads', 'leads'], ['#/followups', 'Follow-ups', 'leads'], ['#/consents', 'Consents', 'consents'], ['#/conflicts', 'Conflict check', 'conflicts']] },
+      { h: '#/mail', l: 'Mail', own: ['/mail', '/mailai', '/mailreply', '/mailsent'], need: 'mail', also: [['#/mail', 'Mailbox'], ['#/mailsent', 'Sent record'], ['#/mailai', 'AI replies', 'mailai']] },
+      { h: '#/whatsapp', l: 'WhatsApp', own: ['/whatsapp', '/scheduled'], need: 'pro', also: [['#/whatsapp', 'WhatsApp'], ['#/scheduled', 'Scheduled messages']] },
+      { h: '#/sampark', l: 'Chat', own: ['/sampark', '/chats', '/chat', '/tickets', '/ticket', '/chatfaq', '/messages'], need: 'office', fromAlso: 1, also: [['#/sampark', 'Sampark', 'sampark'], ['#/chats', 'Website chat', 'chats'], ['#/tickets', 'Tickets', 'tickets'], ['#/messages', 'Grievance', 'messages'], ['#/chatfaq', 'Chatbot answers', 'pro']] },
+      { h: '#/appointments', l: 'Intake', own: ['/appointments', '/meeting'], need: 'appointments' }] },
     // 79t: Compliance has its own tab straight after Communication; the Super Admin switches it per firm (module key compliance); Indian name in SECTIONS (parartha)
     { id: 'parartha', en: 'Compliance', short: 'Comply', icon: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4', subs: [
       { h: '#/compliance', l: 'Compliance', own: ['/compliance'], need: 'compliance', also: [['#/compliance', 'Areas'], ['#/compliance/register', 'Client register']] }] },
@@ -108,14 +94,10 @@ const TABS7 = (function () {
       { h: '#/accounts', l: 'Accounts', own: ['/accounts', '/billing', '/invoice', '/receipt', '/auditpack', '/pay-us'], need: 'accounts' },
       { h: '#/time', l: 'Time', own: ['/time'], need: 'time' }] },   // 79k: the Collect fees (soon) stub is hidden until it is built
     { id: 'sanchalan', en: 'Settings', short: 'Settings', icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1', subs: [
-      { h: '#/settings', l: 'Firm settings', own: ['/settings'], need: 'admin' },
+      { h: '#/settings', l: 'Firm', own: ['/settings', '/template'], need: 'admin', also: [['#/settings', 'Firm settings'], ['#/template', 'Letter-pad design']] },
       { h: '#/team', l: 'Team', own: ['/team'], need: 'admin' },
-      { h: '#/template', l: 'Letter-pad design', own: ['/template'], need: 'admin' },
-      { h: '#/alerts', l: 'Self-test alerts', own: ['/alerts'], need: 'admin' },
-      { h: '#/activity', l: 'Activity log', own: ['/activity'], need: 'admin', more: 1 },
-      { h: '#/plan', l: 'Plan and usage', own: ['/plan'], need: 'admin', more: 1 },
-      { h: '#/mypref', l: 'My alerts & calendar', own: ['/mypref'], need: 'office' },
-      { h: '#/account', l: 'My account', own: ['/account'], need: 'office' }] },
+      { h: '#/account', l: 'My account', own: ['/account', '/mypref'], need: 'office', also: [['#/account', 'My account'], ['#/mypref', 'My alerts & calendar']] },
+      { h: '#/alerts', l: 'Health', own: ['/alerts', '/activity', '/plan'], need: 'admin', also: [['#/alerts', 'Self-test alerts'], ['#/activity', 'Activity log'], ['#/plan', 'Plan and usage']] }] },
   ];
   // screens that belong to Home (opened from the logo), not to a tab
   const HOME_PATHS = ['/', '/find', '/search', '/launch', '/logout'];
@@ -267,7 +249,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     let homeMod = null;
     TABS7.loadHome = function () {
       if (homeMod) return homeMod;
-      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=79m'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
+      homeMod = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/views-home.js?v=79zb'; s.async = true; s.onload = () => (window.HomeUI ? ok(window.HomeUI) : no(new Error('Search could not start.'))); s.onerror = () => { homeMod = null; no(new Error('Search could not load. Check the connection and try again.')); }; document.body.appendChild(s); });
       return homeMod;
     };
     TABS7.home = async function (p) {

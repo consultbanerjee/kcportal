@@ -64,9 +64,11 @@ function cmpWire(rows, D, clientId) {
    The compliances of each area will be designed later, so an area page only says so for now. */
 const CMP_AREAS = [['tax', 'Tax'], ['gst', 'GST'], ['sez', 'SEZ'], ['medical', 'Medical'], ['company-law', 'Company law (ROC/MCA)'], ['labour', 'Labour'], ['pf-esi', 'Provident fund and ESI'], ['fema', 'FEMA'], ['licences', 'Licences'], ['real-estate', 'Real estate'], ['societies', 'Societies and associations'], ['other', 'Other']];
 route(/^\/compliance$/, async () => {
-  view(`<div class="row sp"><h1 style="margin-bottom:0">${cmpName()}</h1><span class="row noprint"><a class="btn sm gold" href="#/compliance/register">Client register</a></span></div>
+  // 79zb: the Client register link is shown once. With the tab menu it is the pill at the top of this page; with the old menu it is the card below.
+  const cmpT7 = typeof TABS7 !== 'undefined' && TABS7.on && TABS7.on();
+  view(`<div class="row sp"><h1 style="margin-bottom:0">${cmpName()}</h1></div>
     <div class="card"><h2>Select a compliance area</h2><div class="grid">${CMP_AREAS.map(([k, l]) => `<a class="stat" href="#/compliance/area/${k}"><b style="font-size:15px">${esc(l)}</b><span>Open</span></a>`).join('')}</div></div>
-    <div class="card"><div class="row sp"><span><b>Client register</b><div class="mute">Board, Register, Clients, Staff, Calendar and Library.</div></span><a class="btn sm" href="#/compliance/register">Open</a></div></div>`);
+    ${cmpT7 ? '' : '<div class="card"><div class="row sp"><span><b>Client register</b><div class="mute">Board, Register, Clients, Staff, Calendar and Library.</div></span><a class="btn sm" href="#/compliance/register">Open</a></div></div>'}`);
 }, { office: true, roles: CMP_ROLES });
 route(/^\/compliance\/area\/([a-z0-9-]+)$/, async ([k]) => {
   const a = CMP_AREAS.find((x) => x[0] === k), back = '<p class="noprint"><a class="btn sm ghost" href="#/compliance">Back to all areas</a></p>';

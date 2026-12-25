@@ -6,6 +6,10 @@ const secLabel = (s) => (s.kind === 'a' ? 'Article ' : s.kind === 'r' ? 'Rule ' 
 route(/^\/acts$/, async (_m, prm) => {
   const q = (prm && prm.get && prm.get('q')) || (new URLSearchParams(location.hash.split('?')[1] || '')).get('q') || '';
   const st = (new URLSearchParams(location.hash.split('?')[1] || '')).get('state') === 'WB' ? 'WB' : '';
+  // 79zb: one merged Acts list. With the tab menu this old address opens the Acts list (Bare Act > Acts); the Act pages (#/acts/<number>) are unchanged.
+  if (typeof TABS7 !== 'undefined' && TABS7.on && TABS7.on() && (new URLSearchParams(location.hash.split('?')[1] || '')).get('list') !== '1') {
+    location.replace(st ? '#/bareact?j=S&st=WB' : '#/bareact' + (q ? '?' + new URLSearchParams({ f: 'all', q }) : '')); return;
+  }
   view('<div class="row sp"><h1>' + (st ? 'West Bengal Acts' : 'Central Acts') + '</h1><span><a class="btn ghost" href="#/bills">Bills</a> <a class="btn ghost" href="#/books">Books</a></span></div>'
     + '<div class="card"><div class="row" style="gap:.5rem;margin-bottom:.5rem"><a class="btn sm' + (st ? ' ghost' : '') + '" href="#/acts">Central Acts</a><a class="btn sm' + (st ? '' : ' ghost') + '" href="#/acts?state=WB">West Bengal Acts</a></div>'
     + '<form id="acF" class="row"><input name="q" placeholder="Search an Act by name, e.g. Arbitration, or a section, e.g. section 138 NI Act" value="' + esc(q) + '" style="flex:1;max-width:480px"><button class="btn">Search</button></form>'
@@ -28,7 +32,7 @@ route(/^\/acts\/(\d+)$/, async ([id], prm) => {
   view('<div class="card"><span class="mute">Loading...</span></div>');
   let r; try { r = await GET('/api/acts/' + id); } catch (e) { view('<div class="card"><p>' + esc(e.message) + '</p><a class="btn ghost" href="#/acts">Central Acts</a></div>'); return; }
   const a = r.act, S = r.sections || [];
-  view('<div class="row sp"><h1>' + esc(a.name) + '</h1><a class="btn ghost" href="#/acts">Central Acts</a></div>'
+  view('<div class="row sp"><h1>' + esc(a.name) + '</h1><a class="btn ghost" href="#/acts">Acts</a></div>'
     + '<div class="card"><div class="row" style="gap:1rem;flex-wrap:wrap">' + (a.act_no ? '<span>Act No. <b>' + esc(a.act_no) + '</b> of ' + a.year + '</span>' : '') + actBadge(a.status)
     + (r.replaced_by ? '<span>Replaced by <a href="#/acts/' + r.replaced_by.id + '"><b>' + esc(r.replaced_by.name) + '</b></a></span>' : '')
     + (a.text_as_on ? '<span class="mute">Text as on ' + esc(a.text_as_on) + '</span>' : '') + '</div>'

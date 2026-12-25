@@ -42,7 +42,8 @@
     "views-mgap",
     "views-mgap2",
     "views-caseflow",
-    "views-fetch"
+    "views-fetch",
+    "views-phone"
   ],
   "sa": [
     "sa-core",

@@ -276,11 +276,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     I.section = async (s) => {
       if ((MODS.off || []).includes('library')) return card('The Bare Act library is switched off for your firm.', [], '');
       const kl = { s: 'Section', a: 'Article', r: 'Rule', o: 'Order', reg: 'Regulation' }[s.kind] || 'Section';
-      if (!s.act) return card(`${kl} ${esc(s.num)}: which Act?`, [], link('#/acts', 'Open Central Acts'));
+      if (!s.act) return card(`${kl} ${esc(s.num)}: which Act?`, [], link('#/acts', 'Open the Acts list'));
       const nm = s.act.replace(/,?\s*(19|20)\d{2}$/, ''), yr = (s.act.match(/(19|20)\d{2}$/) || [])[0];
       const L = await GET('/api/acts?q=' + enc(nm)); const acts = L.acts || [];
       const a = acts.find((x) => x.name.toLowerCase() === nm.toLowerCase() && (!yr || String(x.year) === yr)) || acts.find((x) => x.name.toLowerCase() === nm.toLowerCase()) || (yr && acts.find((x) => String(x.year) === yr)) || acts[0];
-      if (!a) return card(`No Act named <i>${esc(s.act)}</i> is in the Bare Act library.`, [], link('#/acts?q=' + enc(nm), 'Search Central Acts'));
+      if (!a) return card(`No Act named <i>${esc(s.act)}</i> is in the Bare Act library.`, [], link('#/acts?q=' + enc(nm), 'Search the Acts list'));
       const [sec, lm] = await Promise.all([GET(`/api/acts/${a.id}/section?kind=${enc(s.kind)}&num=${enc(s.num)}`).catch(() => null), GET(`/api/lawmap/act/${a.id}/section?kind=${enc(s.kind)}&num=${enc(s.num)}`).catch(() => null)]);
       const p = (sec && sec.section) || {}, txt = String(p.text || ''), head = p.heading || '';
       const st = a.status ? ' ' + pill(a.status === 'repealed' ? 'Repealed' : 'In force', a.status === 'repealed' ? 'bad' : 'ok') : '';
@@ -379,7 +379,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     I.actList = async (s) => {
       if ((MODS.off || []).includes('library')) return card('The Bare Act library is switched off for your firm.', [], '');
       const r = await GET('/api/acts?q=' + enc(s.q)), A = (r.acts || []).slice(0, 8);
-      if (!A.length) return card(`No Act named <i>${esc(s.q)}</i> is in the Bare Act library.`, [], link('#/acts?q=' + enc(s.q), 'Search Central Acts'));
+      if (!A.length) return card(`No Act named <i>${esc(s.q)}</i> is in the Bare Act library.`, [], link('#/acts?q=' + enc(s.q), 'Search the Acts list'));
       return card(`${A.length} Act${A.length > 1 ? 's' : ''} for <i>${esc(s.q)}</i>.`, A.map((a) => row('#/acts/' + a.id, esc(a.name) + (a.status === 'repealed' ? ' ' + pill('Repealed', 'bad') : ''), esc([a.act_no ? 'Act No. ' + a.act_no : '', a.sections ? a.sections + ' sections' : '', a.judgments ? a.judgments + ' judgments' : ''].filter(Boolean).join(' · ')), `<a href="#/jsearch?${qs({ q: a.name.replace(/,?\s*(19|20)\d{2}$/, ''), chip: 'question' })}">Judgments</a>`)), link('#/acts?q=' + enc(s.q), 'Open in Bare Act'));
     };
     async function runJudg(q, chip) {

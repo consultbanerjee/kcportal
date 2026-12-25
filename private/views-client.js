@@ -72,7 +72,7 @@ route(/^\/client\/(\d+)$/, async ([id], p) => {
   }
 
   else if (tab === 'files') {
-    T.innerHTML = '<p class="mute noprint">Everything for this client in one place. <b>Shared</b> is the folder the client sees in their portal — put a document there (or Copy/Move it there) to share it;  <b>Uploaded</b> holds incoming papers (including what the client sends), <b>Drafts</b> your drafts, <b>Judgements</b> orders and judgements, and <b>Final</b> the scanned copies of what was filed in court. ' + (can('admin') ? '<a href="#/storage">Storage settings</a>' : '') + '</p><div id="fx"></div>';
+    T.innerHTML = '<p class="mute noprint">Everything for this client in one place. <b>Shared</b> is the folder the client sees in their portal — put a document there (or Copy/Move it there) to share it;  <b>Uploaded</b> holds incoming papers (including what the client sends), <b>Drafts</b> your drafts, <b>Judgements</b> orders and judgments, and <b>Final</b> the scanned copies of what was filed in court. ' + (can('admin') ? '<a href="#/storage">Storage settings</a>' : '') + '</p><div id="fx"></div>';
     explorer($('#fx'), { client: +id, scopeName: c.name, cli: false });
   }
 
