@@ -93,6 +93,16 @@ function receivables(t, asof) {
   return out;
 }
 
+// 79za: bills past their due date, out of the open bills in `rec` (each already reduced by the client's payments, oldest bill first).
+// A bill with no due date is not overdue. The day is the India day: a bill due today is not overdue until tomorrow.
+function overdueOf(rec, asof) {
+  const day = asof && asof < istToday() ? asof : istToday();
+  let paise = 0, count = 0; const ids = [];
+  for (const r of rec) for (const i of r.invoices || []) if (i.due_date && i.due_date < day && i.due_paise > 0) { paise += i.due_paise; count++; ids.push(i.id); }
+  return { paise, count, ids };
+}
+const istToday = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+
 function build(t, from, to) {
   const rows = rowsOf(t, from, to), op = opening(t);
   const sum = (f) => rows.filter(f).reduce((s, r) => s + r.paise, 0);
@@ -108,6 +118,7 @@ function build(t, from, to) {
   const lastStmt = db.prepare('SELECT balance_paise, txn_date FROM bank_txns WHERE tenant_id=? AND balance_paise IS NOT NULL AND txn_date<=? ORDER BY txn_date DESC, id DESC LIMIT 1').get(t, to);
   const unposted = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(credit_paise),0) cr, COALESCE(SUM(debit_paise),0) dr FROM bank_txns WHERE tenant_id=? AND status IN ('unmatched','suggested') AND txn_date<=?").get(t, to);
   const rec = receivables(t, to), recv = rec.reduce((s, r) => s + r.due_paise, 0), adv = rec.reduce((s, r) => s + r.advance_paise, 0);
+  const od = overdueOf(rec, to);   // 79za: overdue is a part of the same list that makes up the receivable total, so it can never be more than the total
   const pay = db.prepare("SELECT x.id, x.head, x.amount_paise, x.due_date, p.name payee FROM payee_payments x JOIN payees p ON p.id=x.payee_id WHERE x.tenant_id=? AND x.status='due' AND x.due_date<=? ORDER BY x.due_date").all(t, to);
   const payables = pay.reduce((s, x) => s + x.amount_paise, 0);
   const assets = cashBal + bankBook + recv, liabilities = adv + payables, capital = assets - liabilities;
@@ -133,7 +144,7 @@ function build(t, from, to) {
   if (!op.cash && !op.bank) checks.push({ level: 'info', text: 'Opening cash and bank balances are not entered. Enter them once under Heads so balances match your records.', href: '#/accounts/heads' });
   return { from, to, fy: fyOf(from), income, expense, total_income_paise: totalIncome, total_expense_paise: totalExpense, surplus_paise: totalIncome - totalExpense,
     cash_paise: cashBal, bank_book_paise: bankBook, bank_stmt_paise: lastStmt ? lastStmt.balance_paise : null, bank_stmt_date: lastStmt ? lastStmt.txn_date : null, unposted, opening: op,
-    receivables: rec, receivable_paise: recv, advances_paise: adv, payables: pay, payable_paise: payables, assets_paise: assets, liabilities_paise: liabilities, capital_paise: capital,
+    receivables: rec, receivable_paise: recv, overdue_paise: od.paise, overdue_count: od.count, overdue_ids: od.ids, advances_paise: adv, payables: pay, payable_paise: payables, assets_paise: assets, liabilities_paise: liabilities, capital_paise: capital,
     trial, months, income_m: mat('income'), expense_m: mat('expense'), rows, checks };
 }
 
@@ -194,4 +205,4 @@ module.exports = (app) => {
     } catch (e) { console.error('xlsx', e.message); res.status(500).json({ error: 'Could not build the workbook.' }); }
   });
 };
-Object.assign(module.exports, { build, rowsOf, heads, classifier, receivables, DEFAULT_HEADS });
+Object.assign(module.exports, { build, rowsOf, heads, classifier, receivables, overdueOf, DEFAULT_HEADS });

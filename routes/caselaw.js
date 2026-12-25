@@ -1,7 +1,6 @@
 'use strict';
 // CASE LAW: the portal's window onto the separate KC Search service (search.kclegal.us). The service keeps its own judgments database; this file only
 // asks it questions (server to server, with a private key) and passes the answers on. Same for every firm; gated by the Research Desk switches.
-const rateLimit = require('express-rate-limit');
 const L = require('../lib'); const D = require('../db'); const db = D.db; const EX = require('../exportdoc'); const AI = require('../aicore');
 const T = (req) => req.user.tenant_id;
 const URLB = () => String(process.env.SEARCH_URL || 'http://search:3100').replace(/\/+$/, ''), KEY = () => process.env.SEARCH_API_KEY || '';
@@ -39,7 +38,7 @@ const okFolder = (f) => /^[A-Za-z]{2,12}$/.test(String(f)), okId = (i) => /^\d{1
 module.exports = (app) => {
   const FO = require('./research').firmOn;
   const OFF = (req, res, next) => (FO(T(req)) ? next() : res.status(403).json({ error: 'The Research Desk has been switched off by your firm.' }));
-  const lim = rateLimit({ windowMs: 3600000, limit: 200, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => 'cl' + req.user.id, message: { error: 'Many searches in the last hour. Please try again a little later.' } });
+  const lim = require('../lib/searchlimit').make({ name: 'cl', human: 600, job: 3000, what: 'searches and judgment openings' });   // 79za: screens and background jobs have separate allowances; the message says how many minutes are left
   const fail = (res, e) => res.status(e.status || 500).json({ error: e.message });
 
   app.get('/api/research/caselaw/status', L.office, OFF, async (req, res) => {

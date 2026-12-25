@@ -81,7 +81,7 @@ module.exports = (app) => {
     if (!go) return notReady(res);   // 79r: switched on, but no token or no good probe in the last 10 minutes
     next();
   };
-  const lim = rateLimit({ windowMs: 3600000, limit: 200, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => 'jn' + req.user.id, message: { error: 'Many searches in the last hour. Please try again a little later.' } });
+  const lim = require('../lib/searchlimit').create({ name: 'jn', human: 600, job: 3000, what: 'searches' });   // 79za: screens and background jobs have separate allowances
 
   app.get('/api/research/judgnote', PRO, ON, lim, async (req, res) => {
     const q = L.str(req.query.q, 300).replace(/\s+/g, ' ').trim();

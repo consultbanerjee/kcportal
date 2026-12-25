@@ -13,10 +13,31 @@ async function engineActs(st) {
     const qs = new URLSearchParams(Object.assign(st ? { state: st } : { central: '1' }, { q: '', limit: 1000 }));
     const r = await fetch(BASE() + '/v2/acts?' + qs, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json', 'x-api-key': process.env.KC_ENGINE_TOKEN || process.env.ENGINE_TOKEN || process.env.KC_API_KEY || '' } });
     if (!r.ok) return null;
-    const j = await r.json(); const list = (j.acts || []).map((a) => ({ id: a.act_id, name: a.name, year: a.year, status: a.status }));
+    const j = await r.json(); const list = (j.acts || []).map((a) => ({ id: a.act_id, name: a.name, year: a.year, status: a.status, sections: a.sections_n || 0, as_on: a.text_as_on || null }));
     cache[k] = { at: Date.now(), list }; return list;
   } catch (e) { return null; }
 }
+
+// ---- 79za: ONE source for "is this Act readable". An Act whose section-wise text is already in the statutes database (the Central Acts screen
+// reads it from there) is no longer shown as Coming soon in Bare Acts: it is marked Open and its Act link opens the same text.
+// The match is by name and year. An Act the Super Admin has switched off stays closed. A text published in the Bare Act library itself always wins.
+const nrm = (n) => String(n || '').toLowerCase().replace(/\[[^\]]*\]\s*$/, '').replace(/\b(the|act|acts|code)\b/g, ' ').replace(/[^a-z0-9]+/g, '');
+let LIVE = { at: 0, map: {}, busy: null };
+function buildLive(list) {
+  const by = {}; for (const e of list || []) if (e.sections > 0) { const k = nrm(e.name) + '|' + (e.year || 0); if (!by[k]) by[k] = e; }
+  const map = {};
+  const put = (id, name, year) => { const e = by[nrm(name) + '|' + (year || 0)]; if (e && !map[id]) map[id] = { eid: e.id, sections: e.sections, as_on: e.as_on || null }; };
+  for (const r of B.CEN_ROWS()) put(r.id, r.name, r.year);
+  for (const a of B.TREE.acts) if (a.jur === 'C') put(a.id, a.name, a.year);
+  return map;
+}
+async function liveMap(waitMs) {
+  if (Date.now() - LIVE.at < 600000) return LIVE.map;
+  if (!LIVE.busy) LIVE.busy = engineActs('').then((l) => { if (l) LIVE = { at: Date.now(), map: buildLive(l), busy: null }; else LIVE.busy = null; return LIVE.map; }).catch(() => { LIVE.busy = null; return LIVE.map; });
+  return Promise.race([LIVE.busy, new Promise((ok) => setTimeout(() => ok(LIVE.map), waitMs || 2500))]);
+}
+const liveOf = (map, id) => (map[id] && !B.isOff(id) ? map[id] : null);
+const liveText = (name, lv) => ({ title: name, as_on: lv.as_on, verified_through: null, count: lv.sections, edition: null, lang: 'en', grade: 'held', stale: false });
 
 module.exports = (app) => {
   const gate = L.need('admin', 'advocate', 'staff', 'superadmin');
@@ -26,7 +47,12 @@ module.exports = (app) => {
   const FEEDAUTH = (req, res, next) => { const k = String(req.headers['x-relay-key'] || ''), rk = relayKey(); if (k && rk.length >= 20 && k.length === rk.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(rk))) return next(); return SA(req, res, next); };
   const W = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: e.message || 'Could not load the Bare Act library.' }); } };
 
-  app.get('/api/bare/state', gate, (req, res) => res.json(B.state()));
+  app.get('/api/bare/state', gate, W(async (req, res) => {
+    const st = B.state(), map = await liveMap(), own = new Set(st.ready_list);
+    const add = Object.keys(map).filter((id) => !own.has(id) && !B.isOff(id));
+    if (add.length) { st.ready_list = st.ready_list.concat(add); st.held_list = st.held_list.concat(add); st.ready_acts += add.length; st.held_acts += add.length; st.linked_acts = add.length; if (st.mode === 'auto') st.live = true; }
+    res.json(st);
+  }));
   app.put('/api/bare/mode', SA, (req, res) => {
     const m = String((req.body || {}).mode || ''); if (!B.setMode(m)) return res.status(400).json({ error: 'Mode must be auto, on or off.' });
     audit(null, req.user.id, 'bare_mode', 'bare', 0, m, L.ip(req)); res.json(B.state());
@@ -53,9 +79,15 @@ module.exports = (app) => {
     const jur = st ? st : 'C';
     const eng = await engineActs(st === '' ? '' : st);
     const items = B.index(st ? (st === 'WB' ? 'WB' : 'X') : 'C', eng || []);
+    const secs = {}; (eng || []).forEach((e) => { if (e.sections > 0) secs[e.id] = 1; });
+    items.forEach((a) => { if (!a.id && a.eid && secs[a.eid]) { a.ready = true; a.grade = 'held'; a.linked = { eid: a.eid }; } });   // 79za: a State Act whose text is in the statutes database opens from here
     res.json({ state: B.state(), jur, engine: !!eng, total: items.length, acts: items });
   }));
-  app.get('/api/bare/act/:id', gate, (req, res) => { const a = B.act(String(req.params.id)); if (!a) return res.status(404).json({ error: 'Not found.' }); res.json(a); });
+  app.get('/api/bare/act/:id', gate, W(async (req, res) => {
+    const a = B.act(String(req.params.id)); if (!a) return res.status(404).json({ error: 'Not found.' });
+    if (!a.ready) { const lv = liveOf(await liveMap(), a.id); if (lv) { a.ready = true; a.text = liveText(a.name, lv); a.linked = { eid: lv.eid }; } }
+    res.json(a);
+  }));
   // per-Act switch (79y): off = the Act shows Coming soon again; its text stays on the server
   app.put('/api/bare/act/:id/live', SA, (req, res) => {
     const on = (req.body || {}).on; if (typeof on !== 'boolean') return res.status(400).json({ error: 'Send on: true or false.' });
@@ -64,7 +96,11 @@ module.exports = (app) => {
   });
   app.get('/api/bare/act/:id/list', gate, (req, res) => { const r = B.list(String(req.params.id), String(req.query.kind || ''), String(req.query.year || ''), req.query.page, String(req.query.q || '').slice(0, 80)); if (!r) return res.status(404).json({ error: 'Not found.' }); res.json(r); });
   app.get('/api/bare/act/:id/repeals', gate, (req, res) => { const r = B.repeals(String(req.params.id), req.query.page); if (!r) return res.status(404).json({ error: 'Not found.' }); res.json(r); });
-  app.get('/api/bare/act/:id/node/:nid', gate, (req, res) => { const n = B.node(String(req.params.id), String(req.params.nid)); if (!n) return res.status(404).json({ error: 'Not found.' }); res.json(n); });
+  app.get('/api/bare/act/:id/node/:nid', gate, W(async (req, res) => {
+    const n = B.node(String(req.params.id), String(req.params.nid)); if (!n) return res.status(404).json({ error: 'Not found.' });
+    if (n.soon && String(req.params.nid) === 'act') { const lv = liveOf(await liveMap(), n.act.id); if (lv) n.linked = { eid: lv.eid }; }
+    res.json(n);
+  }));
   app.get('/api/bare/act/:id/node/:nid/section', gate, (req, res) => { const s = B.section(String(req.params.id), String(req.params.nid), String(req.query.num || '')); if (!s) return res.status(404).json({ error: 'Not found.' }); res.json(s); });
   app.get('/api/bare/act/:id/node/:nid/all', gate, (req, res) => { const s = B.all(String(req.params.id), String(req.params.nid)); if (!s) return res.status(404).json({ error: 'Not found.' }); res.json(s); });
   // the factory publishes here (relay key or Super Admin); nothing is shown unless every check passes
@@ -72,3 +108,5 @@ module.exports = (app) => {
     const r = B.feed(req.body); audit(null, (req.user && req.user.id) || null, 'bare_feed', 'bare', 0, String((req.body || {}).act_id) + '/' + String((req.body || {}).node_id || 'act'), L.ip(req)); res.json(r);
   }));
 };
+
+Object.assign(module.exports, { buildLive, nrm, _setLive: (m) => { LIVE = { at: Date.now(), map: m, busy: null }; } });
