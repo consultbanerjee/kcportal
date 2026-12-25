@@ -21,7 +21,31 @@
 //
 // The relay key is read from the environment only (BARE_RELAY_KEY, or RELAY_KEY). It is never printed or written to the log.
 // Safe to run again: an Act already published is skipped, a draft sent again is simply split again.
+//
+// File names (79z): a file whose name differs from the mapping only in capital letters, spaces or punctuation
+// (MadrasCivilCourtS1873.txt, "Madras Civil Courts 1873.txt" for MadrasCivilCourts1873) is matched to that mapping row and sent under
+// the mapping's own short name. Letters and digits must be the same, in the same order: nothing is guessed. If two mapping rows, or two
+// files, would fit the same name, the file is left out and listed.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+
+const plainName = (x) => String(x || '').normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+// names: the short names in the folder; map: short name -> register id. Returns { short: { key, id } | { why } } for every name.
+function matchNames(names, map) {
+  const byPlain = {};
+  for (const k of Object.keys(map)) (byPlain[plainName(k)] = byPlain[plainName(k)] || []).push(k);
+  const exact = new Set(names.filter((n) => map[n])), res = {}, claimed = {};
+  for (const n of names) {
+    if (map[n]) { res[n] = { key: n, id: map[n] }; continue; }
+    const c = plainName(n) ? byPlain[plainName(n)] || [] : [];
+    if (!c.length) res[n] = { why: 'not in the mapping' };
+    else if (c.length > 1) res[n] = { why: 'fits more than one mapping row (' + c.join(', ') + '); rename the file' };
+    else if (exact.has(c[0])) res[n] = { why: 'same Act as the file ' + c[0] + '.txt; remove one of the two' };
+    else { res[n] = { key: c[0], id: map[c[0]], near: true }; (claimed[c[0]] = claimed[c[0]] || []).push(n); }
+  }
+  for (const k of Object.keys(claimed)) if (claimed[k].length > 1) for (const n of claimed[k]) res[n] = { why: 'more than one file fits ' + k + ' (' + claimed[k].join(', ') + '); keep one' };
+  return res;
+}
+if (require.main !== module) { module.exports = { plainName, matchNames }; return; }
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes('--' + n);
@@ -98,15 +122,18 @@ async function call(method, url, body, headers) {
   if (!PUBONLY) {
     const map = loadMap(MAPF);
     let files = fs.readdirSync(DIR).filter((f) => /\.txt$/i.test(f)).sort();
-    if (ONLY) files = files.filter((f) => ONLY.has(f.replace(/\.txt$/i, '')));
+    const fit = matchNames(files.map((f) => f.replace(/\.txt$/i, '')), map);   // 79z: before --only and --limit, so a clash is seen whatever is asked for
+    if (ONLY) files = files.filter((f) => { const n = f.replace(/\.txt$/i, ''); return ONLY.has(n) || (fit[n].key && ONLY.has(fit[n].key)); });
     if (LIMIT) files = files.slice(0, LIMIT);
     console.log(files.length + ' text file(s) in the folder; ' + Object.keys(map).length + ' Acts in the mapping.');
+    out.near = [];
     let i = 0;
     for (const f of files) {
       i++;
-      const short = f.replace(/\.txt$/i, ''), id = map[short];
+      const name = f.replace(/\.txt$/i, ''), m = fit[name], id = m.id, short = m.key || name;
+      if (!id) { if (m.why === 'not in the mapping') count.no_id++; else count.error++; out.not_sent.push({ short: name, why: m.why }); continue; }
       if (!OKSHORT.test(short)) { count.error++; out.not_sent.push({ short, why: 'file name not usable as a short name' }); continue; }
-      if (!id) { count.no_id++; out.not_sent.push({ short, why: 'not in the mapping' }); continue; }
+      if (m.near) { out.near.push({ file: f, sent_as: short, act_id: id }); console.log('  ' + f + ' -> matched to ' + short + ' (' + id + ')'); }
       let text; try { text = fs.readFileSync(path.join(DIR, f), 'utf8'); } catch (e) { count.error++; out.not_sent.push({ short, why: 'could not read the file: ' + e.code }); continue; }
       if (text.length < 500) { count.error++; out.not_sent.push({ short, why: 'text too short' }); continue; }
       if (Buffer.byteLength(text, 'utf8') > 3.9 * 1024 * 1024) { count.error++; out.not_sent.push({ short, why: 'over 3.9 MB; send it by hand in parts' }); continue; }
@@ -122,6 +149,7 @@ async function call(method, url, body, headers) {
       if (i % 25 === 0) console.log('  ' + i + ' / ' + files.length + ' sent');
       await sleep(120);
     }
+    if (out.near.length) console.log(out.near.length + ' file(s) matched by name without regard to capitals, spaces or punctuation (listed in the log under "near").');
     console.log(DRY ? out.sent.length + ' file(s) would be sent; ' + count.no_id + ' not in the mapping.'
       : 'Sent. Passed every check: ' + count.pass + '. Held for review: ' + count.flagged + '. Already published: ' + count.already + '. Not in the mapping: ' + count.no_id + '. Errors: ' + count.error + '.');
   }
