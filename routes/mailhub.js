@@ -29,7 +29,7 @@ module.exports = (app) => {
     res.json({
       def: { smtp_host: d.smtp.host, smtp_port: d.smtp.port, imap_host: d.imap.host, imap_port: d.imap.port, user: d.smtp.user || d.imap.user || '', pass_set: !!d.smtp.pass, from_name: d.fromName || '', ready: H.sendReady(d), copy_ready: H.imapReady(d) },
       acct: { user: a.smtp.user || '', pass_set: !!a.smtp.pass, from_name: a.fromName || '', ready: H.sendReady(a), smtp_host: a.smtp.host, imap_host: a.imap.host },
-      copy_all: AI.getS(0, 'mh_copy_all', '0') === '1', firms,
+      copy_all: H.copyShared(), firms,
       waiting_copies: db.prepare("SELECT COUNT(*) n FROM mail_sent WHERE copy='pending'").get().n, failed_copies: db.prepare("SELECT COUNT(*) n FROM mail_sent WHERE copy='failed'").get().n });
   });
   app.put('/api/platform/mailhub', SA, (req, res) => {
@@ -54,7 +54,7 @@ module.exports = (app) => {
       if (a.from_name !== undefined) AI.setS(0, 'acct_mail_name', L.str(a.from_name, 100));
       secretIn(0, 'acct_mail_pass', a.pass);
     }
-    if (b.copy_all !== undefined) AI.setS(0, 'mh_copy_all', b.copy_all ? '1' : '0');
+    if (b.copy_all !== undefined) AI.setS(0, 'mh_copy_shared', b.copy_all ? '1' : '0');   // 79z: on unless switched off here
     audit(null, req.user.id, 'mail_senders_changed', 'platform', 0, [d ? 'default sender' : '', a ? 'accounts sender' : '', b.copy_all !== undefined ? 'copy rule' : ''].filter(Boolean).join(', '), L.ip(req));
     res.json({ ok: true });
   });
@@ -86,6 +86,12 @@ module.exports = (app) => {
     audit(f.id, req.user.id, 'firm_mailbox_changed', 'firm', f.id, done.join(', '), L.ip(req));
     res.json({ ok: true, firm: firmRow(f) });
   });
+  // 79z: one more round for Sent folder copies that could not be filed (only mail still kept, 7 days)
+  app.post('/api/platform/mailhub/copies/retry', SA, (req, res) => {
+    const n = H.retryCopies();
+    audit(null, req.user.id, 'mail_copies_retry', 'platform', 0, n + ' row(s)', L.ip(req));
+    res.json({ ok: true, rows: n });
+  });
   app.get('/api/platform/mailhub/sent', SA, (req, res) => {
     const one = L.int(req.query.firm);
     if (one && !firmOf(one)) return res.status(404).json({ error: 'Firm not found.' });
@@ -103,7 +109,7 @@ module.exports = (app) => {
   });
   app.get('/api/mailhub/sent', OFFICE, (req, res) => {
     const cat = req.user.role === 'accounts' ? 'accounts' : req.query.cat;   // the accountant sees the bills and other accounts mail
-    res.json({ rows: H.sentList(T(req), { cat, status: req.query.status, q: req.query.q, limit: req.query.limit }).map((r) => { const o = { ...r }; delete o.tenant_id; delete o.copy; return o; }) });
+    res.json({ rows: H.sentList(T(req), { cat, status: req.query.status, q: req.query.q, limit: req.query.limit }).map((r) => { const o = { ...r }; delete o.tenant_id; delete o.copy; delete o.copy_tries; delete o.copy_err; delete o.copy_kept; return o; }) });
   });
   app.get('/api/mailhub/inbox', L.need('admin', 'advocate', 'staff'), (req, res) => {
     const t = T(req), u = req.user, Ctl = require('./control');

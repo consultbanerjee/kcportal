@@ -248,9 +248,14 @@ async function deliver(tid, env, raw) {
 }
 // 79w (owner 24.12.2026): a copy of every mail sent is always filed in Sent; there is no setting that turns it off.
 const fileSent = (tid, raw) => withImap(tid, async (cl) => { const p = await specialPath(cl, 'sent', true); await cl.append(p, raw, ['\\Seen']); dropCache(tid, p); });
-async function saveToSent(tid, raw) { await fileSent(tid, raw).catch((e) => console.error('webmail sent copy', e.message)); }
+// 79z: the copy goes through the mail hub: tried at once, and when the mail server does not take it the hub timer tries again with a growing wait
+// and marks the Sent record if it could not be filed at all. id = the Sent record row written by hubRecord.
+async function saveToSent(tid, raw, id) {
+  if (id) { try { await require('../lib/mailhub').copyNow(id); } catch (e) { console.error('webmail sent copy', e.message); } return; }
+  await fileSent(tid, raw).catch((e) => console.error('webmail sent copy', e.message));
+}
 // the portal Sent record (lib/mailhub.js): one row for every mail, sent or failed. Only To and Cc are written, never Bcc.
-const hubRecord = (tid, o) => { try { require('../lib/mailhub').record(tid, { sender: 'firm', box: 'firm', category: 'general', copy: 'own', ...o }); } catch (e) { /* never stops a send */ } };
+const hubRecord = (tid, o) => { try { return require('../lib/mailhub').record(tid, { sender: 'firm', box: 'firm', category: 'general', copy: o.status === 'failed' ? 'none' : 'own', ...o }); } catch (e) { return 0; /* never stops a send */ } };
 async function markAnswered(tid, folder, uid) {
   if (!folder || !uid) return;
   await withImap(tid, (cl) => inBox(cl, folder, () => cl.messageFlagsAdd(String(uid), ['\\Answered'], { uid: true }))).catch(() => {});
@@ -273,8 +278,8 @@ async function sendDue() {
       db.prepare('UPDATE wm_outbox SET sent_mark=? WHERE id=?').run(at, r.id);   // the sent marker comes first and on its own, so nothing after it can cause a second send
       require('./register').record(r.tenant_id, 'out', { party: env.vis.join(', '), subject: r.subject, mode: 'E-mail', remarks: 'Auto-entered from scheduled e-mail', email: env.vis[0], created_by: r.created_by, tracking: 'outbox-' + r.id });   // To and Cc only, never Bcc; one number per mail
       db.prepare("UPDATE wm_outbox SET status='sent', sent_at=?, error=NULL, raw=X'' WHERE id=?").run(at, r.id);
-      hubRecord(r.tenant_id, { message_id: msgIdOf(r.raw), from: env.from, to: env.vis, subject: r.subject, attachments: attOf(r), user_id: r.created_by, status: 'sent', source: 'scheduled e-mail', ref: (db.prepare("SELECT no FROM register WHERE tenant_id=? AND kind='out' AND tracking=?").get(r.tenant_id, 'outbox-' + r.id) || {}).no });
-      await saveToSent(r.tenant_id, r.raw); await markAnswered(r.tenant_id, r.reply_folder, r.reply_uid);
+      const hid = hubRecord(r.tenant_id, { message_id: msgIdOf(r.raw), from: env.from, to: env.vis, subject: r.subject, attachments: attOf(r), user_id: r.created_by, status: 'sent', source: 'scheduled e-mail', copy: 'pending', raw: r.raw, ref: (db.prepare("SELECT no FROM register WHERE tenant_id=? AND kind='out' AND tracking=?").get(r.tenant_id, 'outbox-' + r.id) || {}).no });
+      await saveToSent(r.tenant_id, r.raw, hid); await markAnswered(r.tenant_id, r.reply_folder, r.reply_uid);
     } catch (e) {
       const tries = (r.attempts || 0) + 1, msg = String(e.message).slice(0, 200);
       // only the run that claimed the row may change it; if the mail was already delivered it is never rescheduled
@@ -669,9 +674,9 @@ module.exports = (app) => {
     const sentRow = { message_id: built.msgId, from: built.from, to: vis, subject: L.str(b.subject, 400), attachments: attNames, user_id: req.user.id, source: 'mailbox' };
     try { await deliver(tid, env, built.raw); } catch (e) { hubRecord(tid, { ...sentRow, status: 'failed', error: String((e && e.message) || e) }); throw e; }   // 79w: a failed send is in the Sent record too, marked failed
     const ref = require('./register').record(tid, 'out', { party: vis.join(', '), subject: L.str(b.subject, 300), mode: 'E-mail', remarks: 'Auto-entered from sent e-mail', email: vis[0], created_by: req.user.id });
-    hubRecord(tid, { ...sentRow, status: 'sent', ref });
+    const hid = hubRecord(tid, { ...sentRow, status: 'sent', ref, copy: 'pending', raw: built.raw });
     audit(tid, req.user.id, 'mail_send', 'mail', null, (L.str(b.subject, 120) + ' → ' + vis.join(', ') + nb).slice(0, 300), L.ip(req));
-    await saveToSent(tid, built.raw);
+    await saveToSent(tid, built.raw, hid);
     await markAnswered(tid, L.str(b.reply_folder, 300), L.int(b.reply_uid));
     if (b.draft_uid) await withImap(tid, async (cl) => { const d = await specialPath(cl, 'drafts', false); if (d) { await inBox(cl, d, () => cl.messageDelete(String(L.int(b.draft_uid)), { uid: true })); dropCache(tid, d); } }).catch(() => {});
     if (b.ai_reply_id) { const r = db.prepare('SELECT * FROM mail_replies WHERE id=? AND tenant_id=?').get(L.int(b.ai_reply_id), tid); if (r) { db.prepare("UPDATE mail_replies SET status='sent', sent_at=?, body=? WHERE id=?").run(new Date().toISOString(), String(b.text || r.body).slice(0, 20000), r.id); if (r.mail_id) db.prepare("UPDATE mail_messages SET status='replied' WHERE id=?").run(r.mail_id); } }
