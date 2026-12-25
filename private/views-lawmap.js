@@ -73,12 +73,12 @@ async function lmSectionExtra(id, s, box) {
   if ((r.links || []).length) h += '<div style="margin:.4rem 0"><b>Corresponding sections</b><ul class="list" style="margin:.2rem 0">' + r.links.map((x, i) => '<li><span class="mute">' + esc(x.dir) + ':</span> '
     + (x.id ? '<a href="#/acts/' + x.id + '?s=s:' + encodeURIComponent(x.num) + '">' + esc(x.name) + ', ' + lab(x) + '</a> <a href="#" class="mute" data-xj="' + i + '">judgments</a><div data-xjb="' + i + '"></div>' : esc(x.name) + ', ' + lab(x)) + '</li>').join('') + '</ul></div>';
   h += '<div style="margin:.4rem 0"><b>Notes and commentary</b>' + ((r.notes || []).length ? r.notes.map(lmNoteHtml).join('') : ' <span class="mute">No note on this section yet.</span>')
-    + (can ? '<details style="margin-top:.3rem"><summary class="mute">Add a note</summary><textarea data-nt rows="4" style="width:100%" placeholder="Commentary. Cite judgments by citation, e.g. (2017) 10 SCC 1, or by cause title, e.g. K.S. Puttaswamy v. Union of India."></textarea><button class="btn sm" type="button" data-ns>Save note</button></details>' : '') + '</div>';
+    + (can ? '<details style="margin-top:.3rem"><summary class="mute">Add a note</summary><textarea data-nt rows="4" style="width:100%" placeholder="Commentary. Cite judgments by citation, e.g. 2017 INSC 801, or by cause title, e.g. K.S. Puttaswamy v. Union of India."></textarea><button class="btn sm" type="button" data-ns>Save note</button></details>' : '') + '</div>';
   const wrap = document.createElement('div'); wrap.innerHTML = h; box.appendChild(wrap);
   wrap.querySelectorAll('[data-xj]').forEach((a) => { a.onclick = async (e) => { e.preventDefault(); const x = r.links[+a.dataset.xj], b = wrap.querySelector('[data-xjb="' + a.dataset.xj + '"]');
     b.innerHTML = '<span class="mute">Loading...</span>';
     try { const j = await GET('/api/acts/' + x.id + '/section?kind=s&num=' + encodeURIComponent(x.num));
-      b.innerHTML = (j.judgments || []).length ? '<ul class="list">' + j.judgments.map((d) => '<li><a href="#/judgment/' + d.id + '">' + esc(d.title) + '</a> <span class="mute">' + esc([d.court, d.date, d.citation].filter(Boolean).join(' | ')) + '</span></li>').join('') + '</ul>' : '<span class="mute">No judgment cites it yet.</span>'; }
+      b.innerHTML = (j.judgments || []).length ? '<ul class="list">' + j.judgments.map((d) => '<li><a href="#/judgment/' + d.id + '">' + esc(d.title) + '</a> <span class="mute">' + esc([d.court, d.date, cshow(d.citation)].filter(Boolean).join(' | ')) + '</span></li>').join('') + '</ul>' : '<span class="mute">No judgment cites it yet.</span>'; }
     catch (err) { b.innerHTML = '<span class="mute">' + esc(err.message) + '</span>'; } }; });
   const sv = wrap.querySelector('[data-ns]');
   if (sv) sv.onclick = async () => { const t = wrap.querySelector('[data-nt]').value.trim(); if (!t) return;

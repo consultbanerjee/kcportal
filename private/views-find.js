@@ -14,7 +14,7 @@ const findItem = (it, tokens) => `<li class="fi"><span style="min-width:0"><a hr
   ${it.sub ? `<div class="mute">${findHl(it.sub, tokens)}</div>` : ''}${it.snippet ? `<div class="mute fsn">${findHl(it.snippet, tokens)}</div>` : ''}</span>${it.date ? `<span class="mute" style="white-space:nowrap">${esc(dt(String(it.date).slice(0, 10)))}</span>` : ''}</li>`;
 async function findOpenJudgment(id) {
   const j = await GET('/api/judgments/' + id);
-  show(j.title, `<p class="mute">${esc(j.court)} · ${esc(j.case_no || '')} ${j.decided_on ? '· ' + dt(j.decided_on) : ''}<br>Judge: ${esc(j.judge || '—')} · ${esc(j.citation || '')}</p><div class="paper"><pre>${esc(j.summary || 'No summary entered.')}</pre></div>${j.source_url && /^https?:\/\//i.test(j.source_url) ? `<p><a href="${esc(j.source_url)}" target="_blank" rel="noopener noreferrer">Open the source</a></p>` : ''}`, true);
+  show(j.title, `<p class="mute">${esc(j.court)} · ${esc(j.case_no || '')} ${j.decided_on ? '· ' + dt(j.decided_on) : ''}<br>Judge: ${esc(j.judge || '—')} · ${esc(cshow(j.citation))}</p><div class="paper"><pre>${esc(j.summary || 'No summary entered.')}</pre></div>${j.source_url && /^https?:\/\//i.test(j.source_url) ? `<p><a href="${esc(j.source_url)}" target="_blank" rel="noopener noreferrer">Open the source</a></p>` : ''}`, true);
 }
 const findWire = (root) => on(root, 'click', '[data-open="judgment"]', (e, a) => { e.preventDefault(); findOpenJudgment(a.dataset.id).catch((x) => toast(x.message, true)); });
 

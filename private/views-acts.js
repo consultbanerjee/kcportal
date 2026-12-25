@@ -62,7 +62,7 @@ route(/^\/acts\/(\d+)$/, async ([id], prm) => {
       box.innerHTML = (sec.text ? '<pre style="white-space:pre-wrap;font:inherit;background:#f7f7f9;padding:.5rem;border-radius:6px">' + esc(sec.text) + '</pre>' : '')
         + ((sec.equivalents || []).length ? '<p class="mute">Corresponding: ' + sec.equivalents.map((q) => esc(q.act + ', ' + secLabel(q))).join('; ') + '</p>' : '')
         + '<p><b>Judgments citing ' + secLabel(s) + '</b> <span class="mute">' + j.total + '</span></p>'
-        + (j.judgments.length ? '<ul class="list">' + j.judgments.map((d) => '<li><a href="#/judgment/' + d.id + (d.paras && d.paras[0] ? '?p=' + d.paras[0] : '') + '"' + (d.overruled ? ' style="color:#b00020"' : '') + '>' + esc(d.title) + '</a> <span class="mute">' + esc([d.court, d.date, d.citation].filter(Boolean).join(' | ')) + (/interpreted|applied|struck/.test(d.role) ? ' | <b>' + esc(d.role) + '</b>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mute">No judgment in the database cites this section yet.</p>');
+        + (j.judgments.length ? '<ul class="list">' + j.judgments.map((d) => '<li><a href="#/judgment/' + d.id + (d.paras && d.paras[0] ? '?p=' + d.paras[0] : '') + '"' + (d.overruled ? ' style="color:#b00020"' : '') + '>' + esc(d.title) + '</a> <span class="mute">' + esc([d.court, d.date, cshow(d.citation)].filter(Boolean).join(' | ')) + (/interpreted|applied|struck/.test(d.role) ? ' | <b>' + esc(d.role) + '</b>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mute">No judgment in the database cites this section yet.</p>');
       if (typeof lmSectionExtra === 'function') lmSectionExtra(id, s, box); // old <-> new sections, notes (views-lawmap.js)
     } catch (err) { box.innerHTML = '<p>' + esc(err.message) + '</p>'; }
   };

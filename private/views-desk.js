@@ -49,7 +49,7 @@ async function judgmentPanel(host, folder, id, opt = {}) {
   try { [r, marks] = await Promise.all([GET(`/api/research/caselaw/doc/${folder}/${id}`), GET(`/api/research/caselaw/marks/${folder}/${id}`).then((x) => x.marks).catch(() => [])]); }
   catch (e) { host.innerHTML = `<div class="card"><p class="err">${esc(e.message)}</p></div>`; return; }
   const d = r.doc, base = `/api/research/caselaw/doc/${folder}/${id}`, key = folder + '/' + id, body = String(d.body || ''), Q = (x) => $(x, host);
-  const meta = [d.kcl, d.court, d.case_no, d.citation, d.decision_date, d.judge].filter(Boolean).join(' · ');
+  const meta = [d.kcl, d.court, d.case_no, cshow(d.citation), d.decision_date, d.judge].filter(Boolean).join(' · ');
   const KIND = { overruled: 'Overruled', per_incuriam: 'Per incuriam', wrongly_decided: 'Wrongly decided' };
   const redTr = (Array.isArray(d.treats) ? d.treats : []).map((t) => `<div style="border-left:4px solid #b00020;background:#fdecea;color:#b00020;padding:.4rem .6rem;margin:.4rem 0"><b>${esc(KIND[t.kind] || String(t.kind || 'Marked').replace(/_/g, ' '))}</b>${t.src_title ? ' by ' + esc(t.src_title) : ''}${t.src_kcl ? ' (' + esc(t.src_kcl) + ')' : ''}${t.snippet ? `<div style="color:#333;font-size:.9em">${esc(String(t.snippet).slice(0, 300))}</div>` : ''}</div>`).join('');
   const sw = (list, k) => list.map(([n, c]) => `<button type="button" class="jsw" data-k="${k}" data-c="${c}" data-n="${esc(n)}" title="${k === 'u' ? 'Pen' : 'Highlighter'}: ${esc(n)}" aria-label="${k === 'u' ? 'Pen' : 'Highlighter'} ${esc(n)}" style="background:${c}"></button>`).join('');
@@ -217,7 +217,7 @@ var ITAL_LIST = ['ab initio','ad hoc','ad idem','ad interim','amicus curiae','a 
 var ITAL_RE = new RegExp('(^|[^A-Za-z])(' + ITAL_LIST.sort(function (a, b) { return b.length - a.length; }).map(function (x) { return x.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'gi');
 function ital(h) { return String(h).replace(ITAL_RE, '$1<em>$2</em>'); }
 function jhead(d) {
-  var m = [d.case_no, d.decision_date, d.citation].filter(Boolean).join('  ·  ');
+  var m = [d.case_no, d.decision_date, cshow(d.citation)].filter(Boolean).join('  ·  ');
   var b = d.bench || d.judge || '';
   return '<div class="jhead"><div class="jh-top"><span class="jh-brand">Vakpati · Case Law</span></div><div class="jh-court">' + esc(d.court_name || d.court || '') + '</div><div class="jh-title">' + esc(d.title || '') + '</div><div class="jh-meta">' + esc(m) + '</div>' + (b ? '<div class="jh-bench">' + esc(b) + '</div>' : '') + '</div>';
 }

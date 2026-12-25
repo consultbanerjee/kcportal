@@ -284,7 +284,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const [sec, lm] = await Promise.all([GET(`/api/acts/${a.id}/section?kind=${enc(s.kind)}&num=${enc(s.num)}`).catch(() => null), GET(`/api/lawmap/act/${a.id}/section?kind=${enc(s.kind)}&num=${enc(s.num)}`).catch(() => null)]);
       const p = (sec && sec.section) || {}, txt = String(p.text || ''), head = p.heading || '';
       const st = a.status ? ' ' + pill(a.status === 'repealed' ? 'Repealed' : 'In force', a.status === 'repealed' ? 'bad' : 'ok') : '';
-      const rows = ((sec && sec.judgments) || []).slice(0, 3).map((j) => row('#/judgment/' + j.id + (j.paras && j.paras[0] ? '?p=' + j.paras[0] : ''), esc(j.title) + (JON() && j.overruled ? ' ' + pill('Overruled', 'bad') : ''), esc([j.court, j.date, j.citation].filter(Boolean).join(' · ')) + (JON() && j.paras && j.paras[0] ? ' · para ' + esc(j.paras[0]) : '')));
+      const rows = ((sec && sec.judgments) || []).slice(0, 3).map((j) => row('#/judgment/' + j.id + (j.paras && j.paras[0] ? '?p=' + j.paras[0] : ''), esc(j.title) + (JON() && j.overruled ? ' ' + pill('Overruled', 'bad') : ''), esc([j.court, j.date, cshow(j.citation)].filter(Boolean).join(' · ')) + (JON() && j.paras && j.paras[0] ? ' · para ' + esc(j.paras[0]) : '')));
       const hist = JON() ? await secHistory(a, p) : '';
       const notes = lm && lm.notes && lm.notes.length ? `<p class="mute">Commentary: ${lm.notes.length} note${lm.notes.length > 1 ? 's' : ''}. ${esc(String(lm.notes[0].body || '').slice(0, 160))}</p>` : '';
       const body = txt ? `<details class="hs-sec"${txt.length < 600 ? ' open' : ''}><summary>${esc(txt.slice(0, 600))}${txt.length > 600 ? '… <b>Show more</b>' : ''}</summary>${txt.length > 600 ? `<pre>${esc(txt)}</pre>` : ''}</details>` : '<p class="mute">The text of this provision is not in the library yet.</p>';
@@ -296,8 +296,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const q = s.topic, lmOk = vis('#/landmarks');
       const [cl, lm] = await Promise.all([GET('/api/research/caselaw/search?' + qs({ q, limit: 5 })).catch(() => null), lmOk ? GET('/api/landmarks?q=' + enc(q)).catch(() => null) : Promise.resolve(null)]);
       const toks = toksOf(q), rows = [];
-      ((cl && cl.results) || []).slice(0, 5).forEach((j) => rows.push(row('#/research?mode=caselaw&q=' + enc(j.citation || j.title || q), hl(j.title || 'Judgment', toks), esc([j.court, j.decision_date, j.citation].filter(Boolean).join(' · ')) + (j.snip ? `<div class="fsn">${hl(String(j.snip).replace(/<[^>]*>/g, ''), toks)}</div>` : ''))));
-      const lrows = ((lm && lm.items) || []).slice(0, 3).map((j) => row('#/judgment/' + j.id, esc(j.title), esc([j.court, j.year, j.citation].filter(Boolean).join(' · ')), pill('landmark')));
+      ((cl && cl.results) || []).slice(0, 5).forEach((j) => rows.push(row('#/research?mode=caselaw&q=' + enc(cshow(j.citation) || j.title || q), hl(j.title || 'Judgment', toks), esc([j.court, j.decision_date, cshow(j.citation)].filter(Boolean).join(' · ')) + (j.snip ? `<div class="fsn">${hl(String(j.snip).replace(/<[^>]*>/g, ''), toks)}</div>` : ''))));
+      const lrows = ((lm && lm.items) || []).slice(0, 3).map((j) => row('#/judgment/' + j.id, esc(j.title), esc([j.court, j.year, cshow(j.citation)].filter(Boolean).join(' · ')), pill('landmark')));
       if (!cl && !lm) return errCard('the judgment database', 'legal');
       const all = rows.concat(lrows);
       return card(all.length ? `Judgments on <i>${esc(q)}</i>: ${all.length} shown from the judgment database.` : `No judgment found for <i>${esc(q)}</i>.`, all, link('#/research?mode=caselaw&q=' + enc(q), 'Open in Judgment › Search') + (lmOk ? ' ' + link('#/landmarks?q=' + enc(q), 'Landmarks', 1) : '') + aiBtn(q, 'legal'));
@@ -327,11 +327,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const jRef = (f) => (f ? ` <a class="jn-ref" href="${esc(f.view)}">${esc(f.title)}${f.court ? ', ' + esc(f.court) : ''}${f.para ? ', para ' + esc(f.para) : ''}</a>` : '');
     const jFlag = (j) => (j && j.flagged ? ' <span class="pill warn" title="This text is being checked again against the court copy.">Under review</span>' : '');   // 79q: flagged, never hidden
     const jCard = (j, toks) => `<li class="jn-j${j.overruled ? ' jn-ovr' : ''}"><div><b>${hl(j.title, toks)}</b> ${j.overruled ? pill('Overruled', 'bad') : ''}${j.landmark ? ' ' + pill('Landmark') : ''}${jFlag(j)}</div>
-      <div class="mute">${esc([j.court_name || j.court, j.date, j.citation, j.case_no].filter(Boolean).join(' · '))}</div>
+      <div class="mute">${esc([j.court_name || j.court, j.date, cshow(j.citation), j.case_no].filter(Boolean).join(' · '))}</div>
       ${j.overruled && j.status_ref ? `<p class="jn-warn">Overruled${' by ' + esc(j.status_ref)}. Do not rely on it.</p>` : ''}
       ${(j.paras || []).filter((p) => p.text).slice(0, 2).map((p) => `<p class="jn-para"><b>${p.n ? 'Para ' + esc(p.n) : 'Extract'}:</b> ${hl(String(p.text).slice(0, 300), toks)}${String(p.text).length > 300 ? '…' : ''}</p>`).join('')}
       <div class="jn-links"><a class="btn sm" href="${esc(j.report)}" target="_blank" rel="noopener">Vakpati Law Report</a><a class="btn sm ghost" href="${esc(j.view)}">${j.paras && j.paras[0] && j.paras[0].n ? 'Read at para ' + esc(j.paras[0].n) : 'Read'}</a></div></li>`;
-    const jRow = (j) => `<li class="jn-j${j.overruled ? ' jn-ovr' : ''}"><div><b>${esc(j.title)}</b> ${j.overruled ? pill('Overruled', 'bad') : ''}${j.landmark ? ' ' + pill('Landmark') : ''}</div><div class="mute">${esc([j.court, j.date, j.citation, j.case_no].filter(Boolean).join(' · '))}</div>${j.snip ? `<p class="jn-para">${esc(j.snip)}</p>` : ''}<div class="jn-links"><a class="btn sm" href="${esc(j.report)}" target="_blank" rel="noopener">Vakpati Law Report</a><a class="btn sm ghost" href="${esc(j.view)}">Read</a></div></li>`;
+    const jRow = (j) => `<li class="jn-j${j.overruled ? ' jn-ovr' : ''}"><div><b>${esc(j.title)}</b> ${j.overruled ? pill('Overruled', 'bad') : ''}${j.landmark ? ' ' + pill('Landmark') : ''}</div><div class="mute">${esc([j.court, j.date, cshow(j.citation), j.case_no].filter(Boolean).join(' · '))}</div>${j.snip ? `<p class="jn-para">${esc(j.snip)}</p>` : ''}<div class="jn-links"><a class="btn sm" href="${esc(j.report)}" target="_blank" rel="noopener">Vakpati Law Report</a><a class="btn sm ghost" href="${esc(j.view)}">Read</a></div></li>`;
     I.note = async (s) => {
       const q = s.q || s.topic, sec = (s.sec || [])[0];
       const r = await GET('/api/research/judgnote?' + qs({ q, kind: s.kind || 'auto', sec: (s.sec || []).map((x) => x.kind + ':' + x.num).join(','), act: sec ? sec.act : '' }));
@@ -339,7 +339,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (r.ready === false) return `<div class="card hs-card jn"><p class="hs-ans">${esc(r.message || 'The search engine is not ready. Please try again in a few minutes.')}</p></div>`;   // 79r: plain "not ready" state
       if (r.engine === false && !(r.judgments || []).length && !(r.quotes || []).length) return errCard('the judgment database', 'legal');
       if (r.kind !== 'question') {   // Case no. / Citation / Party / Judge: ranked list, firm library below
-        const fr = (r.firm || []).map((x) => row('#/judgments', esc(x.title), esc([x.court, x.case_no, x.decided_on, x.citation].filter(Boolean).join(' · ')), pill('firm library')));
+        const fr = (r.firm || []).map((x) => row('#/judgments', esc(x.title), esc([x.court, x.case_no, x.decided_on, cshow(x.citation)].filter(Boolean).join(' · ')), pill('firm library')));
         const lab = { caseno: 'case number', citation: 'citation', party: 'party', judge: 'judge' }[r.kind] || 'search';
         return `<div class="card hs-card jn"><p class="hs-ans">${(r.judgments || []).length ? (r.judgments.length + ' judgment' + (r.judgments.length > 1 ? 's' : '') + ' for ' + lab + ' <i>' + esc(q) + '</i>, best first.') : 'No judgment in the library for ' + lab + ' <i>' + esc(q) + '</i>.'}</p>
           ${(r.judgments || []).length ? `<ul class="jn-list">${r.judgments.slice(0, 10).map(jRow).join('')}</ul><p class="mute jn-note">Overruled marks appear only where the judgment database supplies them. No mark does not prove a judgment is still good law; check before relying on it.</p>` : ''}${fr.length ? `<p><b>Your firm's library</b></p><ul class="list">${fr.join('')}</ul>` : ''}<div class="hs-foot">${foot}</div></div>`;
@@ -348,14 +348,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const iss = r.issue || {}, byId = new Map((r.judgments || []).map((j) => [String(j.id), j]));
       const secLinks = (iss.sections || []).map((x) => { const kl = { a: 'Article', r: 'Rule', o: 'Order' }[x.kind] || 'Section'; return link('#/jsearch?' + qs({ q: kl.toLowerCase() + ' ' + x.num + (x.act ? ' ' + x.act.replace(/,?\s*(19|20)\d{2}$/, '') : ''), chip: 'section' }), kl + ' ' + x.num + (x.act ? ', ' + x.act : '') + ': text and history', 1) + (x.act ? ' ' + link('#/acts?q=' + enc(x.act.replace(/,?\s*(19|20)\d{2}$/, '')), 'Bare Act', 1) : ''); }).join(' ');
       if (!r.found && !(quotesOnly && (r.more || []).length)) {
-        const near = (r.nearest || []).map((j) => `<li class="jn-j"><a href="${esc(j.view)}"><b>${esc(j.title)}</b></a> ${j.overruled ? pill('Overruled', 'bad') : ''}<div class="mute">${esc([j.court, j.date, j.citation].filter(Boolean).join(' · '))}</div></li>`).join('');
+        const near = (r.nearest || []).map((j) => `<li class="jn-j"><a href="${esc(j.view)}"><b>${esc(j.title)}</b></a> ${j.overruled ? pill('Overruled', 'bad') : ''}<div class="mute">${esc([j.court, j.date, cshow(j.citation)].filter(Boolean).join(' · '))}</div></li>`).join('');
         const wide = (iss.topics || [])[0] ? link('#/jsearch?' + qs({ q: iss.topics[0], chip: 'question' }), 'Search the topic only: ' + iss.topics[0], 1) : '';
         return `<div class="card hs-card jn"><p class="hs-ans">No paragraph in the judgment library answers <i>${esc(q)}</i> closely.</p>${near ? `<p><b>Nearest judgments</b></p><ul class="jn-list">${near}</ul>` : '<p class="mute">Try fewer words, a section number, or the topic alone.</p>'}<div class="hs-foot">${[wide, secLinks, foot].filter(Boolean).join(' ')}</div></div>`;
       }
       if (quotesOnly) {
         const qs2 = (r.quotes || []).map((x) => `<li class="jn-j${x.overruled ? ' jn-ovr' : ''}"><blockquote class="jn-q">${hl(x.text, toks)}${x.cut ? '…' : ''}</blockquote>
           <p class="jn-src"><a class="jn-ref" href="${esc(x.view)}"><b>${esc(x.title)}</b>, para ${esc(x.para)}</a> ${x.overruled ? pill('Overruled', 'bad') : ''}${x.landmark ? ' ' + pill('Landmark') : ''}${jFlag(x)}</p>
-          <div class="mute">${esc([x.court, x.date, x.citation, x.case_no].filter(Boolean).join(' · '))}</div></li>`).join('');
+          <div class="mute">${esc([x.court, x.date, cshow(x.citation), x.case_no].filter(Boolean).join(' · '))}</div></li>`).join('');
         const more = (r.more || []).map((j) => `<li class="jn-j"><a href="${esc(j.view)}"><b>${esc(j.title)}</b></a> ${j.overruled ? pill('Overruled', 'bad') : ''}${jFlag(j)}<div class="mute">${esc([j.court, j.date].filter(Boolean).join(' · '))}</div></li>`).join('');
         return `<div class="card hs-card jn">
           <p class="hs-ans">${(r.quotes || []).length ? (r.quotes.length + ' passage' + (r.quotes.length > 1 ? 's' : '') + ' for <i>' + esc(q) + '</i>') : 'No numbered passage for <i>' + esc(q) + '</i>'}${r.widened ? ' <span class="mute">(searched the topic more widely)</span>' : ''}</p>
@@ -398,7 +398,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function mountJudg(p) {
       const inp = $('#jq'), f = $('#jform'), chips = $('.jn-chips'); if (!inp || !f) return;
       let chip = HomeQ.JCHIPS.some((c) => c[0] === p.get('chip')) ? p.get('chip') : '';
-      const PH = { '': 'Ask in plain words: under section 437 CrPC, on what conditions is bail granted?', question: 'A legal question in plain words', section: 'Section 138 NI Act · Article 21 · Order 39 Rule 1 CPC', caseno: 'Civil Appeal 1234 of 2020', citation: '(2014) 8 SCC 273 · AIR 1978 SC 597 · 2024 INSC 12', party: 'Name of a party', judge: 'Name of a judge', act: 'Name of an Act' };
+      const PH = { '': 'Ask in plain words: under section 437 CrPC, on what conditions is bail granted?', question: 'A legal question in plain words', section: 'Section 138 NI Act · Article 21 · Order 39 Rule 1 CPC', caseno: 'Civil Appeal 1234 of 2020', citation: '2024 INSC 12 · 2024:CHC-AS:123 · or any citation you hold', party: 'Name of a party', judge: 'Name of a judge', act: 'Name of an Act' };
       const draw = () => { chips.innerHTML = HomeQ.JCHIPS.map(([k, l]) => `<button type="button" role="radio" class="jn-chip${chip === k ? ' on' : ''}" aria-checked="${chip === k}" data-chip="${k}">${esc(l)}</button>`).join(''); inp.placeholder = PH[chip] || PH['']; };
       draw();
       chips.onclick = (e) => { const b = e.target.closest('[data-chip]'); if (!b) return; chip = chip === b.dataset.chip ? '' : b.dataset.chip; draw(); inp.focus(); };

@@ -263,6 +263,12 @@ function cashEntryForm() {
   return ask('Cash entry', [{ name: 'kind', label: 'Type', type: 'select', options: [['out', 'Cash paid out'], ['in', 'Cash received']] }, { name: 'head', label: 'Category', required: true, ph: 'Stationery, Court fees, Travel…' }, { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', required: true }, { name: 'entry_date', label: 'Date', type: 'date', value: today() }, { name: 'narration', label: 'Note' }], 'Save', async (v) => { await POST('/api/cash', v); go(); });
 }
 
+/* 79zc: the overdue bills as the books count them: Map of bill id -> money still due on it, or null when the books did not answer */
+function accOverdue(B) {
+  if (!B || !Array.isArray(B.overdue_ids)) return null;
+  const due = new Map(); (B.receivables || []).forEach((r) => (r.invoices || []).forEach((i) => due.set(i.id, i.due_paise)));
+  const m = new Map(); B.overdue_ids.forEach((id) => m.set(id, due.has(id) ? due.get(id) : 0)); return m;
+}
 /* ---- Overview ---- */
 async function accHome(head) {
   const canPay = can('admin', 'accounts'), E = (x, d) => x.catch(() => d), td = today(), mon = td.slice(0, 7);
@@ -318,16 +324,19 @@ route(/^\/(?:billing|accounts)(?:\/(\w+))?$/, async ([tab = 'home'], p) => {
   } else if (tab === 'rep') { await accRep(head, p);
   } else if (tab === 'invoices') {
     
-    const [rows, claims] = await Promise.all([GET('/api/invoices'), GET('/api/upi-claims').catch(() => [])]), pend = claims.filter((c) => c.status === 'pending');
+    const [rows, claims, BK] = await Promise.all([GET('/api/invoices'), GET('/api/upi-claims').catch(() => []), GET('/api/books').catch(() => null)]), pend = claims.filter((c) => c.status === 'pending');
     const claimCard = pend.length ? `<div class="card"><h2>Clients say they have paid</h2><p class="mute">Clients say they have paid by UPI or bank transfer. They confirm by themselves when the UTR shows in an imported bank statement; otherwise tick them here after seeing the credit.</p><div class="tw"><table><tr><th>For</th><th>UTR</th><th class="n">Amount</th><th></th></tr>${pend.map((c) => `<tr><td>${esc(c.label || c.ref)}</td><td>${esc(c.utr)}</td><td class="n">${inr(c.amount_paise)}</td><td><button class="btn sm gold" data-uc="${c.id}">Money received</button> <button class="btn sm ghost" data-ur="${c.id}">Reject</button></td></tr>`).join('')}</table></div></div>` : '';
     const td = today(), sq = { v: '' };
-    const openI = (i) => ['sent', 'part_paid'].includes(i.status) && i.total_paise > i.paid_paise, isOver = (i) => openI(i) && i.due_date && i.due_date < td;
+    const openI = (i) => ['sent', 'part_paid'].includes(i.status) && i.total_paise > i.paid_paise;
+    // 79zc: Overdue here is counted the same way as the Accounts total (the books: a client's payments are set off against the oldest bill first).
+    // The list of overdue bills and the amount left on each come from the books; bill-by-bill counting is used only when the books do not answer.
+    const OV = accOverdue(BK), isOver = (i) => (OV ? OV.has(i.id) : openI(i) && i.due_date && i.due_date < td), leftOf = (i) => (OV && OV.has(i.id) ? OV.get(i.id) : i.total_paise - i.paid_paise);
     const FIL = { all: () => true, collect: openI, overdue: isOver, paid: (i) => i.status === 'paid', draft: (i) => i.status === 'draft' };
     let fq = FIL[p.get('f')] ? p.get('f') : 'all';
     try { if (FIL[p.get('f')]) localStorage.setItem('acc_bills_f', fq); else if (!p.get('f') && FIL[localStorage.getItem('acc_bills_f')]) fq = localStorage.getItem('acc_bills_f'); } catch (e) { /* storage blocked: keep All */ }
     const FL = [['all', 'All'], ['collect', 'To collect'], ['overdue', 'Overdue'], ['paid', 'Paid'], ['draft', 'Not sent']];
     const act = (i) => i.status === 'draft' ? `<a class="btn sm" href="#/invoice/${i.id}">Send</a>` : isOver(i) ? `<a class="btn sm gold" href="#/invoice/${i.id}">Open to remind</a>` : openI(i) ? `<button class="btn sm gold" data-rcv="${i.id}">Money received</button>` : `<a class="btn sm ghost" href="#/invoice/${i.id}">Open</a>`;
-    const bRows = (list) => list.map((i) => `<tr><td><a href="#/invoice/${i.id}"><b>${esc(i.client_name)}</b></a><div class="mute">${esc(i.inv_no)} · ${dt(i.inv_date)} · of ${inr(i.total_paise)}</div></td><td class="n">${inr(i.status === 'paid' || i.status === 'cancelled' ? i.paid_paise : i.status === 'draft' ? i.total_paise : i.total_paise - i.paid_paise)}</td><td>${isOver(i) ? pill('overdue', 'bad') : sp(i.status)}</td><td>${act(i)}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">Nothing here.</td></tr>';
+    const bRows = (list) => list.map((i) => `<tr><td><a href="#/invoice/${i.id}"><b>${esc(i.client_name)}</b></a><div class="mute">${esc(i.inv_no)} · ${dt(i.inv_date)} · of ${inr(i.total_paise)}</div></td><td class="n">${inr(i.status === 'paid' || i.status === 'cancelled' ? i.paid_paise : i.status === 'draft' ? i.total_paise : isOver(i) ? leftOf(i) : i.total_paise - i.paid_paise)}</td><td>${isOver(i) ? pill('overdue', 'bad') : sp(i.status)}</td><td>${act(i)}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">Nothing here.</td></tr>';
     const bTable = () => { const q = sq.v.toLowerCase(), list = sortInv(rows, invSortKey()).filter((i) => FIL[fq](i) && (!q || (i.client_name + ' ' + i.inv_no).toLowerCase().includes(q))); return `<table><tr><th>Client / bill</th><th class="n">Amount</th><th></th><th></th></tr>${bRows(list)}</table>`; };
     view(`${head}${claimCard}<div class="row sp noprint" style="margin-bottom:.6rem;gap:.5rem;flex-wrap:wrap"><span class="row" style="gap:.3rem;flex-wrap:wrap">${FL.map(([k, l]) => `<a class="btn sm ${fq === k ? '' : 'ghost'}" href="#/accounts/invoices?f=${k}">${l} (${rows.filter(FIL[k]).length})</a>`).join('')}</span><span class="row" style="gap:.5rem"><input id="invq" type="search" placeholder="Search client or bill no." style="width:auto">${invSortSel(invSortKey())}</span></div>
       <div class="card"><div class="tw" id="btab">${rows.length ? bTable() : '<p class="mute">No bills yet. Send your first one.</p><button class="btn gold" data-accq="bill">Bill a client</button>'}</div></div>`);

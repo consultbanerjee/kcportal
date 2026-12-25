@@ -42,7 +42,7 @@ function laiTurnHtml(r, i) {
   const flags = r.flags || [], src = r.sources || [], M = (LAI.st.modes || []).find((x) => x.key === r.mode);
   const cards = src.map((s) => `<div class="lai-src${s.status === 'overruled' ? ' lai-ovr' : ''}" id="${key}-${s.tag}">
       <div class="row sp"><b>${s.tag} · ${esc(s.title || '')}</b><a class="btn sm ghost" href="#/judgment/${s.id}?p=${s.para || 0}">Open judgment</a></div>
-      <div class="mute">${esc([s.court_name || s.court, s.case_no, s.date, s.citation].filter(Boolean).join(' · '))}${s.landmark ? ' · Landmark' : ''}</div>
+      <div class="mute">${esc([s.court_name || s.court, s.case_no, s.date, cshow(s.citation)].filter(Boolean).join(' · '))}${s.landmark ? ' · Landmark' : ''}</div>
       ${s.status === 'overruled' ? '<p class="lai-red"><b>OVERRULED</b> — do not rely on this.</p>' : ''}
       <div class="lai-para"><span class="mute">Para ${s.para || '(unnumbered)'}:</span> ${mark(s.text)}</div></div>`).join('');
   const check = flags.length ? `<div class="lai-warn"><b>${flags.length} item(s) could not be verified in the firm's library</b> (shown in red). Check them on the official report before use.</div>`

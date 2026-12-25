@@ -3,7 +3,7 @@
 const LM = { q: '', subject: '', year: '', bench: '' };
 const lmItem = (x) => `<div class="card lm-it" data-id="${x.id}" style="margin:.4rem 0;padding:.7rem 1rem">
   <div style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap"><b>${esc(x.title)}</b>${x.overruled ? '<span class="pill" style="background:#fde8e8;color:#9b1c1c" title="' + esc(x.status_ref || 'Later overruled') + '">Overruled</span>' : ''}</div>
-  <div class="mute" style="font-size:12px">${esc(x.court)}${x.year ? ' · ' + esc(x.year) : ''}${x.citation ? ' · ' + esc(x.citation) : ''}${x.bench_size ? ' · ' + esc(x.bench_size) + '-judge bench' : ''}${x.bench ? ' · ' + esc(x.bench) : ''}</div>
+  <div class="mute" style="font-size:12px">${esc(x.court)}${x.year ? ' · ' + esc(x.year) : ''}${cshow(x.citation) ? ' · ' + esc(cshow(x.citation)) : ''}${x.bench_size ? ' · ' + esc(x.bench_size) + '-judge bench' : ''}${x.bench ? ' · ' + esc(x.bench) : ''}</div>
   ${x.point ? '<div style="margin:.3rem 0;font-size:12px">' + esc(x.point) + '</div>' : ''}
   <button class="btn ghost sm lm-open" data-id="${x.id}">Open judgment</button></div>`;
 async function lmLoad() {
@@ -72,7 +72,7 @@ route(/^\/foreign$/, async () => {
   const load = async (q) => {
     const box = $('#fgList'); box.innerHTML = '<p class="mute">Loading…</p>';
     let r; try { r = await GET('/api/landmarks/foreign' + (q ? '?q=' + encodeURIComponent(q) : '')); } catch (e) { box.innerHTML = '<div class="card"><p>' + esc(e.message) + '</p></div>'; return; }
-    box.innerHTML = r.total ? r.groups.map((g) => '<h3 style="margin:1rem 0 .2rem">' + esc(g.court) + ' <span class="mute" style="font-size:12px">(' + g.items.length + ')</span></h3>' + g.items.map((x) => '<div class="card" style="margin:.4rem 0;padding:.6rem 1rem"><b>' + esc(x.title) + '</b><div class="mute" style="font-size:12px">' + esc([x.year, x.citation, x.subject].filter(Boolean).join(' · ')) + '</div></div>').join('')).join('') : '<p class="mute">Nothing matches.</p>';
+    box.innerHTML = r.total ? r.groups.map((g) => '<h3 style="margin:1rem 0 .2rem">' + esc(g.court) + ' <span class="mute" style="font-size:12px">(' + g.items.length + ')</span></h3>' + g.items.map((x) => '<div class="card" style="margin:.4rem 0;padding:.6rem 1rem"><b>' + esc(x.title) + '</b><div class="mute" style="font-size:12px">' + esc([x.year, cshow(x.citation), x.subject].filter(Boolean).join(' · ')) + '</div></div>').join('')).join('') : '<p class="mute">Nothing matches.</p>';
   };
   $('#fgF').onsubmit = (e) => { e.preventDefault(); load(e.target.q.value.trim()); };
   load('');
@@ -95,7 +95,7 @@ new MutationObserver(jtStrip).observe(document.documentElement, { childList: tru
 window.addEventListener('hashchange', () => setTimeout(jtStrip, 50));
 
 route(/^[/]overruled$/, async () => {
-  view('<div class="card"><h2>Overruled cases</h2><p class="mute">Type a case name or citation. The check says whether it has been overruled, doubted, distinguished or affirmed by a later bench. Always verify on the official report before relying on it.</p><form id="ovf" class="row" style="gap:.5rem;flex-wrap:wrap"><input name="c" placeholder="Case name or citation, e.g. 2014 (8) SCC 273" style="flex:1;min-width:16rem"><button class="btn" type="submit">Check</button></form><div id="ovr" style="margin-top:1rem"></div></div>');
+  view('<div class="card"><h2>Overruled cases</h2><p class="mute">Type a case name or citation. The check says whether it has been overruled, doubted, distinguished or affirmed by a later bench. Always verify on the official report before relying on it.</p><form id="ovf" class="row" style="gap:.5rem;flex-wrap:wrap"><input name="c" placeholder="Case name or citation, e.g. 2024 INSC 12" style="flex:1;min-width:16rem"><button class="btn" type="submit">Check</button></form><div id="ovr" style="margin-top:1rem"></div></div>');
   $('#ovf').onsubmit = async (e) => {
     e.preventDefault(); const c = e.target.c.value.trim(); const out = $('#ovr');
     if (c.length < 5) { out.innerHTML = '<span class="mute">Enter at least 5 characters.</span>'; return; }
@@ -119,7 +119,7 @@ route(/^[/]actfind$/, async () => {
     if (hitsA.length) html += '<h4>Acts and rules in the library</h4><ul class="list">' + hitsA.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul>';
     try {
       const r = await GET('/api/research/search?mode=act&q=' + encodeURIComponent(q));
-      if (r.judgments && r.judgments.length) html += '<h4>Judgments on this Act or section</h4><ul class="list">' + r.judgments.slice(0, 15).map((j) => '<li><a href="#/judgment/' + j.id + '"><b>' + esc(j.title || j.case_no) + '</b></a> <span class="mute">' + esc([j.court, j.decided_on, j.citation].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul>';
+      if (r.judgments && r.judgments.length) html += '<h4>Judgments on this Act or section</h4><ul class="list">' + r.judgments.slice(0, 15).map((j) => '<li><a href="#/judgment/' + j.id + '"><b>' + esc(j.title || j.case_no) + '</b></a> <span class="mute">' + esc([j.court, j.decided_on, cshow(j.citation)].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul>';
     } catch (x) { /* ignore */ }
     out.innerHTML = html + '<div id="afai"><span class="mute">Asking the Research Desk for the relevant provisions...</span></div>';
     if (q.length >= 8) {
