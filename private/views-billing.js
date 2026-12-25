@@ -269,14 +269,16 @@ async function accHome(head) {
   const wk = new Date(Date.now() + 19800000 + 7 * 864e5).toISOString().slice(0, 10);
   const [B, inv, claims, due, bs] = await Promise.all([E(GET('/api/books'), null), E(GET('/api/invoices'), []), E(GET('/api/upi-claims'), []), E(GET('/api/payee-payments?status=due'), []), E(GET('/api/bank/summary'), {})]);
   const bal = (i) => i.total_paise - i.paid_paise, open = inv.filter((i) => ['sent', 'part_paid'].includes(i.status) && bal(i) > 0), over = open.filter((i) => i.due_date && i.due_date < td);
-  const sum = (a, f) => a.reduce((s, x) => s + f(x), 0), owe = B ? B.receivable_paise : sum(open, bal), overSum = sum(over, bal);
+  const sum = (a, f) => a.reduce((s, x) => s + f(x), 0), owe = B ? B.receivable_paise : sum(open, bal);
+  // 79za: when the books answer, overdue comes from the same list as the total owed (payments set off against the oldest bill first), so it is never more than the total
+  const overSum = Math.min(B && B.overdue_paise != null ? B.overdue_paise : sum(over, bal), Math.max(owe, 0)), overN = B && B.overdue_count != null ? B.overdue_count : over.length;
   const pend = claims.filter((c) => c.status === 'pending'), drafts = inv.filter((i) => i.status === 'draft'), dueSum = sum(due, (x) => x.amount_paise), dueWk = due.filter((x) => x.due_date <= wk).length;
   const payable = dueSum, noOpen = B && !B.opening.cash && !B.opening.bank && !B.rows.length, cb = B ? B.cash_paise + B.bank_book_paise : 0;
   const rows = B ? B.rows.filter((r) => String(r.date).slice(0, 7) === mon) : [], rin = sum(rows.filter((r) => r.kind === 'in'), (r) => r.paise), rout = sum(rows.filter((r) => r.kind === 'out'), (r) => r.paise);
   const unsorted = (bs.unmatched || 0) + (bs.suggested || 0), bankTotal = Object.keys(bs).filter((k) => !['errors', 'ai'].includes(k)).reduce((s, k) => s + (+bs[k] || 0), 0);
   const att = [];
   if (pend.length) att.push([`${pend.length} client${pend.length > 1 ? 's say' : ' says'} they have paid`, sum(pend, (c) => c.amount_paise), 'Check', '#/accounts/invoices']);
-  if (over.length) att.push([`${over.length} bill${over.length > 1 ? 's are' : ' is'} overdue`, overSum, 'Open', '#/accounts/invoices?f=overdue']);
+  if (overN) att.push([`${overN} bill${overN > 1 ? 's are' : ' is'} overdue`, overSum, 'Open', '#/accounts/invoices?f=overdue']);
   if (canPay && due.length) att.push([`${due.length} payment${due.length > 1 ? 's are' : ' is'} due`, dueSum, 'Pay', '#/accounts/payouts']);
   if (unsorted) att.push([`${unsorted} bank line${unsorted > 1 ? 's are' : ' is'} not sorted`, 0, 'Sort', '#/accounts/bank?status=unmatched']);
   if (drafts.length) att.push([`${drafts.length} bill${drafts.length > 1 ? 's' : ''} not yet sent`, 0, 'Open', '#/accounts/invoices?f=draft']);

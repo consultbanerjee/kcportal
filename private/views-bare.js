@@ -121,7 +121,7 @@ route(/^\/bareact$/, async (_m, prm) => {
   const have = {}; A.forEach((a) => { have[key(a)] = (have[key(a)] || 0) + 1; });
   const L0 = L1 || Object.keys(have).sort()[0] || 'A';
   const lnk = (o) => '#/bareact?' + new URLSearchParams(Object.assign({}, jur === 'S' ? { j: 'S', st } : {}, o));
-  const href = (a) => a.id ? '#/bareact/' + a.id : '#/bareact/x?n=' + encodeURIComponent(a.name);
+  const href = (a) => a.id ? '#/bareact/' + a.id : a.linked ? '#/acts/' + a.linked.eid : '#/bareact/x?n=' + encodeURIComponent(a.name);
   const row = (a) => '<li><a href="' + href(a) + '"><span class="n">' + esc(a.name) + '</span>' + baBadge(a) + '</a></li>';
   const ql = q.toLowerCase(), shown = q.length >= 2 ? A.filter((a) => a.name.toLowerCase().includes(ql)) : A.filter((a) => key(a) === L0);
   const now = A.filter((a) => a.ready);
@@ -176,7 +176,7 @@ route(/^\/bareact\/([a-z0-9._-]+)$/, async ([id]) => {
     + banner
     + (!(rp && !rp.future) && a.replaces.length ? '<p style="margin:.4rem 0">Replaces ' + a.replaces.slice(0, 6).map((r) => lk(r)).join(', ') + (a.replaces.length > 6 ? ' and ' + (a.replaces.length - 6) + ' more (see the table below)' : '') + '</p>' : '')
     + chain
-    + '<ul class="bl" style="margin-top:.5rem"><li><a href="#/bareact/' + a.id + '/act"><span class="n"><b>The Act</b> (' + (a.text && a.text.grade === 'held' ? 'section-wise text' : 'bare Act, fully updated') + ')</span>' + (a.ready ? baChip(a.text && a.text.grade === 'held') : '<span class="bc soon">Coming soon</span>') + '</a></li></ul></div>'
+    + '<ul class="bl" style="margin-top:.5rem"><li><a href="' + (a.linked ? '#/acts/' + a.linked.eid : '#/bareact/' + a.id + '/act') + '"><span class="n"><b>The Act</b> (' + (a.text && a.text.grade === 'held' ? 'section-wise text' : 'bare Act, fully updated') + ')</span>' + (a.ready ? baChip(a.text && a.text.grade === 'held') : '<span class="bc soon">Coming soon</span>') + '</a></li></ul></div>'
     + a.groups.map((g) => '<div class="card bgrp" data-k="' + g.kind + '"><h2>' + esc(g.label) + ' <span class="mute">' + baNum(g.count) + '</span></h2>'
       + (g.count > 100 ? '<div class="bq"><select data-y aria-label="Year"><option value="">All years</option>' + g.years.map((y) => '<option value="' + y[0] + '">' + (y[0] === 'n' ? 'Undated' : y[0]) + ' (' + y[1] + ')</option>').join('') + '</select><input data-q type="search" placeholder="Filter by title" style="flex:1;min-width:8rem"></div>' : '')
       + '<ul class="bl" data-l>' + g.items.map(it).join('') + '</ul>'
@@ -232,6 +232,7 @@ route(/^\/bareact\/([a-z0-9._-]+)\/([a-z0-9._-]+)$/, async ([id, nid]) => {
   view(BA_CSS + '<div class="card"><span class="mute">Loading...</span></div>');
   let n; try { n = await GET('/api/bare/act/' + id + '/node/' + nid); } catch (e) { view(BA_CSS + '<div class="card"><p>' + esc(e.message) + '</p><a class="btn ghost" href="#/bareact/' + id + '">Back</a></div>'); return; }
   const head = '<div class="row sp"><h1 style="font-size:1.15rem">' + esc(n.node.title) + '</h1><a class="btn ghost" href="#/bareact/' + id + '">' + esc(n.act.name) + '</a></div>';
+  if (n.soon && n.linked) { location.replace('#/acts/' + n.linked.eid); return; }   // 79za: the text of this Act is in the statutes database: open it there
   if (n.soon) { view(BA_CSS + head + baSoon('This will open here as soon as it is finished and checked against the official text.')); return; }
   const T = n.toc, M = n.meta, want = new URLSearchParams(location.hash.split('?')[1] || '').get('s');
   let cur = Math.max(0, T.findIndex((t) => String(t.num).toLowerCase() === String(want || '').toLowerCase()));

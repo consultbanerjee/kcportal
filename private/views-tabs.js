@@ -229,7 +229,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     TABS7.badge = function (c) {
       TABS7.alertN = c; if (!c || !c.open) return;
       const b = ` <span class="abadge${c.high ? ' hi' : ''}">${c.open}</span>`;
-      $$('.t7row[data-tab="sanchalan"] span, .bottom.t7 a[data-tab="sanchalan"] span, #subnav a[href="#/alerts"]').forEach((el) => { if (!$('.abadge', el)) el.insertAdjacentHTML('beforeend', b); });
+      // 79za: only the label itself takes the count (the count is a span too, and was given a second count inside it: "10 10")
+      $$('.t7row[data-tab="sanchalan"] > span, .bottom.t7 a[data-tab="sanchalan"] > span, #subnav a[href="#/alerts"]').forEach((el) => { if (el.classList.contains('abadge') || el.closest('.abadge')) return; $$('.abadge', el).forEach((x) => x.remove()); el.insertAdjacentHTML('beforeend', b); });
     };
 
     // small popover menu (desktop "More ▾"): arrow keys move, Esc closes
