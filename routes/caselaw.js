@@ -70,8 +70,8 @@ module.exports = (app) => {
       try { const HN = require('../lib/headnote'); if (d.body && !HN.get(req.params.folder, req.params.id)) HN.make(T(req), d, req.params.folder, req.params.id, require('../lib/lawreport').parse(d).headnote, 15).catch(() => {}); } catch (e) { /* the view never waits for the headnote */ }
       res.json({ credit: CREDIT, review_flag: require('./judgreview').flagged({ id: req.params.id, folder: req.params.folder, court: String(req.params.folder).replace(/^kn/, '') }), doc: { ...d, body: String(d.body || '').slice(0, 300000), raw_html: undefined } }); } catch (e) { fail(res, e); }
   });
-  const specOf = (d) => ({ firm: '', title: d.title || 'Judgment', subtitle: [d.court, d.citation, d.decision_date].filter(Boolean).join(' · '), sections: [
-    { heading: 'Details', kv: [['Court', d.court], ['Case number', d.case_no], ['Decided on', d.decision_date], ['Judge', d.judge], ['Citation', d.citation], ['Parties', d.parties], ['Disposal', d.disposal]] },
+  const specOf = (d) => ({ firm: '', title: d.title || 'Judgment', subtitle: [d.court, require('../lib/citeshow').show(d.citation), d.decision_date].filter(Boolean).join(' · '), sections: [
+    { heading: 'Details', kv: [['Court', d.court], ['Case number', d.case_no], ['Decided on', d.decision_date], ['Judge', d.judge], ['Citation', require('../lib/citeshow').show(d.citation)], ['Parties', d.parties], ['Disposal', d.disposal]] },
     { heading: 'Judgment', text: d.body ? String(d.body).slice(0, 250000) : 'The full text is not stored in the search database. Open the original judgment from the portal.' } ] });
   // download as Word or PDF. PDF is the original court file when we hold it, otherwise a PDF made from the text.
   app.get('/api/research/caselaw/doc/:folder/:id/:fmt', L.office, OFF, lim, async (req, res) => {
@@ -168,7 +168,7 @@ module.exports = (app) => {
     if (!m || !app.locals.matterAtLeast(req, m, 'work')) return res.status(404).json({ error: 'Not found.' });
     try {
       const d = await getDoc(b.folder, b.id); if (!d) return res.status(404).json({ error: 'Not found.' });
-      const note = ['Judgment — ' + (d.title || ''), [d.court, d.case_no, d.citation, d.decision_date, d.judge].filter(Boolean).join(' · '), '', String(d.body || '').slice(0, 1200)].join('\n').slice(0, 8000);
+      const note = ['Judgment — ' + (d.title || ''), [d.court, d.case_no, require('../lib/citeshow').show(d.citation), d.decision_date, d.judge].filter(Boolean).join(' · '), '', String(d.body || '').slice(0, 1200)].join('\n').slice(0, 8000);
       db.prepare('INSERT INTO notings(tenant_id,matter_id,user_id,note) VALUES (?,?,?,?)').run(T(req), m.id, req.user.id, note);
       D.audit(T(req), req.user.id, 'caselaw_to_case', 'matter', m.id, String(d.title || '').slice(0, 80), L.ip(req)); res.json({ ok: true });
     } catch (e) { fail(res, e); }

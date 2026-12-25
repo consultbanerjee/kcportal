@@ -112,7 +112,7 @@ module.exports = (app) => {
       map: (r) => ({ id: r.id, title: r.name, sub: [r.category, r.file_no, r.title].filter(Boolean).join(' · '), body: '', href: r.matter_id ? '#/matter/' + r.matter_id : '#/files', date: r.created_at }) },
     { key: 'judgments', label: 'Judgments', roles: PRO, mod: 'judgments', cols: ['j.title', 'j.court', 'j.case_no', 'j.judge', 'j.citation', 'j.subject', 'j.summary'], order: 'j.id DESC', from: () => 'FROM judgments j', where: (req) => ({ sql: 'j.tenant_id=?', args: [T(req)] }),
       sel: 'j.id,j.title,j.court,j.case_no,j.judge,j.citation,j.subject,j.summary,j.decided_on,j.created_at',
-      map: (r) => ({ id: r.id, title: r.title, sub: [r.court, r.case_no, r.citation, r.decided_on].filter(Boolean).join(' · '), body: [r.subject, r.summary, r.judge && 'Judge: ' + r.judge].filter(Boolean).join(' · '), href: '#/judgments', date: r.decided_on || r.created_at, open: 'judgment' }) },
+      map: (r) => ({ id: r.id, title: r.title, sub: [r.court, r.case_no, require('../lib/citeshow').show(r.citation), r.decided_on].filter(Boolean).join(' · '), body: [r.subject, r.summary, r.judge && 'Judge: ' + r.judge].filter(Boolean).join(' · '), href: '#/judgments', date: r.decided_on || r.created_at, open: 'judgment' }) },
     { key: 'research', label: 'Saved research', roles: PRO, mod: 'research', cols: ['r.title', 'r.body', 'r.note'], order: 'r.id DESC', from: () => 'FROM research_saved r', where: (req) => ({ sql: 'r.tenant_id=? AND r.user_id=?', args: [T(req), req.user.id] }),
       sel: 'r.id,r.title,r.body,r.note,r.url,r.created_at', map: (r) => ({ id: r.id, title: r.title, sub: r.note ? 'Note: ' + s1(r.note, 80) : '', body: r.body || '', href: '#/research', ext: r.url || '', date: r.created_at }) },
   ];
