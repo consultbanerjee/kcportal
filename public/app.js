@@ -509,13 +509,14 @@ async function loadMe() { const r = await GET('/api/me'); ME = r.user; if (ME &&
    This helper only reads the heading row and writes a data-label on each cell and one class on the table; the CSS does the rest and only below 900px.
    It runs on the list screens named in CARD_ON. A table it cannot convert safely (merged cells, a nested table, controls in the heading row) is left alone and scrolls sideways as before. */
 (function () {
-  var CARD_ON = /^#\/(matters|clients|invoices|billing|accounts|compliance)(\/|\?|$)/, due = false;
+  // 79zb: more list screens (the health report found tables still pushed sideways on a phone), and tables of three columns
+  var CARD_ON = /^#\/(matters|clients|invoices|billing|accounts|compliance|register|dak|acts|activity|team|consents|time|courtdesk|leads|followups|addressbook|hearings|pipeline|moves|tickets|chats|letters|tasks|scheduled|mailsent|causelist|ecourts|work-kinds|plan|judgments|bills|lawsets|subjects|land|limitation|registered|deleted-cases|cases-by-client|conflicts|files|fetch)(\/|\?|$)/, due = false;
   function label(t) {
     if (t.className && !/^(tbl|kc-cards)( (tbl|kc-cards))*$/.test(t.className)) return;
     if (t.querySelector('table') || t.querySelector('[rowspan]')) return;
     var rows = t.rows; if (!rows || rows.length < 2) return;
     var head = rows[0], hc = head.cells, n = hc.length, i, j, r, c;
-    if (n < 4) return;
+    if (n < 3) return;
     for (i = 0; i < n; i++) { if (hc[i].tagName !== 'TH' || hc[i].colSpan > 1 || hc[i].querySelector('input,select,button,a')) return; }
     for (i = 1; i < rows.length; i++) {
       c = rows[i].cells;

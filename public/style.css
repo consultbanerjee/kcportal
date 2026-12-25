@@ -1054,3 +1054,26 @@ html.kc-dark :is([style*="solid #bbb" i],[style*="solid #ccc" i],[style*="solid 
 html.kc-dark :is([style*="background: rgb(255, 255, 255)"],[style*="background-color: rgb(255, 255, 255)"],[style*="background:white" i]):not(.sheet *){background-color:var(--card)!important}
 html.kc-dark .cd.today b{color:var(--d-on-solid)}
 }
+/* ===== 79zb: phone release (owner order 26.12.2026). Up to 820 wide: finger-size buttons (44), no floating side arrows, long lists 25 at a time, wide tables as cards (private/views-phone.js adds the classes). ===== */
+@media screen{.kc-mh{display:none!important}}
+.kc-more{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin:.6rem 0 1rem}
+@media (max-width:820px){
+  .navarrow{display:none!important}
+  .shell .btn,.shell .btn.sm,.shell .chip,.shell select,.shell summary,.shell input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),.sn-p,.shell .tabs a{min-height:44px}
+  .shell .btn,.shell .btn.sm,.shell .chip{display:inline-flex;align-items:center;justify-content:center;min-width:44px}
+  .shell #view input[type=checkbox],.shell #view input[type=radio]{width:22px;height:22px;min-height:22px;flex:none}
+  .shell #view label.chk,.shell #view label:has(>input[type=checkbox]),.shell #view label:has(>input[type=radio]){min-height:44px;display:flex;align-items:center;gap:.5rem}
+  .shell #view ul.list>li>a:not(.btn),.shell #view ul.list>li>span>a:not(.btn),.shell #view ul.bl>li>a,.shell #view .baz a{min-height:44px;display:flex;align-items:center}
+  .shell #view .baz a{min-width:44px}
+  .sn-seg{overflow-x:auto;-webkit-overflow-scrolling:touch}.sn-seg a{flex:1 0 auto;min-width:84px;padding:0 .5rem}
+  .kc-more .btn{flex:1 1 40%}
+  /* cards drawn from wide tables (79p helper): finger-size links and buttons; a row hidden by Show more stays hidden */
+  table.kc-cards>tbody>tr.kc-mh,table.kc-cards>tr.kc-mh{display:none!important}
+  table.kc-cards td a:not(.btn),table.kc-cards td:first-child>a:not(.btn){display:inline-flex;align-items:center;min-height:44px}
+  table.kc-cards td .btn.sm,table.kc-cards td .btn{min-height:44px}
+  table.kc-cards td:has(>input[type=checkbox]){min-height:44px;display:flex;align-items:center}
+  .shell #view button:not(.wm-rt button),.shell #view .fxbtn,.shell #view .wsch button,.shell #view .lai-new{min-height:44px}
+  .shell #view ul.list li a:not(.btn),.shell #view a[style*="border-radius:999px"],.shell #view .grid>a:not(.stat){display:inline-flex;align-items:center;min-height:44px}
+  .shell #view td>input[type=checkbox],.shell #view td>input[type=radio]{width:26px;height:26px}
+}
+}
