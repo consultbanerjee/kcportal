@@ -29,6 +29,31 @@ let AINAME = 'Vakpati'; const aiGrp = () => AINAME + ' — Legal AI';
 let ME = null, FIRM = 'Portal', FIRMQ = '', FEAT = {}, MODS = { off: [], powered: '', product: '' };
 const isClient = () => ME && ME.role === 'client';
 const can = (...roles) => ME && roles.includes(ME.role);
+/* 79zd VIEW AS FIRM (owner 26.12.2026): a Super Admin may see the portal as one firm sees it, read only. The server decides everything (routes/viewas.js);
+   here: the picker for the Super Admin, and the bar "Viewing as <firm> - Back to Super Admin" that stays on top while viewing. */
+let VIEWAS = null, VAFIRMS = null;
+async function vaGo(firmId) {
+  try { if (firmId) await POST('/api/viewas/start', { firm_id: firmId }); else await POST('/api/viewas/stop'); } catch (e) { toast(e.message, true); return; }
+  try { Object.keys(localStorage).filter((k) => k.startsWith('kc-nav-')).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+  history.replaceState(null, '', location.pathname + (firmId ? '#/' : '#/dashboard')); location.reload();
+}
+function vaBar() {
+  let b = document.getElementById('vabar');
+  if (!VIEWAS) { if (b) b.remove(); document.body.classList.remove('va'); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'vabar'; b.className = 'noprint'; b.setAttribute('role', 'status'); document.body.insertBefore(b, document.body.firstChild); }
+  b.innerHTML = `<span class="vat">Viewing as <b>${esc(VIEWAS.firm)}</b> - read only</span><button type="button" id="vaback">Back to Super Admin</button>`;
+  document.body.classList.add('va');
+  document.getElementById('vaback').onclick = () => vaGo(0);
+}
+const vaPick = () => (ME && ME.role === 'superadmin' ? '<select class="vapick noprint" aria-label="View as firm" title="See the portal as a law firm sees it (read only)"><option value="">View as firm</option></select>' : '');
+async function vaFill() {
+  if (!ME || ME.role !== 'superadmin' || !$('.vapick')) return;
+  if (!VAFIRMS) { try { VAFIRMS = (await GET('/api/viewas/firms')).firms || []; } catch (e) { VAFIRMS = null; return; } }
+  $$('.vapick').forEach((s) => {
+    if (s.options.length < 2) s.insertAdjacentHTML('beforeend', VAFIRMS.map((f) => `<option value="${f.id}"${f.ok ? '' : ' disabled'}>${esc(f.name)}${f.ok ? '' : ' (no Administrator)'}</option>`).join(''));
+    s.onchange = () => { const id = +s.value; s.value = ''; if (id) vaGo(id); };
+  });
+}
 
 function toast(msg, bad) {
   const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
@@ -351,10 +376,11 @@ function layout() {
   if (t7) TABS7.draw(); else $('#app').innerHTML = `<div class="shell${ME.role === 'superadmin' ? ' sa' : ''}${cn ? ' cl' : ''}"><nav class="side"><div class="brand"><img src="/vakpati-mark-spin.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:.4rem;border-radius:50%">Vakpati<small>${ME.role === 'superadmin' ? 'SUPER ADMIN' : isClient() ? 'CLIENT PORTAL' : ''}</small>${langSwitch()}</div>
     ${ME.role === 'superadmin' ? '' : '<form id="gs" class="noprint" style="padding:.4rem .7rem"><input name="q" placeholder="Search" aria-label="Search" style="width:100%"></form>'}
     ${cn ? cn.side : navHtml(items, active)}
-    <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a>${ME.role === 'superadmin' ? `<br><a href="#" data-sa-toggle style="padding:0;display:inline;font-size:11px">${saClassic() ? 'New menu' : 'Classic menu'}</a>` : ''}</div></nav>
-    <div style="flex:1;min-width:0"><div class="top"><b>${esc(FIRM)}</b>${isClient() || ME.role === 'superadmin' ? '' : '<button class="btn sm ghost" id="qf" type="button" title="Search everything (Ctrl+K)">Search</button>'}<span><a href="#/account">${esc(ME.name.split(' ')[0])}</a> · <a href="#/logout">Sign out</a></span></div>
+    <div class="who">${esc(ME.name)}<br><a href="#/account" style="padding:0;display:inline">Account</a> · <a href="#/logout" style="padding:0;display:inline">Sign out</a>${ME.role === 'superadmin' ? `<br><a href="#" data-sa-toggle style="padding:0;display:inline;font-size:11px">${saClassic() ? 'New menu' : 'Classic menu'}</a><br>${vaPick()}` : ''}</div></nav>
+    <div style="flex:1;min-width:0"><div class="top"><b>${esc(FIRM)}</b>${isClient() || ME.role === 'superadmin' ? vaPick() : '<button class="btn sm ghost" id="qf" type="button" title="Search everything (Ctrl+K)">Search</button>'}<span><a href="#/account">${esc(ME.name.split(' ')[0])}</a> · <a href="#/logout">Sign out</a></span></div>
     ${cn ? cn.sub : ''}<main class="main" id="view"></main>${MODS.powered ? `<div class="mute noprint" style="text-align:center;padding:.6rem;font-size:10px">${esc(MODS.powered)}</div>` : ''}</div>
     ${cn ? `<nav class="bottom cl5" aria-label="Main menu">${cn.bottom}</nav>` : `<nav class="bottom">${items.slice(0, 20).map(([h, l]) => `<a href="${h}" class="${active(h)}">${l}</a>`).join('')}</nav>`}</div>`;
+  vaFill();
   $$('[data-sa-toggle]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); try { localStorage.setItem('kc-sa-classic', saClassic() ? '0' : '1'); } catch (x) {} location.hash = '#/dashboard'; go(); }; });
   $$('.side .tg').forEach((t) => { const tg = () => { const b = t.nextElementSibling, o = b.hidden; if (o) $$('.side .tg').forEach((u) => { if (u !== t && !u.nextElementSibling.hidden) { u.nextElementSibling.hidden = true; u.setAttribute('aria-expanded', false); $('.car', u).textContent = '▸'; try { localStorage.setItem('kc-nav-' + u.dataset.g, '0'); } catch (e) {} } }); b.hidden = !o; t.setAttribute('aria-expanded', o); $('.car', t).textContent = o ? '▾' : '▸'; try { localStorage.setItem('kc-nav-' + t.dataset.g, o ? '1' : '0'); } catch (e) {} }; t.onclick = tg; t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }; });
   if (ME.access_notice) { let seen = false; try { seen = sessionStorage.getItem('kc-acc-notice') === ME.access_notice.until; } catch (e) {}
@@ -505,7 +531,7 @@ async function loadBundle() {
   await Promise.all(files.map((n) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/x/' + n + '.js'; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Could not load the application.')); document.body.appendChild(s); })));
   BUNDLED = true;
 }
-async function loadMe() { const r = await GET('/api/me'); ME = r.user; if (ME && r.ui_lang && r.ui_lang !== uiLang()) { try { localStorage.setItem('kc-lang', r.ui_lang); } catch (e) {} } FIRM = r.tenant.name; document.title = 'Vakpati'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
+async function loadMe() { const r = await GET('/api/me'); ME = r.user; VIEWAS = (ME && r.view_as) || null; vaBar(); if (ME && r.ui_lang && r.ui_lang !== uiLang()) { try { localStorage.setItem('kc-lang', r.ui_lang); } catch (e) {} } FIRM = r.tenant.name; document.title = 'Vakpati'; FEAT = {}; MODS = { off: [], powered: '', product: '' }; if (ME) { try { MODS = await GET('/api/modules'); } catch (e) {} } if (ME && ME.role !== 'client' && ME.role !== 'superadmin') { try { FEAT = await GET('/api/features'); } catch (e) {} try { const ls = await GET('/api/legalai/status'); if (ls && ls.name) AINAME = ls.name; } catch (e) {} } if (ME) await loadBundle(); }
 
 /* Release 79p: wide list tables on phones (900px and below) draw as cards, one card per row, each value with its column heading in front.
    This helper only reads the heading row and writes a data-label on each cell and one class on the table; the CSS does the rest and only below 900px.
