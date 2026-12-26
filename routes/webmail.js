@@ -241,6 +241,7 @@ function envOf(r) {
 }
 let smtpSend = null; const setSmtp = (f) => { smtpSend = f; };
 async function deliver(tid, env, raw) {
+  require('../lib/viewguard').refuse();   // 79zd: nothing is sent while a Super Admin is only viewing a firm
   const c = conf(tid);
   if (smtpSend) return smtpSend(c, env, raw);
   const tr = require('nodemailer').createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });

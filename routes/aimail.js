@@ -44,6 +44,7 @@ async function realFetch(c, sinceUid, firstRun) {
   return { messages: out, maxUid, more, uidValidity };
 }
 async function realSend(c, m) {
+  require('../lib/viewguard').refuse();   // 79zd: nothing is sent while a Super Admin is only viewing a firm
   const nm = require('nodemailer');
   const tr = nm.createTransport({ host: c.smtp.host, port: c.smtp.port, secure: c.smtp.port === 465, auth: { user: c.smtp.user, pass: c.smtp.pass }, connectionTimeout: 60000, socketTimeout: 300000 });
   if (m.raw && m.envelope) { await tr.sendMail({ envelope: m.envelope, raw: m.raw }); return; }   // 79w: built by the mail hub (lib/mailhub.js); the same bytes are filed in Sent

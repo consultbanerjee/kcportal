@@ -38,6 +38,7 @@ const lastTen = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 const fill = (text, vars) => String(text).replace(/\{\{(\d+)\}\}/g, (_, i) => (vars[i - 1] != null ? vars[i - 1] : ''));
 
 async function graph(t, payload) {
+  require('../lib/viewguard').refuse();   // 79zd: nothing is sent while a Super Admin is only viewing a firm
   const c = cfg(t);
   const r = await transport('POST', `${GRAPH}/${encodeURIComponent(c.phone_id)}/messages`, { headers: { Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }) });
   const j = await r.json();
@@ -172,6 +173,7 @@ Object.assign(module.exports, { sendToStaff, welcomePending, setTransport, sendT
 
 // Send a PDF (memo etc.) to a client: the file itself goes as a WhatsApp document, never as a link.
 async function sendDocument(t, clientId, buf, filename, caption, userId) {
+  require('../lib/viewguard').refuse();   // 79zd: nothing is sent while a Super Admin is only viewing a firm
   const cl = db.prepare('SELECT id,name,phone,wa_optout FROM clients WHERE id=? AND tenant_id=?').get(clientId, t);
   if (!cl) throw new Error('Client not found.');
   const to = normPhone(cl.phone);
