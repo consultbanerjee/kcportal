@@ -10,6 +10,7 @@ fs.mkdirSync(path.join(DATA_DIR, 'files'), { recursive: true });
 const db = new Database(process.env.DB_FILE || path.join(DATA_DIR, 'portal.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+const VG = require('./lib/viewguard'); VG.install(db);   // 79zd: while a Super Admin views the portal as a firm, nothing is changed (see lib/viewguard.js)
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS tenants (
@@ -224,6 +225,7 @@ END;
 `);
 
 function nextNumber(tenantId, kind) {
+  VG.refuse();   // 79zd: no number series moves while a Super Admin is only viewing a firm
   const year = new Date().getFullYear();
   const tx = db.transaction(() => {
     db.prepare('INSERT OR IGNORE INTO counters(tenant_id,kind,year,n) VALUES (?,?,?,0)').run(tenantId, kind, year);
@@ -234,8 +236,10 @@ function nextNumber(tenantId, kind) {
 }
 
 function audit(tenantId, userId, action, entity, entityId, detail, ip) {
-  db.prepare('INSERT INTO audit_log(tenant_id,user_id,action,entity,entity_id,detail,ip) VALUES (?,?,?,?,?,?,?)')
-    .run(tenantId || null, userId || null, action, entity || null, entityId || null, detail ? String(detail).slice(0, 500) : null, ip || null);
+  // 79zd: while a Super Admin views a firm, the line is written against the Super Admin (platform log), never against the firm user
+  const v = VG.cur(); if (v) { tenantId = v.platform; userId = v.sa; detail = '[viewing as ' + v.firm + '] ' + (detail || ''); }
+  VG.bypass(() => db.prepare('INSERT INTO audit_log(tenant_id,user_id,action,entity,entity_id,detail,ip) VALUES (?,?,?,?,?,?,?)')
+    .run(tenantId || null, userId || null, action, entity || null, entityId || null, detail ? String(detail).slice(0, 500) : null, ip || null));
 }
 
 

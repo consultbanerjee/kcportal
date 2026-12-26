@@ -26,12 +26,14 @@ app.use('/api/textfix', express.text({ type: () => true, limit: '2mb' })); // lo
 app.use(express.json({ limit: '3mb', verify: (req, _res, buf) => { if (req.url.startsWith('/api/whatsapp/webhook/') || req.url === '/api/payments/razorpay-webhook' || req.url === '/api/payments/cashfree-webhook') req.rawBody = buf; } }));
 app.use(cookieParser());
 app.use(L.loadUser);
+app.use(require('./routes/viewas').mw);   // 79zd: a Super Admin viewing the portal as a firm (read only); does nothing for anyone else
 app.use(L.csrfGuard);
 app.use(require('./routes/portalctl').mw);
 app.use(require('./routes/activity').mw);
 app.use(require('./routes/team').gate);
 require('./routes/shield')(app);
 require('./routes/superadmin')(app);
+require('./routes/viewas')(app); // 79zd: View as firm (Super Admin only, read only, audit-logged)
 require('./routes/statupdates')(app);
 require('./routes/sarthac-admin')(app);
 require('./routes/actsplit')(app);
@@ -217,6 +219,7 @@ app.get('/privacy', (req, res) => res.sendFile(path.join(WEB, 'public', 'privacy
 app.use(express.static(path.join(WEB, 'public'), { maxAge: '1h', index: 'index.html', setHeaders: (res, fp) => { if (/\.html$|sw\.js$/.test(fp)) res.set('Cache-Control', 'no-cache'); } }));   // the page shell and service worker are re-checked on every visit (cheap, ETag) so a release shows at once
 app.use((err, req, res, _next) => {
   if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'File is larger than 25 MB.' });
+  if (err && err.viewAs) return res.status(403).json({ error: err.message, view_as: true, read_only: true });   // 79zd: a change tried while only viewing a firm
   console.error(err); res.status(500).json({ error: 'Something went wrong.' });
 });
 
