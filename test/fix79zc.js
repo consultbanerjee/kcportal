@@ -85,7 +85,7 @@ ok(/route\(\/\^\\\/voicenotes\$\//.test(rd('private/views-voice.js')), 'the addr
 ok(/own: \['\/files', '\/fetch', '\/voicenotes'\]/.test(rd('private/views-tabs.js')), 'and it still has an owner tab in the new menu');
 
 // ---------- version ----------
-ok((rd('public/index.html').match(/\?v=79zc/g) || []).length === 4 && !/\?v=79zb/.test(rd('public/index.html')) && /kc-shell-v79zc/.test(rd('public/sw.js')) && /views-home\.js\?v=79zc/.test(rd('private/views-tabs.js')), 'version 79zc in the four places, the cache name and the home script');
+ok((rd('public/index.html').match(/\?v=79z[c-z]/g) || []).length === 4 && !/\?v=79zb/.test(rd('public/index.html')) && /kc-shell-v79z[c-z]/.test(rd('public/sw.js')) && /views-home\.js\?v=79z[c-z]/.test(rd('private/views-tabs.js')), 'version 79zc or later in the four places, the cache name and the home script');
 ok(/79zc/.test(rd('routes/journal.js')), 'Build Journal row for 79zc');
 
 console.log('fix79zc tests: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
